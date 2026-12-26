@@ -1,0 +1,147 @@
+/* Calcul du réseau de collaborations (fonctions pures, testables hors navigateur).
+   Règles :
+   - seuls les auteurs comptent (les directeurs d'ouvrage ne comptent que si la notice n'a aucun auteur) ;
+   - un chercheur est reconnu par son nom de famille (en entier, éventuellement composé) ET son prénom
+     (complet = sûr, initiale seule = faible) ; une signature qui correspond à plusieurs chercheurs
+     sans pouvoir les départager n'est attribuée à personne et est signalée ;
+   - un même travail présent sous plusieurs formes (article + communication de même titre) n'est compté qu'une fois. */
+(function (root) {
+  'use strict';
+
+  const norm = (v) => String(v || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .replace(/\s+/g, ' ').trim();
+
+  const words = (v) => { const n = norm(v); return n ? n.split(' ') : []; };
+
+  // Les prénoms de la signature (F) sont-ils compatibles avec ceux du chercheur (G) ?  2 = sûr, 1 = initiale(s), 0 = non
+  function givenScore(G, F) {
+    if (!F.length || F.length > G.length) return 0;
+    let score = 2;
+    for (let i = 0; i < F.length; i++) {
+      if (F[i] === G[i]) continue;
+      if (F[i].length === 1 && G[i].startsWith(F[i])) { score = 1; continue; }
+      return 0;
+    }
+    return score;
+  }
+
+  // T = mots du nom complet du chercheur ; given/surname = mots de la signature
+  function partsScore(T, given, surname) {
+    if (!surname.length || !given.length) return 0;
+    const S = surname.join(' ');
+    let best = 0;
+    for (let k = 1; k < T.length; k++) {
+      if (T.slice(k).join(' ') !== S) continue;
+      best = Math.max(best, givenScore(T.slice(0, k), given));
+    }
+    return best;
+  }
+
+  function creatorScore(T, c) {
+    const last = words(c.lastName), first = words(c.firstName);
+    if (last.length && first.length) return partsScore(T, first, last);
+    // nom en un seul champ (name, ou tout dans lastName) : on essaie les deux ordres
+    const N = last.length ? last : words(c.name || c.firstName);
+    if (N.length < 2) return 0;
+    if (N.join(' ') === T.join(' ')) return 2;
+    let best = 0;
+    for (let k = 1; k < N.length; k++) {
+      best = Math.max(best, partsScore(T, N.slice(0, k), N.slice(k)), partsScore(T, N.slice(k), N.slice(0, k)));
+    }
+    return best;
+  }
+
+  // -> { ids: [indices de chercheurs], ambiguous: [indices candidats] }
+  function matchCreator(c, TT) {
+    const strong = [], weak = [];
+    TT.forEach((T, i) => { const s = creatorScore(T, c); if (s === 2) strong.push(i); else if (s === 1) weak.push(i); });
+    if (strong.length === 1) return { ids: strong, ambiguous: [] };
+    if (strong.length > 1) return { ids: [], ambiguous: strong };
+    if (weak.length === 1) return { ids: weak, ambiguous: [] };
+    if (weak.length > 1) return { ids: [], ambiguous: weak };
+    return { ids: [], ambiguous: [] };
+  }
+
+  function authorsOf(it) {
+    const cs = Array.isArray(it.creators) ? it.creators : [];
+    const au = cs.filter((c) => c && (!c.creatorType || c.creatorType === 'author'));
+    return au.length ? au : cs.filter((c) => c && c.creatorType === 'editor');
+  }
+
+  const yearOf = (it) => (String(it.date || it.year || '').match(/\b(19|20)\d\d\b/) || [''])[0];
+  const titleKey = (t) => norm(t).replace(/ /g, '');
+
+  function sigName(c) {
+    return (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim();
+  }
+
+  const MEMO = new WeakMap(); // reconnaissance des signatures conservée d'un calcul à l'autre (changement d'année)
+
+  // researchers : [{nom}] ; opts.year : '' ou 'AAAA'
+  function compute(items, researchers, opts) {
+    const year = (opts && opts.year) || '';
+    let memo = MEMO.get(researchers);
+    if (!memo) { memo = { TT: researchers.map((r) => words(r.nom)), byCreator: new Map() }; MEMO.set(researchers, memo); }
+    const TT = memo.TT;
+    const matchMemo = (c) => {
+      const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
+      let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT); memo.byCreator.set(k, m); }
+      return m;
+    };
+    const groups = new Map();
+    const ambiguous = new Map();
+
+    (items || []).forEach((it, n) => {
+      const ids = new Set();
+      authorsOf(it).forEach((c) => {
+        const m = matchMemo(c);
+        m.ids.forEach((i) => ids.add(i));
+        if (m.ambiguous.length) {
+          const nm = sigName(c);
+          if (!ambiguous.has(nm)) ambiguous.set(nm, m.ambiguous.map((i) => researchers[i].nom));
+        }
+      });
+      if (!ids.size) return;
+      const y = yearOf(it), tk = titleKey(it.title);
+      // titre long = identifiant fiable d'un même travail ; titre court/générique : il faut aussi la même année
+      const key = tk.length >= 20 ? tk : (tk || 'k' + n) + '|' + y;
+      let g = groups.get(key);
+      if (!g) { g = { title: it.title || '(sans titre)', year: y, ids: new Set(), n: 0 }; groups.set(key, g); }
+      ids.forEach((i) => g.ids.add(i));
+      g.n++;
+      if (y && (!g.year || y < g.year)) g.year = y;
+    });
+
+    const nodes = researchers.map((r) => ({ nom: r.nom, pubs: 0, links: {}, list: [] }));
+    const edges = new Map();
+    groups.forEach((g) => {
+      if (year && g.year !== year) return;
+      const ids = [...g.ids].sort((a, b) => a - b);
+      const pub = { title: g.title, year: g.year };
+      ids.forEach((i) => { nodes[i].pubs++; nodes[i].list.push(pub); });
+      for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+        const k = ids[a] + '-' + ids[b];
+        let e = edges.get(k); if (!e) { e = { a: ids[a], b: ids[b], pubs: [] }; edges.set(k, e); }
+        e.pubs.push(pub);
+        nodes[ids[a]].links[ids[b]] = (nodes[ids[a]].links[ids[b]] || 0) + 1;
+        nodes[ids[b]].links[ids[a]] = (nodes[ids[b]].links[ids[a]] || 0) + 1;
+      }
+    });
+    const years = [...new Set([...groups.values()].map((g) => g.year).filter(Boolean))].sort().reverse();
+    const sortPubs = (l) => l.sort((p, q) => (q.year || '').localeCompare(p.year || '') || p.title.localeCompare(q.title, 'fr'));
+    nodes.forEach((n) => sortPubs(n.list));
+    const edgeList = [...edges.values()];
+    edgeList.forEach((e) => sortPubs(e.pubs));
+    return {
+      nodes, edges: edgeList, years,
+      ambiguous: [...ambiguous.entries()].map(([name, cand]) => ({ name, candidates: cand })),
+    };
+  }
+
+  const api = { norm, matchCreator, authorsOf, compute, yearOf };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CollabCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);

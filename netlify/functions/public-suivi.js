@@ -31,7 +31,7 @@ exports.handler = async (event) => {
         limit
       });
 
-      const mapped = mapItems(items, libraryType, libraryId);
+      const mapped = shape(mapItems(items, libraryType, libraryId), qs);
 
       return json(200, {
         mode: "page",
@@ -46,7 +46,7 @@ exports.handler = async (event) => {
 
     // Mode "all"
     const all = await fetchAllZoteroItems({ apiKey, libraryType, libraryId });
-    const mapped = mapItems(all, libraryType, libraryId);
+    const mapped = shape(mapItems(all, libraryType, libraryId), qs);
 
     return json(200, {
       mode: "all",
@@ -155,6 +155,23 @@ function extractHalId(d) {
   if (m) return m[1].replace(/v\d+$/i, "");
   const t = (Array.isArray(d.tags) ? d.tags : []).map((x) => (x && x.tag) || "").find((x) => /^HALID:/i.test(x));
   return t ? t.slice(6).trim().replace(/v\d+$/i, "") : "";
+}
+
+// ?fields=collab : version allégée (type, titre, date, auteurs) pour la page Collaborations (≈ 5 fois moins lourd)
+function shape(items, qs) {
+  if (!qs || qs.fields !== "collab") return items;
+  return items.map((i) => ({
+    itemType: i.itemType,
+    title: i.title,
+    date: i.date,
+    creators: (i.creators || []).map((c) => ({
+      creatorType: c.creatorType || "",
+      firstName: c.firstName || "",
+      lastName: c.lastName || "",
+      ...(c.name ? { name: c.name } : {})
+    })),
+    key: i.key
+  }));
 }
 
 function mapItems(zoteroWrappedItems, libraryType, libraryId) {
