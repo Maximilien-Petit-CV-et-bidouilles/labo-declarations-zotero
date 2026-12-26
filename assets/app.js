@@ -119,6 +119,18 @@
     clearError('authors');
   });
   authorsList.addEventListener('input', () => { clearError('authors'); relabelAuthors(); });
+  // « DUPONT » → « Dupont » ; « JEAN-PIERRE DE LA TOUR » → « Jean-Pierre de la Tour ». Les noms déjà en casse mixte ne sont pas touchés.
+  function fixCase(v) {
+    const t = String(v || '').trim();
+    if (t.length < 2 || t !== t.toUpperCase() || t === t.toLowerCase()) return t;
+    return t.toLowerCase().replace(/(^|[\s'’-])([a-zà-ÿ])/g, (m, sep, ch, off) => {
+      const word = t.toLowerCase().slice(off + sep.length).split(/[\s'’-]/)[0];
+      return sep + (off > 0 && PARTICLES.has(word) ? ch : ch.toUpperCase());
+    });
+  }
+  authorsList.addEventListener('focusout', (e) => {
+    if (e.target.tagName === 'INPUT') { const f = fixCase(e.target.value); if (f !== e.target.value) e.target.value = f; }
+  });
   $('add-author-btn').addEventListener('click', () => addAuthorRow('', '', true));
 
   // Coller une liste d'auteurs
@@ -347,6 +359,11 @@
     } finally { btn.disabled = false; }
   });
 
+  // Entrée dans le champ DOI : préremplir (et non envoyer le formulaire)
+  $('doi').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('doi-prefill').click(); }
+  });
+
   // ───────────── doublons (Zotero du labo + HAL) ─────────────
   function currentInfo() {
     const t = pubTypeSelect.value;
@@ -426,7 +443,7 @@
     const declarant = decl.value === '__other' ? val('declarantOther') : decl.value;
     const pick = (a, b, c) => (sec ? val(b) : art ? val(c) : val(a));
     return {
-      kind: 'publication', pubType: t, token: writeToken, website: val('website'),
+      kind: 'publication', pubType: t, token: writeToken, hp: val('hp_zx7'),
       title: val('title'), authors: getAuthors(),
       date: normalizeDate(pick('date', 'sectionDate', 'articleDate')).value || pick('date', 'sectionDate', 'articleDate'),
       publisher: pick('publisher', 'sectionPublisher', 'articlePublisher'),

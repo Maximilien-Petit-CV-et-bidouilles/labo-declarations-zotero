@@ -2,7 +2,7 @@
 // Crée une notice dans la bibliothèque Zotero du laboratoire.
 //
 // Le formulaire reste LIBRE d'accès (pas de connexion exigée). Pour limiter les abus sans compte :
-//  - champ piège (honeypot) invisible : un robot le remplit, un humain non ;
+//  - champ piège (honeypot) invisible : un robot le remplit, une personne non ;
 //  - requête acceptée seulement depuis le site lui-même (en-tête Origin) ;
 //  - plafond d'envois par adresse IP (mémoire de l'instance : protection de base, pas absolue) ;
 //  - validation stricte du type, des longueurs et des champs obligatoires ;
@@ -58,8 +58,10 @@ exports.handler = async (event) => {
     try { p = JSON.parse(event.body || "{}"); } catch (_) { return text(400, "Requête invalide (JSON illisible)."); }
     if (!p || typeof p !== "object") return text(400, "Requête invalide.");
 
-    // Champ piège : un humain ne le voit pas. On répond « ok » sans rien créer pour ne pas renseigner le robot.
-    if (p.website) return json(200, { ok: true, key: "", url: "", ignored: true });
+    // Champ piège (nom neutre, invisible pour les personnes). S'il est rempli, on refuse clairement :
+    // un robot est arrêté, et une personne dont le navigateur l'aurait rempli automatiquement le sait
+    // au lieu de croire que sa déclaration a été enregistrée.
+    if (p.hp) return text(400, "Envoi refusé par la protection anti-robots. Rechargez la page et réessayez ; si le problème persiste, contactez l'administrateur.");
 
     const ip = (event.headers["x-nf-client-connection-ip"] || (event.headers["x-forwarded-for"] || "").split(",")[0] || "?").trim();
     if (tooMany(ip)) return text(429, "Trop d'envois en peu de temps. Réessayez dans quelques minutes.");

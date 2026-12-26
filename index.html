@@ -15,7 +15,7 @@
       --rule-dark:    #b8ae9e;
       --text:         #1a1814;
       --muted:        #6b6457;
-      --faint:        #a09890;
+      --faint:        #70685d;
       --accent:       #8b1a2a;        /* rouge bordeaux LAREQUOI */
       --accent-light: #f5e8eb;
       --accent-mid:   #c94057;
@@ -168,43 +168,6 @@
       margin-top: 24px;
       height: 1px;
       background: linear-gradient(90deg, var(--accent) 60px, var(--rule) 60px);
-    }
-
-    /* ══════════════════════════════
-       TYPE SWITCHER
-    ══════════════════════════════ */
-    .switcher {
-      display: flex;
-      gap: 0;
-      margin-bottom: 20px;
-      border: 1px solid var(--rule);
-      border-radius: 4px;
-      overflow: hidden;
-      width: fit-content;
-      background: var(--page);
-    }
-
-    .switcher button {
-      padding: 9px 20px;
-      border: none;
-      background: none;
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: .78rem;
-      font-weight: 600;
-      letter-spacing: .05em;
-      text-transform: uppercase;
-      color: var(--muted);
-      cursor: pointer;
-      border-right: 1px solid var(--rule);
-      transition: background .15s, color .15s;
-    }
-
-    .switcher button:last-child { border-right: none; }
-    .switcher button:hover { background: var(--bg); color: var(--ink); }
-
-    .switcher button.active {
-      background: var(--accent);
-      color: #fff;
     }
 
     .hint {
@@ -597,7 +560,7 @@
     <a href="/controle.html"><span class="icon">✅</span> Contrôle</a>
   </nav>
 
-  <div class="wrapper">
+  <main class="wrapper" id="contenu">
 
     <!-- EN-TÊTE -->
     <div class="page-head">
@@ -845,7 +808,7 @@
 
       <!-- champ piège anti-robots : invisible pour les personnes -->
       <div class="hp" aria-hidden="true">
-        <label>Ne pas remplir <input name="website" tabindex="-1" autocomplete="off"></label>
+        <label>Ne pas remplir <input name="hp_zx7" tabindex="-1" autocomplete="off"></label>
       </div>
 
       <!-- DOUBLONS -->
@@ -857,10 +820,10 @@
         <p id="pub-status" class="status" role="status" aria-live="polite"></p>
       </div>
 
-      <div class="form-footer">Les champs marqués d'un * sont obligatoires. Avant l'envoi, la page vérifie que la publication n'est pas déjà déclarée ou déposée sur HAL.</div>
+      <div class="form-footer">Avant l'envoi, la page vérifie que la publication n'est pas déjà déclarée ou déposée sur HAL.</div>
     </form>
 
-  </div><!-- /wrapper -->
+  </main><!-- /wrapper -->
 
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
