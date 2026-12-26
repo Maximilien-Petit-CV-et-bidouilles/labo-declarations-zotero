@@ -1,7 +1,7 @@
 // Aide au chercheur : « Puis-je déposer le texte intégral dans HAL ? »
 // Information indicative, pas un avis juridique. Cadre : art. L. 533-4 du code de la recherche
 // (manuscrit accepté d'un article de revue, délai maximal de 12 mois en SHS, sous conditions)
-// + politique de l'éditeur (Sherpa Romeo).
+// + politique de l'éditeur (Open Policy Finder, ex-Sherpa Romeo).
 (function () {
   const SHS_MONTHS = 12;
   const MONTHS = { jan: 1, janv: 1, janvier: 1, january: 1, fev: 2, fevr: 2, fevrier: 2, feb: 2, february: 2, mar: 3, mars: 3, march: 3, avr: 4, avril: 4, apr: 4, april: 4, mai: 5, may: 5, juin: 6, jun: 6, june: 6, juil: 7, juillet: 7, jul: 7, july: 7, aout: 8, aug: 8, august: 8, sep: 9, sept: 9, septembre: 9, september: 9, oct: 10, octobre: 10, october: 10, nov: 11, novembre: 11, november: 11, dec: 12, decembre: 12, december: 12 };
@@ -101,9 +101,9 @@
     if (it.itemType === "journalArticle") {
       const s = st.sherpa;
       if (!s) pol = '<p class="small">Consultation de la politique de l\'éditeur…</p>';
-      else if (s.error) pol = `<p class="small">Politique de l'éditeur indisponible ${s.error === "no_key" ? "(clé Sherpa non configurée)" : ""} : <a href="https://v2.sherpa.ac.uk/romeo/" target="_blank" rel="noopener">consulter Sherpa Romeo</a>.</p>`;
-      else if (!s.found) pol = '<p class="small">Revue introuvable dans Sherpa Romeo : <a href="https://v2.sherpa.ac.uk/romeo/" target="_blank" rel="noopener">chercher à la main</a>.</p>';
-      else pol = `<p><b>${esc(s.title)}</b>${s.publisher ? " (" + esc(s.publisher) + ")" : ""}${s.prohibited ? " — une des politiques interdit l'accès ouvert" : ""}</p><ul>${pathLine(bestAccepted(s), "Manuscrit accepté")}${pathLine(bestPublished(s), "PDF éditeur")}</ul><p class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">Détail sur Sherpa Romeo</a></p>`;
+      else if (s.error) pol = `<p class="small">Politique de l'éditeur indisponible ${s.error === "no_key" ? "(clé Open Policy Finder non configurée)" : s.error === "bad_key" ? "(clé refusée par Open Policy Finder)" : ""} : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">consulter Open Policy Finder</a>.</p>`;
+      else if (!s.found) pol = '<p class="small">Revue introuvable dans Open Policy Finder : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">chercher à la main</a>.</p>';
+      else pol = `<p><b>${esc(s.title)}</b>${s.publisher ? " (" + esc(s.publisher) + ")" : ""}${s.prohibited ? " — une des politiques interdit l'accès ouvert" : ""}</p><ul>${pathLine(bestAccepted(s), "Manuscrit accepté")}${pathLine(bestPublished(s), "PDF éditeur")}</ul><p class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">Détail sur Open Policy Finder</a></p>`;
     }
     return `<div class="aidebox">${q}<div class="verdict" style="color:${KIND[v.kind]}">${esc(v.text)}</div>${pol}
       <p class="small">Information indicative, pas un avis juridique. Textes : <a href="https://www.legifrance.gouv.fr/eli/loi/2016/10/7/2016-1321/jo/article_30" target="_blank" rel="noopener">article 30 de la loi pour une République numérique</a>. En cas de doute, contactez le référent HAL.</p></div>`;

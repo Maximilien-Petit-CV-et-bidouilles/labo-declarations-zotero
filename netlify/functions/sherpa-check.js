@@ -1,8 +1,11 @@
 // netlify/functions/sherpa-check.js
-// Politique d'un éditeur sur le dépôt en archive ouverte, via l'API v2 de Sherpa Romeo.
+// Politique d'un éditeur sur le dépôt en archive ouverte, via l'API Open Policy Finder (Jisc),
+// qui a remplacé Sherpa Romeo. Même format de réponse que l'ancienne API v2.
 //   GET ?issn=1234-5678&title=Titre de la revue
-// Nécessite la variable d'environnement SHERPA_API_KEY (clé gratuite : compte sur v2.sherpa.ac.uk).
-const BASE = "https://v2.sherpa.ac.uk/cgi/retrieve_by_id";
+// Variable d'environnement : OPF_API_KEY (ou SHERPA_API_KEY, ancien nom, accepté). La clé est envoyée
+// dans l'en-tête x-api-key.
+const BASE = process.env.OPF_API_URL || "https://api.openpolicyfinder.jisc.ac.uk/retrieve_by_id";
+const SITE = "https://openpolicyfinder.jisc.ac.uk/";
 
 const json = (status, body, cache) => ({
   statusCode: status,
@@ -34,14 +37,14 @@ function compact(item) {
     found: true,
     title: text(item.title, "title"),
     publisher: text(item.publishers?.[0]?.publisher?.name, "name"),
-    url: item.id ? "https://v2.sherpa.ac.uk/id/publication/" + item.id : "https://v2.sherpa.ac.uk/romeo/",
+    url: SITE,
     prohibited: policies.some((p) => p.open_access_prohibited === "yes"),
     paths,
   };
 }
 
 exports.handler = async (event) => {
-  const key = process.env.SHERPA_API_KEY;
+  const key = process.env.OPF_API_KEY || process.env.SHERPA_API_KEY;
   if (!key) return json(503, { error: "no_key" });
   const qs = event.queryStringParameters || {};
   const issn = String(qs.issn || "").trim().toUpperCase();
@@ -51,8 +54,9 @@ exports.handler = async (event) => {
   if (title) ids.push(title);
   try {
     for (const id of ids) {
-      const url = BASE + "?" + new URLSearchParams({ "item-type": "publication", "api-key": key, format: "Json", identifier: id });
-      const r = await fetch(url, { headers: { Accept: "application/json" } });
+      const url = BASE + "?" + new URLSearchParams({ "item-type": "publication", format: "Json", identifier: id });
+      const r = await fetch(url, { headers: { Accept: "application/json", "x-api-key": key } });
+      if (r.status === 401 || r.status === 403) return json(502, { error: "bad_key" });
       if (!r.ok) continue;
       const j = await r.json();
       if (j.items && j.items.length) return json(200, compact(j.items[0]), "public, max-age=86400");
