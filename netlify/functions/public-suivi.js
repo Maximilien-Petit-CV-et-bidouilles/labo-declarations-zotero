@@ -184,6 +184,9 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
 
       creators: Array.isArray(d.creators) ? d.creators : [],
       flags: parseDLABFlags(d.extra || ""),
+      tex: parseTexLines(d.extra || ""),
+      // résumé : seulement pour les communications (utile à l'export X2HAL, limite le poids de la réponse)
+      abstractNote: d.itemType === "conferencePaper" ? String(d.abstractNote || "").slice(0, 3000) : "",
 
       halId: extractHalId(d),
       zoteroUrl: buildZoteroUrl(libraryType, libraryId, d.key),
@@ -218,6 +221,16 @@ function parseDLABFlags(extra) {
   });
 
   return flags;
+}
+
+// Lignes « tex.nom: valeur » du champ Extra (convention Better BibTeX) → { nom: valeur }
+function parseTexLines(extra) {
+  const out = {};
+  String(extra || "").split("\n").forEach((line) => {
+    const m = line.match(/^\s*tex\.([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
+    if (m && m[2]) out[m[1].toLowerCase()] = m[2];
+  });
+  return out;
 }
 
 function buildZoteroUrl(libraryType, libraryId, itemKey) {

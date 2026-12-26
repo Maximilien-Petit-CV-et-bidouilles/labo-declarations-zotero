@@ -110,7 +110,7 @@ exports.handler = async (event) => {
         pages: s(p.articlePages, 60), DOI: s(p.doi, 200), ISSN: s(p.issn, 20), publisher: s(p.publisher, 200), place: s(p.place, 200),
       };
     } else {
-      item = { itemType: "conferencePaper", ...common, conferenceName: s(p.conferenceName, 300), publisher: s(p.publisher, 200), place: s(p.place, 200) };
+      item = { itemType: "conferencePaper", ...common, conferenceName: s(p.conferenceName, 300), proceedingsTitle: s(p.proceedingsTitle, 300), publisher: s(p.publisher, 200), place: s(p.place, 200), pages: s(p.pages, 60) };
     }
 
     const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {

@@ -44,11 +44,29 @@
       add("issn", esc(it.issn));
       add("volume", esc(it.volume)); add("number", esc(it.issue));
     } else if (type === "inproceedings") {
+      const tex = it.tex || {};
       const conf = it.conferenceName || it.proceedingsTitle;
       add("booktitle", esc(conf)); if (!conf) missing.push("nom de la conférence");
-      add("address", esc(it.place));
-      if (!/,/.test(it.place || "")) missing.push("lieu (ville, pays)");
-      add("x-conferencestartdate", year); // la date exacte n'est pas dans Zotero : l'année par défaut
+      // address = « Ville,Pays » (format attendu par X2HAL, pays en français ou en anglais)
+      const place = String(it.place || "").split(",").map((x) => x.trim()).filter(Boolean);
+      if (place.length >= 2) add("address", esc(place.slice(0, -1).join(" ")) + "," + esc(place[place.length - 1]));
+      else { add("address", esc(it.place)); missing.push("lieu (ville, pays)"); }
+      // date de début : ligne tex.x-conferencestartdate, sinon date complète de la notice, sinon l'année
+      const okDate = (d) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(d || "");
+      const start = okDate(tex["x-conferencestartdate"]) ? tex["x-conferencestartdate"]
+        : okDate(tex.conferencestartdate) ? tex.conferencestartdate
+        : /^\d{4}-\d{2}-\d{2}$/.test(it.date || "") ? it.date : year;
+      add("x-conferencestartdate", start);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start || "")) missing.push("date de début de la conférence (jour exact)");
+      if (okDate(tex["x-conferenceenddate"])) add("x-conferenceenddate", tex["x-conferenceenddate"]);
+      const AUD = { international: "International", internationale: "International", national: "National", nationale: "National", "not set": "Not set", "non spécifiée": "Not set", "non specifiee": "Not set" };
+      const YN = { yes: "Yes", oui: "Yes", no: "No", non: "No" };
+      const aud = AUD[String(tex["x-audience"] || "").toLowerCase()];
+      add("x-audience", aud); if (!aud) missing.push("public (international / national)");
+      const yn = (key, label) => { const v = YN[String(tex[key] || "").toLowerCase()]; add(key, v); if (!v) missing.push(label); };
+      yn("x-peerreviewing", "comité de lecture (oui / non)");
+      yn("x-invitedcommunication", "communication invitée (oui / non)");
+      yn("x-proceedings", "publiée dans des actes (oui / non)");
       add("volume", esc(it.volume)); add("number", esc(it.issue));
       add("publisher", esc(it.publisher)); add("series", esc(it.series));
     } else if (type === "incollection") {
@@ -59,6 +77,7 @@
       add("publisher", esc(it.publisher)); add("isbn", esc(it.isbn)); add("volume", esc(it.volume)); add("series", esc(it.series));
       if (editors.length && authors.length) add("editor", editors.join(" and "));
     }
+    if (it.abstractNote) add("abstract", esc(it.abstractNote));
     add("pages", esc(pagesN(it.pages)));
     add("doi", esc(doiN(it.doi)));
     add("url", esc(it.url));

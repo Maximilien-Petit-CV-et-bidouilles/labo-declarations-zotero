@@ -1,203 +1,459 @@
-// assets/conference.js
-// Formulaire "Conference Paper" (page conference.html)
-// - Construit le bloc [DLAB] dans Extra (hal_create, comms_publish, axes)
-// - Ajoute les champs tex.* dans Extra
-// - Envoie vers /.netlify/functions/zotero-create-item (pubType=conferencePaper)
-// - Ne dépend pas de app.js (aucun risque de casser index)
-
-(() => {
+// assets/conference.js — page « Déclarer une communication » (conference.html)
+// Crée une notice Zotero « conferencePaper » avec toutes les métadonnées exigées par HAL / X2HAL :
+//  - champs Zotero : titre, auteurs, nom de la manifestation, lieu « Ville, Pays », date de début, langue, résumé, mots-clés
+//  - champ Extra : Declarant, bloc [DLAB], puis lignes « tex.x-… » (convention Better BibTeX, lues aussi par l'export du site)
+(function () {
   'use strict';
 
-  const form = document.getElementById('conference-form');
-  const statusEl = document.getElementById('status');
-  const submitBtn = document.getElementById('submitBtn');
-  const authorsList = document.getElementById('authors-list');
-  const addAuthorBtn = document.getElementById('add-author');
+  const $ = (id) => document.getElementById(id);
+  const form = $('conf-form');
+  const submitBtn = form.querySelector('button[type="submit"]');
 
-  const $ = (name) => form.querySelector(`[name="${name}"]`);
+  // ───────────── utilitaires ─────────────
+  const esc = (s) => String(s == null ? '' : s)
+    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+  const val = (name) => (form.elements[name] ? String(form.elements[name].value || '').trim() : '');
+  const safeStore = {
+    get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+  };
+  const randomToken = () => {
+    const a = new Uint8Array(16);
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = Math.floor(Math.random() * 256)));
+    return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+  let writeToken = randomToken();
 
-  function setStatus(msg, kind = '') {
-    if (!statusEl) return;
-    statusEl.textContent = msg || '';
-    statusEl.className = 'status' + (kind ? (' ' + kind) : '');
+  function setStatus(message, kind) {
+    const el = $('pub-status');
+    el.textContent = message || '';
+    el.className = 'status' + (kind === 'ok' ? ' ok' : kind === 'err' ? ' err' : '');
   }
 
-  function escapeHtml(str) {
-    return String(str || '')
-      .replaceAll('&','&amp;')
-      .replaceAll('<','&lt;')
-      .replaceAll('>','&gt;')
-      .replaceAll('"','&quot;')
-      .replaceAll("'","&#039;");
+  // ───────────── dates ─────────────
+  // Renvoie AAAA-MM-JJ si la date est complète et valide (accepte aussi JJ/MM/AAAA), sinon ''
+  function fullDate(raw) {
+    const v = String(raw || '').trim();
+    let y, m, d, x;
+    if ((x = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    else if ((x = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) { d = +x[1]; m = +x[2]; y = +x[3]; }
+    else return '';
+    if (y < 1900 || y > new Date().getFullYear() + 2) return '';
+    const t = new Date(y, m - 1, d);
+    if (t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return y + '-' + pad(m) + '-' + pad(d);
   }
 
-  function addAuthorRow(firstName = '', lastName = '') {
-    const row = document.createElement('div');
-    row.className = 'author-row';
-    row.innerHTML = `
-      <div class="two-cols">
-        <input placeholder="Prénom" value="${escapeHtml(firstName)}">
-        <input placeholder="Nom *" value="${escapeHtml(lastName)}">
+  // ───────────── noms & auteurs ─────────────
+  const PARTICLES = new Set(['de', 'du', 'des', 'del', 'della', 'di', 'da', 'dos', 'van', 'von', 'der', 'den', 'la', 'le', 'el', 'al', 'bin', 'ben', "d'", 'ter', 'ten']);
+  function splitName(full) {
+    const t = String(full || '').trim().replace(/\s+/g, ' ').split(' ');
+    if (t.length === 1) return { firstName: '', lastName: t[0] };
+    let i = t.length - 1;
+    while (i > 1 && PARTICLES.has(t[i - 1].toLowerCase())) i--;
+    return { firstName: t.slice(0, i).join(' '), lastName: t.slice(i).join(' ') };
+  }
+
+  const authorsList = $('authors-list');
+
+  function relabelAuthors() {
+    [...authorsList.querySelectorAll('.author-row')].forEach((row, i) => {
+      const n = i + 1;
+      const [fn, ln] = row.querySelectorAll('input');
+      fn.setAttribute('aria-label', 'Prénom de l’auteur ' + n);
+      ln.setAttribute('aria-label', 'Nom de l’auteur ' + n);
+      row.querySelector('[data-act="up"]').disabled = i === 0;
+      row.querySelector('[data-act="down"]').disabled = i === authorsList.children.length - 1;
+      row.querySelector('[data-act="del"]').disabled = authorsList.children.length === 1 && !fn.value && !ln.value;
+    });
+  }
+  function addAuthorRow(firstName = '', lastName = '', focus = false) {
+    const div = document.createElement('div');
+    div.className = 'author-row';
+    div.innerHTML = `
+      <div class="two-cols author-fields">
+        <input placeholder="Prénom" autocomplete="off" value="${esc(firstName)}">
+        <input placeholder="Nom *" autocomplete="off" value="${esc(lastName)}">
       </div>
-    `;
-    authorsList.appendChild(row);
+      <div class="row-actions">
+        <button type="button" class="icon-btn" data-act="up" aria-label="Monter cet auteur" title="Monter">↑</button>
+        <button type="button" class="icon-btn" data-act="down" aria-label="Descendre cet auteur" title="Descendre">↓</button>
+        <button type="button" class="icon-btn danger" data-act="del" aria-label="Supprimer cet auteur" title="Supprimer">✕</button>
+      </div>`;
+    authorsList.appendChild(div);
+    relabelAuthors();
+    if (focus) div.querySelector('input').focus();
+    return div;
   }
-
+  function resetAuthors(keep) {
+    authorsList.innerHTML = '';
+    if (keep && keep.length) keep.forEach((a) => addAuthorRow(a.firstName, a.lastName));
+    else addAuthorRow();
+    relabelAuthors();
+  }
   function getAuthors() {
-    return [...authorsList.querySelectorAll('.author-row')].map(row => {
-      const inputs = row.querySelectorAll('input');
-      return {
-        firstName: (inputs[0]?.value || '').trim(),
-        lastName: (inputs[1]?.value || '').trim()
-      };
-    }).filter(a => a.firstName || a.lastName);
+    return [...authorsList.querySelectorAll('.author-row')]
+      .map((row) => { const [fn, ln] = row.querySelectorAll('input'); return { firstName: fn.value.trim(), lastName: ln.value.trim() }; })
+      .filter((a) => a.firstName || a.lastName);
   }
-
-  function getAxes() {
-    const axes = [];
-    if (form.axisPICMAP?.checked) axes.push('PICMAP');
-    if (form.axisMOPTIS?.checked) axes.push('MOPTIS');
-    if (form.axisOCSO?.checked) axes.push('OCSO');
-    return axes;
+  authorsList.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const row = b.closest('.author-row');
+    if (b.dataset.act === 'del') {
+      if (authorsList.children.length === 1) row.querySelectorAll('input').forEach((i) => (i.value = ''));
+      else row.remove();
+    } else if (b.dataset.act === 'up' && row.previousElementSibling) authorsList.insertBefore(row, row.previousElementSibling);
+    else if (b.dataset.act === 'down' && row.nextElementSibling) authorsList.insertBefore(row.nextElementSibling, row);
+    relabelAuthors();
+    clearError('authors');
+  });
+  authorsList.addEventListener('input', () => { clearError('authors'); relabelAuthors(); });
+  function fixCase(v) {
+    const t = String(v || '').trim();
+    if (t.length < 2 || t !== t.toUpperCase() || t === t.toLowerCase()) return t;
+    return t.toLowerCase().replace(/(^|[\s'’-])([a-zà-ÿ])/g, (m, sep, ch, off) => {
+      const word = t.toLowerCase().slice(off + sep.length).split(/[\s'’-]/)[0];
+      return sep + (off > 0 && PARTICLES.has(word) ? ch : ch.toUpperCase());
+    });
   }
+  authorsList.addEventListener('focusout', (e) => {
+    if (e.target.tagName === 'INPUT') { const f = fixCase(e.target.value); if (f !== e.target.value) e.target.value = f; }
+  });
+  $('add-author-btn').addEventListener('click', () => addAuthorRow('', '', true));
 
-  function buildDLABBlock(optHal, optComms, axesArr) {
-    const axes = (axesArr && axesArr.length) ? axesArr.join(',') : 'none';
-    return `[DLAB]
-hal_create: ${optHal}
-comms_publish: ${optComms}
-axes: ${axes}
-[/DLAB]`;
-  }
-
-  function appendTexLines(extraBase, texMap) {
-    const base = String(extraBase || '').trim();
-    const lines = [];
-
-    for (const [k, v] of Object.entries(texMap || {})) {
-      const key = String(k || '').trim();
-      const val = String(v || '').trim();
-      if (!key || !val) continue;
-      lines.push(`${key}: ${val}`);
+  function parseAuthorList(text) {
+    const t = String(text || '').trim();
+    if (!t) return [];
+    let parts;
+    if (/[;\n]/.test(t)) parts = t.split(/;|\n/);
+    else parts = t.split(/\s+(?:and|et|&)\s+/i).flatMap((p) => p.split(/,(?=\s*[A-ZÀ-Ý])/));
+    parts = parts.map((p) => p.trim()).filter(Boolean);
+    if (!/[;\n]/.test(t) && parts.length > 1 && parts.every((p) => !/\s/.test(p)) && parts.length % 2 === 0) {
+      const pairs = [];
+      for (let i = 0; i < parts.length; i += 2) pairs.push(parts[i] + ', ' + parts[i + 1]);
+      parts = pairs;
     }
-
-    if (!lines.length) return base;
-    if (!base) return lines.join('\n');
-    return `${base}\n\n${lines.join('\n')}`;
+    return parts.map((p) => {
+      if (p.includes(',')) { const [ln, ...fn] = p.split(','); return { firstName: fn.join(',').trim(), lastName: ln.trim() }; }
+      return splitName(p);
+    }).filter((a) => a.lastName || a.firstName);
   }
+  $('paste-authors-btn').addEventListener('click', () => {
+    const list = parseAuthorList($('paste-authors').value);
+    if (!list.length) return;
+    resetAuthors(getAuthors().concat(list));
+    $('paste-authors').value = '';
+    $('paste-wrap').open = false;
+    clearError('authors');
+  });
 
-  function buildExtra(userExtra, optHal, optComms, axesArr, texMap) {
-    const base = String(userExtra || '').trim();
-    const dlab = buildDLABBlock(optHal, optComms, axesArr);
+  // Membres du laboratoire + déclarant
+  const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map((c) => c.nom).filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+  const labSelect = $('lab-author');
+  const decl = $('declarant');
+  LAB.forEach((n) => {
+    labSelect.insertAdjacentHTML('beforeend', `<option value="${esc(n)}">${esc(n)}</option>`);
+    decl.insertAdjacentHTML('beforeend', `<option value="${esc(n)}">${esc(n)}</option>`);
+  });
+  decl.insertAdjacentHTML('beforeend', '<option value="__other">Autre personne (hors liste)</option>');
+  labSelect.addEventListener('change', () => {
+    if (!labSelect.value) return;
+    const a = splitName(labSelect.value);
+    const empty = [...authorsList.querySelectorAll('.author-row')].find((r) => [...r.querySelectorAll('input')].every((i) => !i.value.trim()));
+    if (empty) { const [fn, ln] = empty.querySelectorAll('input'); fn.value = a.firstName; ln.value = a.lastName; relabelAuthors(); }
+    else addAuthorRow(a.firstName, a.lastName);
+    labSelect.value = '';
+    clearError('authors');
+  });
+  decl.addEventListener('change', () => {
+    $('declarantOtherWrap').hidden = decl.value !== '__other';
+    if (decl.value && decl.value !== '__other') safeStore.set('larequoi.declarant', decl.value);
+  });
+  const savedDecl = safeStore.get('larequoi.declarant');
+  if (savedDecl && LAB.includes(savedDecl)) decl.value = savedDecl;
 
-    // 1) texte libre
-    // 2) bloc DLAB
-    // 3) lignes tex.*
-    let extra = base ? (base + '\n\n' + dlab) : dlab;
-    extra = appendTexLines(extra, texMap);
-    return extra;
+  // ───────────── pays (liste ISO 3166-1, noms en français) ─────────────
+  const ISO = 'AF ZA AL DZ DE AD AO AG SA AR AM AU AT AZ BS BH BD BB BE BZ BJ BT BY MM BO BA BW BR BN BG BF BI KH CM CA CV CL CN CY CO KM CG CD KR KP CR CI HR CU DK DJ DM EG AE EC ER ES EE SZ US ET FJ FI FR GA GM GE GH GR GD GT GN GW GQ GY HT HN HU IN ID IQ IR IE IS IL IT JM JP JO KZ KE KG KI KW LA LS LV LB LR LY LI LT LU MK MG MY MW MV ML MT MA MH MU MR MX FM MD MC MN ME MZ NA NR NP NI NE NG NO NZ OM UG UZ PK PW PS PA PG PY NL PE PH PL PT QA CF DO CZ RO GB RU RW KN LC VC WS SM ST SN RS SC SL SG SK SI SB SO SD SS LK SE CH SR SY TJ TW TZ TD TH TL TG TO TT TN TM TR TV UA UY VU VA VE VN YE ZM ZW HK MO XK'.split(' ');
+  const countrySel = form.elements.country;
+  (function fillCountries() {
+    let names;
+    try { names = new Intl.DisplayNames(['fr'], { type: 'region' }); } catch (_) { names = null; }
+    const list = ISO.map((c) => { let n = ''; try { n = names ? names.of(c) : ''; } catch (_) {} return n && n !== c ? n : ''; })
+      .filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+    const uniq = [...new Set(list)];
+    const top = ['France'];
+    const rest = uniq.filter((n) => !top.includes(n));
+    top.concat(rest).forEach((n) => countrySel.insertAdjacentHTML('beforeend', `<option value="${esc(n)}">${esc(n)}</option>`));
+  })();
+
+  // ───────────── affichages conditionnels ─────────────
+  $('language').addEventListener('change', () => { $('languageOtherWrap').hidden = $('language').value !== 'other'; });
+  form.elements.proceedings.addEventListener('change', () => { $('proc-fields').hidden = val('proceedings') !== 'Yes'; });
+
+  // ───────────── validation en ligne ─────────────
+  const REQUIRED = [
+    ['title', 'Le titre est obligatoire.'],
+    ['conferenceName', 'Le nom de la manifestation est obligatoire.'],
+    ['city', 'La ville est obligatoire.'],
+    ['country', 'Le pays est obligatoire.'],
+    ['startDate', 'La date de début est obligatoire.'],
+    ['language', 'Choisissez la langue de la communication.'],
+    ['audience', 'Choisissez le public de la manifestation.'],
+    ['peer', 'Répondez à cette question.'],
+    ['invited', 'Répondez à cette question.'],
+    ['proceedings', 'Répondez à cette question.'],
+    ['declarant', 'Indiquez qui déclare cette communication.'],
+    ['optHal', 'Répondez à cette question.'],
+    ['optComms', 'Répondez à cette question.'],
+  ];
+
+  function errSlot(name) {
+    let s = document.getElementById('err-' + name);
+    if (s) return s;
+    const target = name === 'authors' ? $('authors-wrap') : form.elements[name] && form.elements[name].closest('label');
+    if (!target) return null;
+    s = document.createElement('span');
+    s.id = 'err-' + name; s.className = 'field-error'; s.setAttribute('role', 'alert');
+    target.appendChild(s);
+    return s;
+  }
+  function clearError(name) {
+    const s = document.getElementById('err-' + name);
+    if (s) s.textContent = '';
+    const el = name === 'authors' ? null : form.elements[name];
+    if (el && el.removeAttribute) { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); }
+  }
+  function clearAllErrors() {
+    form.querySelectorAll('.field-error').forEach((s) => (s.textContent = ''));
+    form.querySelectorAll('[aria-invalid]').forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+  }
+  form.addEventListener('input', (e) => { if (e.target.name) clearError(e.target.name); });
+  form.addEventListener('change', (e) => { if (e.target.name) clearError(e.target.name); });
+
+  function parseHalId(raw) {
+    const m = String(raw || '').match(/\b((?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10})(?:v\d+)?\b/i);
+    return m ? m[1].toLowerCase() : '';
   }
 
   function validate() {
-    const title = ($('title').value || '').trim();
-    const conferenceName = ($('conferenceName').value || '').trim();
-    const date = ($('date').value || '').trim();
-    const optHal = ($('optHal').value || '').trim();
-    const optComms = ($('optComms').value || '').trim();
-    const authors = getAuthors();
-
-    if (!title) return 'Titre manquant.';
-    if (!authors.length || !authors.some(a => (a.lastName || '').trim())) return 'Au moins un auteur est requis (Nom obligatoire).';
-    if (!conferenceName) return 'Conference Name manquant.';
-    if (!date) return 'Date manquante.';
-    if (!optHal || !optComms) return 'Merci de répondre aux 2 questions (HAL + communication).';
-
-    return '';
+    const errors = [];
+    REQUIRED.forEach(([n, msg]) => { if (!val(n)) errors.push({ name: n, msg }); });
+    if (val('language') === 'other' && !/^[a-z]{2}$/i.test(val('languageOther')) ) errors.push({ name: 'languageOther', msg: 'Indiquez le code de la langue sur 2 lettres (ex. nl).' });
+    if (decl.value === '__other' && !val('declarantOther')) errors.push({ name: 'declarantOther', msg: 'Indiquez votre nom.' });
+    if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
+    const sd = fullDate(val('startDate')), ed = fullDate(val('endDate'));
+    if (val('startDate') && !errors.some((e) => e.name === 'startDate') && !sd) errors.push({ name: 'startDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
+    if (val('endDate') && !ed) errors.push({ name: 'endDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
+    if (sd && ed && ed < sd) errors.push({ name: 'endDate', msg: 'La date de fin est antérieure à la date de début.' });
+    if (val('halId') && !parseHalId(val('halId'))) errors.push({ name: 'halId', msg: 'Identifiant HAL non reconnu (ex. hal-01234567 ou lien hal.science/hal-01234567).' });
+    // ordre d'apparition dans la page
+    const order = [...form.elements].map((e) => e.name).filter(Boolean);
+    errors.sort((a, b) => (a.name === 'authors' ? order.indexOf('title') + 0.5 : order.indexOf(a.name)) - (b.name === 'authors' ? order.indexOf('title') + 0.5 : order.indexOf(b.name)));
+    return errors;
+  }
+  function showErrors(errors) {
+    clearAllErrors();
+    errors.forEach(({ name, msg }) => {
+      const s = errSlot(name);
+      if (s) s.textContent = msg;
+      const el = form.elements[name];
+      if (el && el.setAttribute) { el.setAttribute('aria-invalid', 'true'); if (s) el.setAttribute('aria-describedby', s.id); }
+    });
+    const first = errors[0];
+    const target = first.name === 'authors' ? authorsList.querySelector('input') : form.elements[first.name];
+    if (target) { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); target.focus({ preventScroll: true }); }
+    setStatus('❌ ' + errors.length + (errors.length > 1 ? ' champs sont à corriger' : ' champ est à corriger') + ' (signalés en rouge).', 'err');
   }
 
-  // Init authors
-  if (addAuthorBtn) addAuthorBtn.addEventListener('click', () => addAuthorRow());
-  addAuthorRow();
+  // ───────────── doublons (Zotero du labo + HAL) ─────────────
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  const currentInfo = () => ({ title: val('title'), doi: '', date: fullDate(val('startDate')) });
 
+  async function checkDuplicates(info) {
+    const out = { zotero: [], hal: null };
+    if (!info.title) return out;
+    const jobs = [];
+    jobs.push(withTimeout(fetch('/.netlify/functions/check-doublon?doi=&title=' + encodeURIComponent(info.title)).then((r) => (r.ok ? r.json() : null)), 12000).then((j) => {
+      if (!j) return;
+      out.zotero = (j.items || []).map((c) => {
+        const j2 = window.HalStatus ? HalStatus.judge({ title: info.title, date: info.date }, { title: c.title, year: +c.year || 0 }) : null;
+        return j2 ? { ...c, strength: j2 === 'sure' ? 'sure' : 'prob' } : null;
+      }).filter(Boolean);
+    }).catch(() => {}));
+    if (window.HalStatus) {
+      jobs.push(withTimeout(HalStatus.run([{ key: 'new', title: info.title, doi: '', date: info.date, halId: '' }]), 15000).then((res) => {
+        const h = res.get('new');
+        if (h && ['coll', 'hal', 'prob'].includes(h.s)) out.hal = h;
+      }).catch(() => {}));
+    }
+    await Promise.all(jobs);
+    return out;
+  }
+
+  const dupBox = $('dup');
+  let confirmedDup = '';
+  const sig = (i) => i.title.toLowerCase();
+  function renderDup(d, blocking) {
+    const parts = [];
+    if (d.zotero.length) {
+      parts.push('<p class="dup-title">' + (d.zotero.some((c) => c.strength === 'sure') ? 'Cette communication semble déjà déclarée dans Zotero' : 'Une notice proche existe peut-être déjà dans Zotero') + '</p><ul>' +
+        d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}</li>`).join('') + '</ul>');
+    }
+    if (d.hal) {
+      const l = { coll: 'Elle est déjà sur HAL, dans la collection du laboratoire.', hal: 'Elle est déjà sur HAL, mais hors de la collection du laboratoire (le rattachement est à demander au référent HAL).', prob: 'Une notice HAL ressemble à celle-ci : à vérifier.' }[d.hal.s];
+      parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + (val('optHal') === 'yes' && d.hal.s !== 'prob' ? ' Inutile alors de demander la création d’une notice HAL.' : '') + '</p>');
+    }
+    if (!parts.length) { dupBox.hidden = true; dupBox.innerHTML = ''; return; }
+    dupBox.innerHTML = '<div class="dup-inner" role="status">' + parts.join('') +
+      (blocking ? '<div class="dup-actions"><button type="button" class="btn-secondary" id="dup-cancel">Annuler, je vérifie</button> <button type="button" class="btn-secondary strong" id="dup-go">Envoyer quand même</button></div>' : '') + '</div>';
+    dupBox.hidden = false;
+    if (blocking) {
+      $('dup-cancel').addEventListener('click', () => { dupBox.hidden = true; setStatus(''); });
+      $('dup-go').addEventListener('click', () => { confirmedDup = sig(currentInfo()); dupBox.hidden = true; form.requestSubmit(); });
+    }
+  }
+  async function runDuplicateCheck(blocking) {
+    const d = await checkDuplicates(currentInfo());
+    renderDup(d, blocking && d.zotero.length > 0);
+    return d;
+  }
+
+  // ───────────── envoi ─────────────
+  const axesOf = () => ['PICMAP', 'MOPTIS', 'OCSO'].filter((a) => form.elements['axis' + a] && form.elements['axis' + a].checked);
+  const keywordsOf = () => [...new Set(val('keywords').split(/[;,\n]/).map((k) => k.trim()).filter(Boolean))].slice(0, 30);
+
+  // Extra : notes, HAL, Declarant, bloc [DLAB], puis lignes tex.x-… (noms X2HAL / Better BibTeX)
+  function buildExtra(c) {
+    const lines = [];
+    if (c.notes) lines.push(c.notes);
+    if (c.halId) lines.push('HAL: ' + c.halId);
+    lines.push('Declarant: ' + c.declarant);
+    const block = `[DLAB]\nhal_create: ${c.optHal}\ncomms_publish: ${c.optComms}\naxes: ${c.axes.length ? c.axes.join(',') : 'none'}\n[/DLAB]`;
+    const tex = [
+      ['tex.x-conferencestartdate', c.startDate],
+      ['tex.x-conferenceenddate', c.endDate],
+      ['tex.x-audience', c.audience],
+      ['tex.x-peerreviewing', c.peer],
+      ['tex.x-invitedcommunication', c.invited],
+      ['tex.x-proceedings', c.proceedings],
+      ['tex.x-language', c.language],
+    ].filter(([, v]) => v).map(([k, v]) => k + ': ' + v);
+    return lines.join('\n') + '\n\n' + block + '\n\n' + tex.join('\n');
+  }
+
+  function buildPayload() {
+    const language = (val('language') === 'other' ? val('languageOther') : val('language')).toLowerCase();
+    const declarant = decl.value === '__other' ? val('declarantOther') : decl.value;
+    const startDate = fullDate(val('startDate'));
+    const endDate = fullDate(val('endDate'));
+    const proc = val('proceedings') === 'Yes';
+    const conferenceName = val('conferenceName');
+    return {
+      kind: 'publication', pubType: 'conferencePaper', token: writeToken, hp: val('hp_zx7'),
+      title: val('title'), authors: getAuthors(),
+      conferenceName,
+      proceedingsTitle: conferenceName, // Better BibTeX exporte ce champ en « booktitle », attendu par X2HAL
+      place: val('city') + ', ' + val('country'),
+      date: startDate,
+      language,
+      abstract: val('abstract'), tags: keywordsOf(),
+      publisher: proc ? val('publisher') : '', pages: proc ? val('pages') : '',
+      extra: buildExtra({
+        notes: val('extra'), halId: parseHalId(val('halId')), declarant,
+        optHal: val('optHal'), optComms: val('optComms'), axes: axesOf(),
+        startDate, endDate, audience: val('audience'), peer: val('peer'), invited: val('invited'), proceedings: val('proceedings'), language,
+      }),
+    };
+  }
+
+  function showDone(payload, res) {
+    $('done-title').textContent = payload.title;
+    const link = $('done-link');
+    if (res && /^https:\/\//.test(res.url || '')) { link.href = res.url; link.hidden = false; } else link.hidden = true;
+    form.hidden = true;
+    $('done').hidden = false;
+    $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('done-new').focus();
+  }
+  const syncAxes = () => form.querySelectorAll('.check').forEach((l) => l.classList.toggle('is-checked', l.querySelector('input').checked));
+  function resetForm(keepAuthors) {
+    const keep = keepAuthors ? getAuthors() : null;
+    const d = decl.value, dOther = val('declarantOther');
+    const axes = keepAuthors ? axesOf() : [];
+    const keepPlace = keepAuthors ? { conf: val('conferenceName'), city: val('city'), country: val('country'), s: val('startDate'), e: val('endDate'), a: val('audience'), l: val('language'), lo: val('languageOther') } : null;
+    form.reset();
+    decl.value = d; $('declarantOtherWrap').hidden = decl.value !== '__other'; if (form.elements.declarantOther) form.elements.declarantOther.value = dOther;
+    axes.forEach((a) => (form.elements['axis' + a].checked = true));
+    if (keepPlace) {
+      form.elements.conferenceName.value = keepPlace.conf; form.elements.city.value = keepPlace.city; form.elements.country.value = keepPlace.country;
+      form.elements.startDate.value = keepPlace.s; form.elements.endDate.value = keepPlace.e; form.elements.audience.value = keepPlace.a;
+      form.elements.language.value = keepPlace.l; form.elements.languageOther.value = keepPlace.lo;
+    }
+    syncAxes();
+    $('languageOtherWrap').hidden = val('language') !== 'other';
+    $('proc-fields').hidden = true;
+    resetAuthors(keep); clearAllErrors(); setStatus('');
+    dupBox.hidden = true; confirmedDup = ''; writeToken = randomToken();
+    $('done').hidden = true; form.hidden = false;
+    form.elements.title.focus();
+    updateKw();
+  }
+  $('done-new').addEventListener('click', () => resetForm(false));
+  $('done-same').addEventListener('click', () => resetForm(true));
+
+  let sending = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    setStatus('');
-
-    const err = validate();
-    if (err) {
-      setStatus('❌ ' + err, 'err');
-      return;
-    }
-
-    submitBtn.disabled = true;
-    setStatus('⏳ Envoi vers Zotero…');
-
+    if (sending) return;
+    const errors = validate();
+    if (errors.length) { showErrors(errors); return; }
+    sending = true; submitBtn.disabled = true; clearAllErrors();
     try {
-      const authors = getAuthors();
-      const axes = getAxes();
-
-      const optHal = ($('optHal').value || '').trim();
-      const optComms = ($('optComms').value || '').trim();
-
-      const texMap = {
-        'tex.conferenceenddate': ($('tex_conferenceenddate').value || '').trim(),
-        'tex.conferenceorganizer': ($('tex_conferenceorganizer').value || '').trim(),
-        'tex.conferencestartdate': ($('tex_conferencestartdate').value || '').trim(),
-        'tex.x-audience': (($('tex_x_audience').value || '').trim() || 'Not set'),
-        'tex.x-invitedcommunication': ($('tex_x_invitedcommunication').value || '').trim(),
-        'tex.x-language': ($('tex_x_language').value || '').trim(),
-        'tex.x-peerreviewing': ($('tex_x_peerreviewing').value || '').trim(),
-        'tex.x-popularlevel': ($('tex_x_popularlevel').value || '').trim(),
-        'tex.x-proceedings': ($('tex_x_proceedings').value || '').trim()
-      };
-
-      const extra = buildExtra(
-        ($('extra').value || '').trim(),
-        optHal,
-        optComms,
-        axes,
-        texMap
-      );
-
-      const payload = {
-        kind: 'publication',
-        pubType: 'conferencePaper',
-        title: ($('title').value || '').trim(),
-        authors,
-        conferenceName: ($('conferenceName').value || '').trim(),
-        publisher: ($('publisher').value || '').trim(),
-        place: ($('place').value || '').trim(),
-        date: ($('date').value || '').trim(),
-        language: ($('language').value || '').trim(),
-        extra
-      };
-
-      const r = await fetch('/.netlify/functions/zotero-create-item', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      const text = await r.text();
-      if (!r.ok) {
-        setStatus(`❌ Erreur Zotero (${r.status}) : ${text}`, 'err');
-        submitBtn.disabled = false;
+      const info = currentInfo();
+      if (confirmedDup !== sig(info)) {
+        setStatus('⏳ Vérification des doublons…');
+        const d = await runDuplicateCheck(true);
+        if (d.zotero.length) { setStatus('⚠️ Vérifiez les notices proches signalées ci-dessus avant d’envoyer.', 'err'); dupBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      }
+      setStatus('⏳ Envoi en cours…');
+      const payload = buildPayload();
+      let r, body = '';
+      try {
+        r = await fetch('/.netlify/functions/zotero-create-item', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        body = await r.text();
+      } catch (_) {
+        setStatus('❌ Connexion impossible. Votre saisie est conservée : réessayez dans un instant.', 'err');
         return;
       }
-
-      setStatus('✅ Notice créée dans Zotero.', 'ok');
-
-      // reset form (en gardant une ligne auteur)
-      form.reset();
-      authorsList.innerHTML = '';
-      addAuthorRow();
-      $('tex_x_audience').value = 'Not set';
-    } catch (e2) {
-      console.error(e2);
-      setStatus('❌ Erreur : ' + String(e2?.message || e2), 'err');
+      let res = null;
+      try { res = JSON.parse(body); } catch (_) {}
+      if (r.ok && res && res.ok) { setStatus(''); showDone(payload, res); return; }
+      const msg = r.ok ? 'Réponse inattendue du serveur.' : (body && body.length < 300 && !body.trim().startsWith('{') ? body : 'Erreur ' + r.status + '.');
+      setStatus('❌ ' + msg + ' Votre saisie est conservée.', 'err');
     } finally {
-      submitBtn.disabled = false;
+      sending = false; submitBtn.disabled = false;
     }
   });
 
+  // ───────────── indices dynamiques ─────────────
+  const kwHint = $('kw-hint');
+  function updateKw() {
+    const n = keywordsOf().length;
+    kwHint.classList.toggle('warn', val('optHal') === 'yes' && n === 0);
+    kwHint.textContent = val('optHal') === 'yes' && n === 0
+      ? 'Pour un dépôt HAL, des mots-clés sont attendus (3 à 8 recommandés).'
+      : 'Séparés par des virgules (3 à 8 recommandés). Utiles pour le dépôt HAL.';
+  }
+  form.elements.keywords.addEventListener('input', updateKw);
+  form.elements.optHal.addEventListener('change', updateKw);
+
+  form.querySelectorAll('.check input').forEach((i) => i.addEventListener('change', syncAxes));
+  form.addEventListener('reset', () => setTimeout(syncAxes, 0));
+
+  resetAuthors();
+  updateKw();
 })();

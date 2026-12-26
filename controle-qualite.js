@@ -16,6 +16,8 @@
     firstname: { sev: 2, label: "Prénom abrégé (X2HAL recommande les prénoms en entier)" },
     onefield: { sev: 2, label: "Nom d'auteur saisi en un seul champ" },
     place: { sev: 2, label: "Lieu de conférence sans pays (format « ville, pays » attendu)" },
+    confdate: { sev: 3, label: "Communication : date de début de la conférence (jour exact) non renseignée" },
+    confmeta: { sev: 3, label: "Communication : public, comité de lecture, invitation ou actes non renseignés (à compléter dans X2HAL)" },
     doi: { sev: 2, label: "DOI mal formé" },
     issn: { sev: 2, label: "ISSN mal formé" },
     dup: { sev: 2, label: "Doublon possible dans Zotero" },
@@ -50,6 +52,12 @@
         if (!venue) add("venue");
         if (!langOk(it.language)) add("language", it.language || "");
         if (type === "conferencePaper" && !/,/.test(it.place || "")) add("place", it.place || "");
+        if (type === "conferencePaper") {
+          const tex = it.tex || {};
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(tex["x-conferencestartdate"] || "") && !/^\d{4}-\d{2}-\d{2}$/.test(it.date || "")) add("confdate");
+          const miss = ["x-audience", "x-peerreviewing", "x-invitedcommunication", "x-proceedings"].filter((k) => !tex[k]);
+          if (miss.length) add("confmeta", miss.map((k) => k.replace("x-", "")).join(", "));
+        }
         if (type === "journalArticle") {
           if (!it.doi) add("nodoi");
           if (!it.issn) add("noissn");
