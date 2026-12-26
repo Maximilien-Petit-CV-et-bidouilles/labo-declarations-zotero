@@ -588,6 +588,8 @@
       text-transform: uppercase;
       white-space: nowrap;
     }
+    .chip-ddrs { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); cursor: help; }
+    .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
     /* ══ AUTEURS ══ */
     td.auth { max-width: 220px; word-break: break-word; }
@@ -744,6 +746,11 @@
           </select>
           <select id="filterYear" aria-label="Année">
             <option value="all">Toutes années</option>
+          </select>
+          <select id="filterDdrs" aria-label="Thème DDRS repéré dans le titre">
+            <option value="all">Thème DDRS : tous</option>
+            <option value="yes">DDRS repéré</option>
+            <option value="no">DDRS non repéré</option>
           </select>
           <select id="filterFnege" aria-label="Rang FNEGE de la revue (articles)">
             <option value="all">Tous rangs FNEGE</option>
@@ -910,6 +917,7 @@
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/fnege-core.js"></script>
+  <script src="/assets/ddrs-core.js"></script>
   <script>
     let ALL = [];
     let VIEW = [];
@@ -1022,6 +1030,7 @@
 
     // ── classement FNEGE des revues ──
     let FN = null;                       // index FnegeCore, une fois fnege.json chargé
+    const DDRS_M = DDRS.build();
     const FN_LABEL = { 'NC':'Non classée', 'AMB':'À vérifier' };
     function fnegeMode(){ return $('fnegeEd').value === 'year' ? 'year' : 'latest'; }
     function fnegeApply(){
@@ -1215,6 +1224,7 @@
       const fHal = $('filterHal').value;
       const fYear = $('filterYear').value;
       const fFn = $('filterFnege').value;
+      const fDd = $('filterDdrs').value;
 
       const base = ALL.filter(it => {
         if (fType !== 'all' && it.itemType !== fType) return false;
@@ -1242,6 +1252,7 @@
 
         if (fHal !== 'all' && (HAL.get(it.key)?.s || '') !== fHal) return false;
         if (fFn !== 'all' && (it.fnr ? it.fnr.code : '') !== fFn) return false;
+        if (fDd !== 'all' && (it.ddrs && it.ddrs.length ? 'yes' : 'no') !== fDd) return false;
         const wanted = { needsAction:'À traiter', done:'Traité', none:'Non demandé' }[fNeeds];
         if (wanted && st.txt !== wanted) return false;
         if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
@@ -1275,6 +1286,9 @@
       $('fnNC').textContent = fv(fc['NC']); $('fnAMB').textContent = fv(fc['AMB']);
       $('fnegeEdLabel').textContent = fnegeMode() === 'year' ? 'édition en vigueur à la date de publication (2019, 2022 ou 2025)' : 'édition 2025';
       document.querySelectorAll('.fstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.fn === fFn));
+
+      { const nd = base.filter(it => it.ddrs && it.ddrs.length).length, o = $('filterDdrs').options;
+        o[1].textContent = `DDRS repéré (${nd})`; o[2].textContent = `DDRS non repéré (${base.length - nd})`; }
 
       drawChartsIfOpen();
       drawWordsIfOpen();
@@ -1322,6 +1336,10 @@
         }
         if (it.doi) extraMini += `<div class="mini">DOI : ${escapeHtml(it.doi)}</div>`;
 
+        const ddrsHtml = it.ddrs && it.ddrs.length
+          ? `<div class="axes"><span class="chip chip-ddrs" title="Suggestion automatique d'après le titre. Mots repérés : ${escapeHtml(it.ddrs.join(', '))}">DDRS ?</span><span class="visually-hidden"> thème DDRS repéré dans le titre : ${escapeHtml(it.ddrs.join(', '))}</span></div>`
+          : '';
+
         const axes = parseAxes(it.flags || {});
         const axesHtml = axes.length
           ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>`
@@ -1334,7 +1352,7 @@
         tr.innerHTML = `
           <td class="right" data-label="Année">${escapeHtml(it.year || '')}</td>
           <td data-label="Type"><span class="tag">${escapeHtml(typeLabel(it.itemType))}</span></td>
-          <td class="title" data-label="Titre">${titleHtml}${extraMini}${axesHtml}</td>
+          <td class="title" data-label="Titre">${titleHtml}${extraMini}${axesHtml}${ddrsHtml}</td>
           <td class="auth" data-label="Auteurs">${authorsHtml}</td>
           <td data-label="Rang FNEGE">${fnegeCell(it)}</td>
           <td data-label="HAL"><span class="tag ${hal.cls}">${hal.txt}</span></td>
@@ -1402,6 +1420,7 @@
         return { ...it, year: y || '', creatorsText: it.creatorsText || joinCreators(it.creators || []) };
       }).map(it => {
         const axes = it.flags?.axes !== 'none' ? it.flags?.axes : '';
+        it.ddrs = DDRS_M.match(it.title);
         it.hay = norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
           it.publisher, it.place, it.isbn, it.doi, it.volume, it.issue,
           it.pages, axes, it.creatorsText].filter(Boolean).join(' | '));
@@ -1525,7 +1544,7 @@
     }
     function buildCsv(items){
       const yn = v => v === 'yes' ? 'oui' : 'non';
-      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Rang FNEGE de la revue','Édition FNEGE','Revue FNEGE rapprochée','Lien Zotero'];
+      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Thème DDRS (repéré dans le titre)','Mots repérés (DDRS)','Rang FNEGE de la revue','Édition FNEGE','Revue FNEGE rapprochée','Lien Zotero'];
       const rows = items.map(it => {
         const f = it.flags || {};
         const h = HAL.get(it.key);
@@ -1533,6 +1552,7 @@
         return [it.year, typeLabel(it.itemType), it.title, it.creatorsText, where, it.doi, parseAxes(f).join(', '),
           yn(f.hal_create), yn(f.hal_done), yn(f.comms_publish), yn(f.comms_done), statusFor(it).txt,
           h ? HalStatus.LABELS[h.s].txt : 'Pas encore vérifié', it.halId || '', /^https:\/\//.test((h && h.url) || '') ? h.url : '',
+          it.ddrs && it.ddrs.length ? 'oui' : 'non', (it.ddrs || []).join(', '),
           it.fnr ? (FN_LABEL[it.fnr.code] || it.fnr.code) : '', it.fnr ? (it.fnr.edition || '') : '', it.fnr && it.fnr.journal ? it.fnr.journal.t : '', it.zoteroUrl || ''];
       });
       return '\ufeff' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
@@ -1547,7 +1567,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     $('x2hal').addEventListener('click', () => HalBib.open(VIEW, HAL, 'larequoi'));
-    ['filterType','filterNeeds','filterHal','filterAxis','filterYear','filterFnege'].forEach(id => $(id).addEventListener('change', render));
+    ['filterType','filterNeeds','filterHal','filterAxis','filterYear','filterFnege','filterDdrs'].forEach(id => $(id).addEventListener('change', render));
     $('fnegeEd').addEventListener('change', () => { fnegeApply(); render(); });
     document.querySelectorAll('.fstat').forEach(el => el.addEventListener('click', () => {
       const f = $('filterFnege');
@@ -1563,6 +1583,7 @@
       $('filterHal').value = 'all';
       $('filterYear').value = 'all';
       $('filterFnege').value = 'all';
+      $('filterDdrs').value = 'all';
       render();
     });
 
