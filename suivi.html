@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LAREQUOI — Suivi des demandes</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
 
   <style>
     :root {
@@ -216,6 +216,7 @@
 
     .controls-block-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
     }
 
@@ -635,8 +636,10 @@
     .fold { margin-top: 20px; background: var(--page); border: 1px solid var(--rule); }
     .fold summary { padding: 14px 24px; cursor: pointer; font-weight: 600; }
 
+    .hal-stats { grid-template-columns: repeat(5, 1fr); }
+    .hal-stats button.stat b { font-size: 1.5rem; }
     @media (max-width: 740px) {
-      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .stats-grid, .hal-stats { grid-template-columns: 1fr 1fr; }
       thead { display: none; }
       table, tbody, tr, td { display: block; width: 100%; }
       tr { border-bottom: 3px solid var(--rule); padding: 10px 0; }
@@ -697,6 +700,7 @@
           <button class="ghost" id="reset">Réinitialiser</button>
           <button class="primary" id="refresh">Rafraîchir</button>
           <button class="ghost" id="x2hal" title="Notices « À déposer » de la sélection actuelle">Exporter pour X2HAL</button>
+          <button class="ghost" id="csv" title="Toutes les lignes de la sélection actuelle, ouvrable dans Excel">Exporter en CSV</button>
         </div>
       </div>
 
@@ -724,6 +728,7 @@
             <option value="hal">HAL, hors labo</option>
             <option value="prob">À vérifier</option>
             <option value="todo">À déposer</option>
+            <option value="err">Non vérifié</option>
           </select>
           <select id="filterAxis">
             <option value="all">Tous axes</option>
@@ -745,6 +750,13 @@
         <button type="button" class="stat" data-needs="needsAction" aria-pressed="false"><b id="sNeed">—</b><span>à traiter</span></button>
         <button type="button" class="stat" data-needs="done" aria-pressed="false"><b id="sDone">—</b><span>traitées</span></button>
         <button type="button" class="stat" data-needs="none" aria-pressed="false"><b id="sNone">—</b><span>sans demande</span></button>
+      </div>
+      <div class="stats-grid hal-stats" role="group" aria-label="Présence sur HAL">
+        <button type="button" class="stat hstat" data-hal="coll" aria-pressed="false"><b id="hColl">—</b><span>sur HAL (labo)</span></button>
+        <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false"><b id="hHal">—</b><span>HAL, hors labo</span></button>
+        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false"><b id="hProb">—</b><span>à vérifier</span></button>
+        <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false"><b id="hTodo">—</b><span>à déposer</span></button>
+        <button type="button" class="stat hstat" data-hal="err" aria-pressed="false"><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
 
     </div><!-- /controls-block -->
@@ -850,7 +862,7 @@
 
   </div><!-- /wrap -->
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/assets/vendor/chart-4.4.1.umd.min.js"></script>
 
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
@@ -1171,7 +1183,17 @@
       $('sNeed').textContent = count('À traiter');
       $('sDone').textContent = count('Traité');
       $('sNone').textContent = count('Non demandé');
-      document.querySelectorAll('.stat').forEach(el => el.setAttribute('aria-pressed', el.dataset.needs === fNeeds));
+      document.querySelectorAll('.stat[data-needs]').forEach(el => el.setAttribute('aria-pressed', el.dataset.needs === fNeeds));
+
+      // compteurs HAL : même base que les autres compteurs (filtres type, année, axe, recherche) ; « … » tant que HAL n'a pas répondu
+      const hc = { coll:0, hal:0, prob:0, todo:0, err:0 };
+      let pending = 0;
+      for (const it of base){ const h = HAL.get(it.key); if (!h) pending++; else if (hc[h.s] !== undefined) hc[h.s]++; }
+      const hv = n => pending && !n ? '…' : String(n);
+      $('hColl').textContent = hv(hc.coll); $('hHal').textContent = hv(hc.hal);
+      $('hProb').textContent = hv(hc.prob); $('hTodo').textContent = hv(hc.todo);
+      $('hErr').textContent = String(hc.err);
+      document.querySelectorAll('.hstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.hal === fHal));
 
       drawChartsIfOpen();
       drawWordsIfOpen();
@@ -1326,6 +1348,11 @@
       $('filterNeeds').value = el.dataset.needs;
       render();
     }));
+    document.querySelectorAll('.hstat').forEach(el => el.addEventListener('click', () => {
+      const f = $('filterHal');
+      f.value = f.value === el.dataset.hal ? 'all' : el.dataset.hal;
+      render();
+    }));
     const chartsFold = document.querySelector('details.fold');
     const wordsFold = $('foldWords');
     wordsFold.addEventListener('toggle', () => drawWordsIfOpen());
@@ -1367,6 +1394,34 @@
     }
     function drawChartsIfOpen(){ if (chartsFold.open && window.Chart) renderCharts(VIEW); }
     chartsFold.addEventListener('toggle', drawChartsIfOpen);
+    // Export CSV de toute la sélection (pas seulement la page affichée). Séparateur « ; » + BOM : s'ouvre directement dans Excel en français.
+    function csvCell(v){
+      let t = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+      if (/^[=+\-@\t]/.test(t)) t = "'" + t;   // neutralise les formules Excel
+      return /[";]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    }
+    function buildCsv(items){
+      const yn = v => v === 'yes' ? 'oui' : 'non';
+      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Lien Zotero'];
+      const rows = items.map(it => {
+        const f = it.flags || {};
+        const h = HAL.get(it.key);
+        const where = it.itemType === 'bookSection' ? it.bookTitle : it.itemType === 'journalArticle' ? it.publicationTitle : it.itemType === 'conferencePaper' ? it.conferenceName : '';
+        return [it.year, typeLabel(it.itemType), it.title, it.creatorsText, where, it.doi, parseAxes(f).join(', '),
+          yn(f.hal_create), yn(f.hal_done), yn(f.comms_publish), yn(f.comms_done), statusFor(it).txt,
+          h ? HalStatus.LABELS[h.s].txt : 'Pas encore vérifié', it.halId || '', /^https:\/\//.test((h && h.url) || '') ? h.url : '', it.zoteroUrl || ''];
+      });
+      return '\ufeff' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+    }
+    $('csv').addEventListener('click', () => {
+      if (!VIEW.length){ $('msg').textContent = 'Rien à exporter avec ces filtres.'; return; }
+      const blob = new Blob([buildCsv(VIEW)], { type:'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'suivi-larequoi-' + new Date().toISOString().slice(0,10) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
     $('x2hal').addEventListener('click', () => HalBib.open(VIEW, HAL, 'larequoi'));
     ['filterType','filterNeeds','filterHal','filterAxis','filterYear'].forEach(id => $(id).addEventListener('change', render));
 
