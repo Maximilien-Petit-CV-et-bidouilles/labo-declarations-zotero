@@ -655,8 +655,10 @@
     .node{cursor:pointer} .node text{font-size:13px;fill:#1a1814} svg.hl .node:not(.on){opacity:.35}
     #detail{min-height:3em} table.p{width:100%;border-collapse:collapse} table.p td{padding:6px 4px;border-bottom:1px solid var(--rule)}
   </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
-<body>
+<body class="layout-wide tool">
   <!-- BANDEAU INSTITUTIONNEL -->
   <header class="institution-bar">
     <div class="labo-name">
@@ -679,8 +681,12 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
   <main>
-    <h1>Contrôle qualité avant dépôt</h1>
-    <p class="legend">Repère ce qui manque ou pose problème dans les notices Zotero avant l'export vers X2HAL. Corrigez dans Zotero, puis rafraîchissez cette page. Une publication ayant plusieurs problèmes figure dans chacune des catégories concernées.</p>
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Contrôle qualité</span></p>
+      <h1>Contrôle qualité <em>avant dépôt</em></h1>
+      <p class="sh-desc">Repère ce qui manque ou pose problème dans les notices Zotero avant l'export vers X2HAL. Corrigez dans Zotero, puis rafraîchissez cette page. Une publication ayant plusieurs problèmes figure dans chacune des catégories concernées.</p>
+      <div class="sh-rule"></div>
+    </div>
     <div class="bar"><select id="who" aria-label="Chercheur"><option value="">Tous les chercheurs</option></select><select id="yr" aria-label="Année"><option value="">Toutes les années</option></select><button type="button" id="csv">Télécharger la liste (CSV)</button></div>
     <div class="cards" id="cards"></div>
     <div id="list" aria-live="polite">Chargement…</div>
@@ -737,5 +743,6 @@
       $('yr').addEventListener('change', draw); $('who').addEventListener('change', draw); draw();
     })();
   </script>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>

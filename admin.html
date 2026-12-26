@@ -59,7 +59,7 @@
     .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
 
     .controls-block { background: var(--page); border: 1px solid var(--rule); }
-    .controls { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    .controls { display: grid; grid-template-columns: minmax(200px,2fr) repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
     @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr 1fr; } }
     @media (max-width: 740px)  { .controls { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 480px)  { .controls { grid-template-columns: 1fr; } }
@@ -107,8 +107,10 @@
       td.right { text-align: left; }
     }
   </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
-<body>
+<body class="layout-wide tool">
   <header class="institution-bar">
     <div class="labo-name">
       LAREQUOI
@@ -130,8 +132,12 @@
   </nav>
 
   <main>
-    <h1>Back-office — HAL &amp; Communication</h1>
-    <p class="sub">Marquez ici les demandes HAL et Communication comme traitées. Les demandes elles-mêmes se déclarent depuis les pages Publication et Conférence. Connexion requise (Netlify Identity) ; la page Suivi affiche un changement environ une minute après.</p>
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
+      <h1>Back-office — HAL &amp; <em>Communication</em></h1>
+      <p class="sh-desc">Marquez ici les demandes HAL et Communication comme traitées. Les demandes elles-mêmes se déclarent depuis les pages Publication et Conférence. Connexion requise (Netlify Identity) ; la page Suivi affiche un changement environ une minute après.</p>
+      <div class="sh-rule"></div>
+    </div>
 
     <div class="account">
       <span class="who" id="who">Non connecté</span>
@@ -504,5 +510,6 @@
       setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,58 @@
+/* Feuille de style commune : chargée EN DERNIER sur chaque page pour unifier l'apparence.
+   - largeur de page : body.layout-narrow (formulaires) / body.layout-wide (outils, tableaux)
+   - en-tête de page commun : .sh-head
+   - liens, focus, champs et boutons des pages « outils » (body.tool) */
+
+body { --sh-accent:#8b1a2a; --sh-focus:#1d3c76; }
+
+/* ── largeur et marges de la zone principale ── */
+body.layout-narrow main { max-width: 860px;  margin: 0 auto; padding: 48px 32px 80px; }
+body.layout-wide   main { max-width: 1160px; margin: 0 auto; padding: 48px 32px 80px; }
+@media (max-width: 740px) {
+  body.layout-narrow main, body.layout-wide main { padding: 24px 16px 60px; }
+}
+
+/* ── en-tête de page commun ── */
+.sh-head { margin-bottom: 32px; }
+.sh-eyebrow { font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #6b6457; margin-bottom: 12px; }
+.sh-eyebrow span { color: var(--sh-accent); }
+.sh-head h1 { font-family: 'Playfair Display', Georgia, serif; font-size: 2.4rem; font-weight: 400; line-height: 1.15; color: #2c2620; margin: 0 0 10px; }
+.sh-head h1 em { font-style: italic; color: var(--sh-accent); }
+.sh-desc { font-size: .9rem; color: #6b6457; font-weight: 300; max-width: 640px; line-height: 1.6; margin: 0; }
+.sh-rule { margin-top: 24px; height: 1px; background: linear-gradient(90deg, var(--sh-accent) 60px, #d9d2c8 60px); }
+@media (max-width: 740px) { .sh-head h1 { font-size: 1.9rem; } }
+
+/* ── liens du contenu (plus de bleu navigateur) ── */
+main a:not([class]):not([role]) { color: var(--sh-accent); font-weight: 400; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+main a:not([class]):not([role]):hover { color: #6d1421; text-decoration-thickness: 2px; }
+
+/* ── focus visible identique partout ── */
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--sh-focus); outline-offset: 2px; }
+
+/* ── pages « outils » : champs et boutons identiques ── */
+body.tool select, body.tool input[type=text], body.tool input[type=search] {
+  font: inherit; font-size: .88rem; padding: 9px 12px; border: 1px solid #b8ae9e; border-radius: 2px; background-color: #faf9f7; color: #1a1814; min-width: 0;
+}
+body.tool select {
+  appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23a09890' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center;
+}
+body.tool .ghost, body.tool .bar > button, body.tool .toolbar > button, body.tool #x2hal {
+  font: inherit; font-size: .88rem; font-weight: 600; padding: 9px 12px; border: 1px solid #b8ae9e; border-radius: 2px; background: #fff; color: #2c2620; cursor: pointer;
+}
+body.tool .ghost:hover, body.tool .bar > button:hover, body.tool .toolbar > button:hover, body.tool #x2hal:hover { background: #f5e8eb; }
+body.tool button:disabled { opacity: .5; cursor: default; }
+
+/* chiffres-clés dans la même typographie que Suivi / Admin */
+body.tool .cards b { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; }
+body.tool #name { font-family: 'Playfair Display', Georgia, serif; font-size: 1.7rem; font-weight: 400; color: #2c2620; margin: 18px 0 8px; }
+body.tool .sh-head + .bar, body.tool .sh-head + .toolbar { margin-top: 0; }
+
+/* ── menu : défilement horizontal sur mobile, sans barre, avec indice de suite ── */
+.topnav { scrollbar-width: none; }
+.topnav::-webkit-scrollbar { display: none; }
+@media (max-width: 740px) {
+  .topnav.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+}
+body.tool #name:empty { display: none; }

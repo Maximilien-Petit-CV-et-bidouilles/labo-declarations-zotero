@@ -651,8 +651,10 @@
     main select { padding: 10px; width: 100%; }
     main li { margin: 0 0 12px 18px; }
   </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
-<body>
+<body class="layout-wide tool">
   <!-- BANDEAU INSTITUTIONNEL -->
   <header class="institution-bar">
     <div class="labo-name">
@@ -675,8 +677,14 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
   <main>
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Fiche chercheur</span></p>
+      <h1>Fiche <em>chercheur</em></h1>
+      <p class="sh-desc">Choisissez un chercheur pour afficher ses publications, leur statut dans HAL et celles qui restent à déposer.</p>
+      <div class="sh-rule"></div>
+    </div>
     <select id="who" aria-label="Chercheur"><option value="">Choisir un chercheur…</option></select>
-    <h1 id="name"></h1>
+    <h2 id="name"></h2>
     <section id="ids" hidden></section>
     <section id="viz" hidden><h2>Publications par année</h2><div class="chartWrap"><canvas id="chart"></canvas></div></section>
     <section id="pubs" hidden></section>
@@ -764,5 +772,6 @@
     const chosen = CHERCHEURS.find(c => c.nom === new URLSearchParams(location.search).get('nom'));
     if (chosen) { $('who').value = chosen.nom; show(chosen); }
   </script>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>

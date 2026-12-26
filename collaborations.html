@@ -83,8 +83,10 @@
     }
     @media (prefers-reduced-motion: reduce) { .edge { transition: none; } }
   </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
 </head>
-<body>
+<body class="layout-wide tool">
   <header class="institution-bar">
     <div class="labo-name">
       LAREQUOI
@@ -106,8 +108,12 @@
   </nav>
 
   <main>
-    <h1>Qui collabore avec qui ?</h1>
-    <p class="legend">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. Les coauteurs extérieurs au laboratoire n’apparaissent pas.</p>
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Collaborations</span></p>
+      <h1>Qui collabore <em>avec qui ?</em></h1>
+      <p class="sh-desc">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. Les coauteurs extérieurs au laboratoire n’apparaissent pas.</p>
+      <div class="sh-rule"></div>
+    </div>
 
     <div class="toolbar">
       <label for="yr">Période</label>
@@ -283,5 +289,6 @@
     }
     load();
   </script>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>
