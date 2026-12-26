@@ -679,49 +679,47 @@
   </nav>
   <main>
     <h1>Contrôle qualité avant dépôt</h1>
-    <p class="legend">Repère ce qui manque ou pose problème dans les notices Zotero avant l'export vers X2HAL. Corrigez dans Zotero, puis rafraîchissez cette page.</p>
+    <p class="legend">Repère ce qui manque ou pose problème dans les notices Zotero avant l'export vers X2HAL. Corrigez dans Zotero, puis rafraîchissez cette page. Une publication ayant plusieurs problèmes figure dans chacune des catégories concernées.</p>
     <div class="bar"><select id="who" aria-label="Chercheur"><option value="">Tous les chercheurs</option></select><select id="yr" aria-label="Année"><option value="">Toutes les années</option></select><button type="button" id="csv">Télécharger la liste (CSV)</button></div>
     <div class="cards" id="cards"></div>
     <div id="list" aria-live="polite">Chargement…</div>
   </main>
   <script src="/chercheurs.js"></script>
+  <script src="/assets/collab-core.js"></script>
   <script src="/controle-qualite.js"></script>
   <script>
     const $ = id => document.getElementById(id);
     const esc = v => String(v || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-.\s]+/g, ' ').trim();
-    function isAuthor(c, nom){
-      const full = norm(nom), last = norm(c.lastName), first = norm(c.firstName);
-      if (!last) return norm(c.name) === full;
-      return (' ' + full).endsWith(' ' + last) && first[0] === full[0];
-    }
-    let ITEMS = [], SEV = 0, RESULT = [];
+    let ITEMS = [], SEV = 0, RESULT = [], WHO = new Map(), WHO_IDX = new Map();
     const SEVLAB = { 1: 'À corriger avant export', 2: 'À vérifier', 3: 'Information' };
 
     function draw(){
       const y = $('yr').value, who = $('who').value;
-      const pool = ITEMS.filter(it => (!y || QC.yearOf(it) === y) && (!who || (it.creators || []).some(c => isAuthor(c, who))));
-      RESULT = QC.check(pool);
-      const worst = r => Math.min(...r.codes.map(c => QC.PROBLEMS[c.code].sev));
-      const n = s => RESULT.filter(r => worst(r) === s).length;
+      const wi = who ? WHO_IDX.get(who) : null;
+      const pool = ITEMS.filter(it => (!y || QC.yearOf(it) === y) && (wi == null || WHO.get(it).has(wi)));
+      RESULT = QC.check(pool, ITEMS);   // doublons cherchés dans toute la bibliothèque
+      // même comptage que la liste : publications ayant au moins un problème de cette gravité (une publication peut figurer dans plusieurs)
+      const n = s => RESULT.filter(r => r.codes.some(c => QC.PROBLEMS[c.code].sev === s)).length;
       const clean = pool.length - RESULT.length;
       $('cards').innerHTML = [[0, pool.length, 'publications'], [1, n(1), SEVLAB[1]], [2, n(2), SEVLAB[2]], [3 , n(3), SEVLAB[3]]]
         .map(([s, v, l]) => `<button type="button" data-s="${s}" aria-pressed="${s === SEV}"><b>${v}</b>${l}</button>`).join('');
       $('cards').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { SEV = +b.dataset.s; draw(); }));
       const groups = {};
-      RESULT.forEach(r => r.codes.forEach(c => { if (!SEV || QC.PROBLEMS[c.code].sev === SEV) (groups[c.code] = groups[c.code] || []).push({ it: r.it, detail: c.detail }); }));
+      RESULT.forEach(r => r.codes.forEach(c => { if (!SEV || QC.PROBLEMS[c.code].sev === SEV) (groups[c.code] = groups[c.code] || []).push({ it: r.it, detail: c.detail, links: c.links }); }));
       const codes = Object.keys(groups).sort((a, b) => QC.PROBLEMS[a].sev - QC.PROBLEMS[b].sev || groups[b].length - groups[a].length);
       $('list').innerHTML = (pool.length ? `<p class="legend">${clean} publication(s) sans aucune anomalie sur ${pool.length}.</p>` : '<p>Aucune publication.</p>') +
         codes.map(code => `<details class="pb"${QC.PROBLEMS[code].sev === 1 ? ' open' : ''}><summary class="sev${QC.PROBLEMS[code].sev}">${esc(QC.PROBLEMS[code].label)} (${groups[code].length})</summary><ul>` +
-          groups[code].map(({ it, detail }) => `<li>${/^https:\/\//.test(it.zoteroUrl || '') ? `<a href="${esc(it.zoteroUrl)}" target="_blank" rel="noopener">${esc(it.title || '(sans titre)')}</a>` : esc(it.title || '(sans titre)')}<div class="mini">${esc(QC.yearOf(it))} · ${esc(it.creatorsText)}${detail ? ' · <i>' + esc(detail) + '</i>' : ''}</div></li>`).join('') + '</ul></details>').join('');
+          groups[code].map(({ it, detail, links }) => `<li>${/^https:\/\//.test(it.zoteroUrl || '') ? `<a href="${esc(it.zoteroUrl)}" target="_blank" rel="noopener">${esc(it.title || '(sans titre)')}</a>` : esc(it.title || '(sans titre)')}<div class="mini">${esc(QC.yearOf(it))} · ${esc(it.creatorsText)}${detail ? ' · <i>' + esc(detail) + '</i>' : ''}${(links || []).map(l => ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div></li>`).join('') + '</ul></details>').join('');
     }
 
     $('csv').addEventListener('click', () => {
-      const q = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+      // une cellule commençant par = + - @ serait exécutée comme une formule par Excel : on la neutralise
+      const q = v => { let t = String(v || '').replace(/\r?\n/g, ' '); if (/^[=+\-@\t]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
       const rows = [['Gravité', 'Problème', 'Titre', 'Année', 'Auteurs', 'Détail', 'Lien Zotero']];
-      RESULT.forEach(r => r.codes.forEach(c => rows.push([SEVLAB[QC.PROBLEMS[c.code].sev], QC.PROBLEMS[c.code].label, r.it.title, QC.yearOf(r.it), r.it.creatorsText, c.detail, r.it.zoteroUrl])));
+      RESULT.forEach(r => r.codes.forEach(c => rows.push([SEVLAB[QC.PROBLEMS[c.code].sev], QC.PROBLEMS[c.code].label, r.it.title, QC.yearOf(r.it), r.it.creatorsText,
+        c.detail + (c.links && c.links.length ? ' (' + c.links.map(l => l.url).join(' ; ') + ')' : ''), r.it.zoteroUrl])));
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' }));
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
       a.download = 'controle-qualite.csv'; document.body.append(a); a.click(); a.remove();
     });
 
@@ -731,6 +729,9 @@
         ITEMS = (await r.json()).items || [];
       } catch (e) { $('list').textContent = 'Impossible de charger les publications. Rechargez la page.'; return; }
       [...new Set(ITEMS.map(QC.yearOf).filter(Boolean))].sort().reverse().forEach(y => $('yr').add(new Option(y)));
+      const match = CollabCore.matcher(CHERCHEURS);
+      ITEMS.forEach(it => WHO.set(it, match(it)));
+      CHERCHEURS.forEach((c, i) => WHO_IDX.set(c.nom, i));
       [...CHERCHEURS].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom)));
       $('yr').addEventListener('change', draw); $('who').addEventListener('change', draw); draw();
     })();

@@ -10,11 +10,31 @@
   const doiN = (d) => String(d || "").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
   const pagesN = (p) => String(p || "").trim().replace(/\s*[-–—]+\s*/g, "--");
 
+  // Langue : « fr », « FR », « fr-FR », « fre », « Français », « fr, en » (on garde la première)
+  const ISO3 = { fre: "fr", fra: "fr", eng: "en", ger: "de", deu: "de", spa: "es", ita: "it", por: "pt", dut: "nl", nld: "nl", ara: "ar", chi: "zh", zho: "zh", rus: "ru" };
   function lang(it, fallback) {
-    const l = String(it.language || "").trim();
-    if (/^[a-z]{2}([-_][A-Za-z]{2})?$/.test(l)) return l.slice(0, 2).toLowerCase();
-    const n = l.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    return LANGS[n] || fallback || "";
+    const first = String(it.language || "").split(/[,;/]+|\s+(?:et|and)\s+/i)[0].trim();
+    if (/^[A-Za-z]{2}([-_][A-Za-z]{2,4})?$/.test(first)) return first.slice(0, 2).toLowerCase();
+    const n = first.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return ISO3[n] || LANGS[n] || fallback || "";
+  }
+  // Date au jour près, en AAAA-MM-JJ, depuis les formats courants (même fonction dans controle-qualite.js) ; "" si absente ou ambiguë
+  const MOIS = { jan: 1, fev: 2, feb: 2, mar: 3, avr: 4, apr: 4, mai: 5, may: 5, aou: 8, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function isoDay(raw) {
+    const t = String(raw || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    let y, m, d, x;
+    const ok = () => { const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(); return m >= 1 && m <= 12 && d >= 1 && d <= dim; };
+    const mon = (w) => (w.startsWith("juil") || w === "jul") ? 7 : (w.startsWith("juin") || w === "jun") ? 6 : MOIS[w.slice(0, 3)] || 0;
+    if ((x = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[t ].*)?$/)) || (x = t.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    else if ((x = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) {
+      y = +x[3]; const a = +x[1], b = +x[2];
+      if (a > 12) { d = a; m = b; } else if (b > 12) { m = a; d = b; } else if (a === b) { d = a; m = b; } else return "";
+    }
+    else if ((x = t.match(/^(\d{1,2})(?:er|st|nd|rd|th)?\s+([a-z]+)\.?,?\s+(\d{4})$/))) { d = +x[1]; m = mon(x[2]); y = +x[3]; }
+    else if ((x = t.match(/^([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/))) { m = mon(x[1]); d = +x[2]; y = +x[3]; }
+    else return "";
+    if (!ok()) return "";
+    return String(y).padStart(4, "0") + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
   }
   function person(c) {
     if (c.lastName) return esc(c.lastName) + (c.firstName ? ", " + esc(c.firstName) : "");
@@ -56,7 +76,7 @@
       const okDate = (d) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(d || "");
       const start = okDate(tex["x-conferencestartdate"]) ? tex["x-conferencestartdate"]
         : okDate(tex.conferencestartdate) ? tex.conferencestartdate
-        : /^\d{4}-\d{2}-\d{2}$/.test(it.date || "") ? it.date : year;
+        : isoDay(it.date) || year;
       add("x-conferencestartdate", start);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(start || "")) missing.push("date de début de la conférence (jour exact)");
       if (okDate(tex["x-conferenceenddate"])) add("x-conferenceenddate", tex["x-conferenceenddate"]);

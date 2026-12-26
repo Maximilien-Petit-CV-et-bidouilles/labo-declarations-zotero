@@ -141,7 +141,21 @@
     };
   }
 
-  const api = { norm, matchCreator, authorsOf, compute, yearOf };
+  // Pour un filtre « chercheur » : it -> Set des indices de chercheurs reconnus parmi les auteurs de la notice
+  function matcher(researchers) {
+    const TT = researchers.map((r) => words(r.nom)), memo = new Map();
+    return (it) => {
+      const ids = new Set();
+      authorsOf(it).forEach((c) => {
+        const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
+        let m = memo.get(k); if (!m) { m = matchCreator(c, TT); memo.set(k, m); }
+        m.ids.forEach((i) => ids.add(i));
+      });
+      return ids;
+    };
+  }
+
+  const api = { norm, matchCreator, authorsOf, compute, yearOf, matcher };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CollabCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
