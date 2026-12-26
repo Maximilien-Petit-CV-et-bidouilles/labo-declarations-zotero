@@ -308,4 +308,14 @@
     rows = []; lastList = []; $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
   });
+  // pré-remplissage depuis la page « Publications à examiner » : /import.html?hal=hal-01234567 (identifiants de forme stricte uniquement)
+  (function fromQuery() {
+    let ids = [];
+    try { ids = (new URLSearchParams(location.search).get('hal') || '').split(/[\s,;]+/); } catch (_) { return; }
+    ids = ids.filter((x) => /^(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}$/i.test(x)).slice(0, 20);
+    if (!ids.length) return;
+    $('paste').value = ids.join('\n');
+    const d = document.querySelector('details.paste'); if (d) d.open = true;
+    analyse(ids.join('\n'), '');
+  })();
 })();

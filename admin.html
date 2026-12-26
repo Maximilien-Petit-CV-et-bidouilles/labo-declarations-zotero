@@ -56,6 +56,8 @@
     #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
     #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
     #msg.info { color: var(--muted); font-style: italic; }
+    a.navbtn { display: inline-block; padding: 9px 12px; font-size: .9rem; font-weight: 600; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--page); color: var(--ink); text-decoration: none; }
+    a.navbtn:hover { background: var(--accent-light); }
     .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
 
     .controls-block { background: var(--page); border: 1px solid var(--rule); }
@@ -139,6 +141,7 @@
       <button type="button" class="ghost" id="loginBtn">Se connecter</button>
       <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
       <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde (JSON)</button>
+      <a class="navbtn" href="/admin-hal.html">Publications HAL à examiner →</a>
       <span id="lastUpdate"></span>
     </div>
 

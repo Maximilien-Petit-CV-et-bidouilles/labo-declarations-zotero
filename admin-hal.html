@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Publications à examiner</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* bandeau et navigation (identiques aux autres pages) */
+    .institution-bar { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 44px; font-size: .73rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .institution-bar .labo-name { display: flex; align-items: center; gap: 14px; font-size: .78rem; font-weight: 700; }
+    .institution-bar .labo-name::before { content: ''; display: block; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.6); border-radius: 3px; background: rgba(255,255,255,.12); flex-shrink: 0; }
+    .institution-bar .tagline { color: rgba(255,255,255,.8); font-weight: 400; font-size: .7rem; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
+    h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 6px; }
+    .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    #lastUpdate { color: var(--muted); font-size: .85rem; }
+
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    .controls-block { background: var(--page); border: 1px solid var(--rule); }
+    .controls { display: grid; grid-template-columns: minmax(200px,2fr) repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls { grid-template-columns: 1fr; } }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); }
+    .stat { padding: 12px 18px; border-right: 1px solid var(--rule); }
+    .stat:last-child { border-right: 0; }
+    .stat b { display: block; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 400; line-height: 1.1; }
+    .stat span { font-size: .8rem; color: var(--muted); }
+    .pager { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .pager .side { display: flex; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); }
+
+    .table-wrap { background: var(--page); border: 1px solid var(--rule); border-top: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--field-bg); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td.right { text-align: right; font-variant-numeric: tabular-nums; }
+    .title { font-weight: 600; }
+    .mini { color: var(--muted); font-size: .82rem; }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tag { display: inline-block; padding: 2px 9px; border: 1px solid var(--rule-dark); border-radius: 2px; background: #fff; font-size: .78rem; font-weight: 600; }
+    .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+    .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .axes { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: .72rem; padding: 1px 7px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--chip-text); border-radius: 10px; }
+    .act { margin-top: 8px; }
+    .dnote { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
+
+    @media (max-width: 740px) {
+      .institution-bar { padding: 0 16px; }
+      .institution-bar .tagline { display: none; }
+      .topnav { padding: 0 12px; overflow-x: auto; }
+      main { padding: 24px 14px 56px; }
+      h1 { font-size: 1.7rem; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { border-bottom: 3px solid var(--rule); padding: 8px 0; }
+      td { display: flex; gap: 12px; border: 0; padding: 4px 14px; }
+      td::before { content: attr(data-label); flex: 0 0 105px; color: var(--muted); font-size: .8rem; }
+      td.td-title { display: block; }
+      td.td-title::before { content: none; }
+      td.right { text-align: left; }
+    }
+  
+    .tabs-note { color: var(--muted); font-size: .85rem; padding: 0 18px 12px; }
+    .progress { color: var(--muted); font-size: .85rem; padding: 8px 18px; border-top: 1px solid var(--rule); }
+    .rowbtn { padding: 5px 10px; font-size: .8rem; }
+    a.btnlink { display: inline-block; padding: 5px 10px; font-size: .8rem; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 2px; text-decoration: none; }
+    a.btnlink:hover { background: #6d1421; color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .stats5 { grid-template-columns: repeat(4, 1fr); }
+    .controls2 { display: grid; grid-template-columns: repeat(5, minmax(140px,1fr)) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls2 { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls2 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls2 { grid-template-columns: 1fr; } }
+    .controls3 { display: grid; grid-template-columns: minmax(140px,1fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 600px) { .controls3 { grid-template-columns: 1fr; } }
+    .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
+</style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+  </header>
+
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main>
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · HAL · <span>Back-office</span></p>
+      <h1>Publications <em>à examiner</em></h1>
+      <p class="sh-desc">Cette page cherche dans HAL les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous décidez, notice par notice, de pré-remplir une déclaration ou d’écarter la publication. <a href="/admin.html">← Retour au back-office</a></p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+
+    <div id="gate" class="panel">🔒 Connectez-vous pour utiliser cette page.</div>
+
+    <div id="app" hidden>
+      <div class="controls-block">
+        <div class="controls3">
+          <div class="field"><label for="from">Publications depuis</label>
+            <select id="from" style="width:100%"></select></div>
+          <div class="field"><label for="whoSel">Chercheur à analyser</label>
+            <select id="whoSel" style="width:100%"><option value="all">Tous les chercheurs</option></select></div>
+          <button type="button" class="primary" id="run">Analyser HAL</button>
+        </div>
+        <div class="progress" id="progress" role="status" aria-live="polite">Aucune analyse lancée. HAL est interrogé uniquement quand vous cliquez sur « Analyser HAL ».</div>
+
+        <div id="results" hidden>
+          <div class="stats" id="statsRow">
+            <div class="stat"><b id="sTodo">—</b><span>à examiner</span></div>
+            <div class="stat"><b id="sProb">—</b><span>ressemblent à une notice existante</span></div>
+            <div class="stat"><b id="sKnown">—</b><span>déjà dans Zotero</span></div>
+            <div class="stat"><b id="sIgn">—</b><span>écartées</span></div>
+          </div>
+          <div class="controls2">
+            <div class="field"><label for="view">Afficher</label>
+              <select id="view" style="width:100%">
+                <option value="todo">À examiner</option>
+                <option value="probable">Ressemblent à une notice existante</option>
+                <option value="known">Déjà dans Zotero</option>
+                <option value="ignored">Écartées</option>
+              </select></div>
+            <div class="field"><label for="fWho">Chercheur</label>
+              <select id="fWho" style="width:100%"><option value="all">Tous</option></select></div>
+            <div class="field"><label for="fType">Type</label>
+              <select id="fType" style="width:100%">
+                <option value="all">Tous types</option>
+                <option value="ART">Articles</option>
+                <option value="COMM">Communications</option>
+                <option value="COUV">Chapitres</option>
+                <option value="OUV">Ouvrages</option>
+              </select></div>
+            <div class="field"><label for="fYear">Année</label>
+              <select id="fYear" style="width:100%"><option value="all">Toutes années</option></select></div>
+            <div class="field"><label for="q">Rechercher</label>
+              <input id="q" type="search" placeholder="Titre, auteur, revue, DOI…" style="width:100%"></div>
+            <button type="button" class="ghost" id="reset">Réinitialiser</button>
+          </div>
+          <p class="tabs-note" id="viewNote"></p>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr">Publications trouvées dans HAL</caption>
+              <thead><tr>
+                <th scope="col" style="width:70px">Année</th>
+                <th scope="col" style="width:110px">Type</th>
+                <th scope="col">Publication</th>
+                <th scope="col" style="width:200px">Chercheur(s)</th>
+                <th scope="col" style="width:260px">Action</th>
+              </tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="pager"><span class="muted" id="pageInfo" aria-live="polite">—</span><button type="button" class="ghost" id="more" hidden>Afficher plus</button></div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span>LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/chercheurs.js"></script>
+  <script src="/assets/hal-todo-core.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const TYPES = { ART:'Article', COMM:'Communication', COUV:'Chapitre', OUV:'Ouvrage' };
+    const NOTES = {
+      todo: 'Publications présentes dans HAL, absentes de Zotero (ni par identifiant HAL, ni par DOI, ni par titre).',
+      probable: 'Le titre est très proche d’une notice Zotero (traduction, sous-titre, faute de frappe…). Vérifiez avant de déclarer : ce n’est probablement pas un doublon à créer.',
+      known: 'Déjà déclarées : rapprochées par identifiant HAL, DOI ou titre identique.',
+      ignored: 'Publications que vous avez écartées (autre personne du même nom, publication d’avant l’arrivée au laboratoire…). « Rétablir » les remet dans la liste.'
+    };
+    let DOCS = [], IGNORED = {}, IGNORED_OK = true, SHOWN = 100, RUNNING = false;
+
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg'); el.className = kind || 'info'; el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
+    }
+    function showAuthUI(user){
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged; $('app').hidden = !logged;
+    }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    async function authedFetch(url, opts = {}){
+      const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (!user) return new Response(JSON.stringify({ error:'unauthorized', message:'Connexion requise.' }), { status:401, headers:{ 'Content-Type':'application/json' } });
+      const token = await user.jwt();
+      const headers = new Headers(opts.headers || {});
+      headers.set('Authorization', 'Bearer ' + token);
+      return fetch(url, { ...opts, headers, cache:'no-store' });
+    }
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; return e;
+    }
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    async function api(url, opts){
+      let r; try { r = await authedFetch(url, opts); } catch (e) { throw networkError(); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
+      return data;
+    }
+    function sessionProblem(e){ if (e && e.status === 401) { setMsg(e.message, 'error'); openLogin(); return true; } return false; }
+
+    // ── choix ──
+    const RES = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map(c => ({ nom: c.nom, q: HalTodo.authorQuery(c) }));
+    (function init(){
+      const y = new Date().getFullYear();
+      $('from').innerHTML = Array.from({ length: 12 }, (_, i) => y - i).map(v => `<option value="${v}"${v === y - 4 ? ' selected' : ''}>${v}</option>`).join('');
+      const names = RES.map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr'));
+      $('whoSel').insertAdjacentHTML('beforeend', RES.filter(r => r.q).map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr')).map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''));
+      $('fWho').insertAdjacentHTML('beforeend', names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''));
+    })();
+
+    // ── analyse ──
+    async function run(){
+      if (RUNNING) return;
+      RUNNING = true; $('run').disabled = true; setMsg('');
+      const from = $('from').value, only = $('whoSel').value;
+      const list = RES.filter(r => r.q && (only === 'all' || r.nom === only));
+      const missing = RES.filter(r => !r.q && (only === 'all')).map(r => r.nom);
+      try {
+        $('progress').textContent = 'Lecture de la bibliothèque Zotero…';
+        const [z, ign] = await Promise.all([
+          api('/.netlify/functions/admin-items'),
+          api('/.netlify/functions/admin-hal-ignored').then(d => { IGNORED_OK = true; return d.ignored || {}; }).catch(e => { if (e.status === 401 || e.status === 403) throw e; IGNORED_OK = false; return {}; })
+        ]);
+        IGNORED = ign;
+        const index = HalTodo.create(Array.isArray(z.items) ? z.items : []);
+        const byId = new Map(), failed = [];
+        let done = 0, next = 0;
+        const worker = async () => {
+          while (next < list.length) {
+            const r = list[next++];
+            try {
+              const d = await api('/.netlify/functions/admin-hal-author?field=' + encodeURIComponent(r.q.field) + '&value=' + encodeURIComponent(r.q.value) + '&from=' + encodeURIComponent(from));
+              (d.docs || []).forEach(doc => {
+                const key = String(doc.halId).toLowerCase();
+                const cur = byId.get(key) || Object.assign({}, doc, { who: [] });
+                if (!cur.who.includes(r.nom)) cur.who.push(r.nom);
+                byId.set(key, cur);
+              });
+            } catch (e) { if (e.status === 401 || e.status === 403) throw e; failed.push(r.nom); }
+            done++; $('progress').textContent = `Interrogation de HAL : ${done} chercheur(s) sur ${list.length}…`;
+          }
+        };
+        await Promise.all([worker(), worker(), worker()]);
+        DOCS = [...byId.values()].map(doc => Object.assign(doc, { match: index.classify(doc) }));
+        const bits = [`${DOCS.length} publication(s) HAL analysée(s) pour ${list.length - failed.length} chercheur(s), depuis ${from}.`];
+        if (failed.length) bits.push(`Échec pour : ${failed.join(', ')} — relancez l’analyse pour ces chercheurs.`);
+        if (missing.length) bits.push(`Sans identifiant HAL exploitable : ${missing.join(', ')}.`);
+        if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
+        $('progress').textContent = bits.join(' ');
+        $('results').hidden = false;
+        fillYears(); SHOWN = 100; render();
+      } catch (e) {
+        console.error(e);
+        setMsg(e.message, 'error'); $('progress').textContent = 'Analyse interrompue.';
+        if (e.status === 401) sessionProblem(e);
+        if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+      } finally { RUNNING = false; $('run').disabled = false; }
+    }
+
+    // ── liste ──
+    const isIgn = (d) => Object.prototype.hasOwnProperty.call(IGNORED, String(d.halId).toLowerCase());
+    const group = (d) => isIgn(d) ? 'ignored' : (d.match.status === 'known' ? 'known' : d.match.status === 'probable' ? 'probable' : 'todo');
+    function fillYears(){
+      const ys = [...new Set(DOCS.map(d => d.year).filter(Boolean))].sort((a, b) => b - a);
+      const cur = $('fYear').value;
+      $('fYear').innerHTML = '<option value="all">Toutes années</option>' + ys.map(y => `<option value="${y}">${y}</option>`).join('');
+      $('fYear').value = ys.map(String).includes(cur) ? cur : 'all';
+    }
+    function filtered(){
+      const g = $('view').value, w = $('fWho').value, t = $('fType').value, y = $('fYear').value, q = norm($('q').value).trim();
+      return DOCS.filter(d => group(d) === g
+        && (w === 'all' || d.who.includes(w)) && (t === 'all' || d.type === t) && (y === 'all' || String(d.year) === y)
+        && (!q || norm([d.title, d.venue, d.doi, d.halId, d.authors.join(' '), d.who.join(' ')].join(' ')).includes(q)))
+        .sort((a, b) => (b.year || 0) - (a.year || 0) || a.title.localeCompare(b.title, 'fr'));
+    }
+    const safeUrl = (u) => /^https:\/\//.test(u || '') ? u : '';
+    function actionsFor(d){
+      const g = group(d), id = escapeHtml(d.halId), out = [];
+      const hal = safeUrl(d.uri) ? `<a href="${escapeHtml(d.uri)}" target="_blank" rel="noopener noreferrer">Voir dans HAL<span class="sr"> (nouvel onglet)</span></a>` : '';
+      if (g === 'todo' || g === 'probable') {
+        if (d.type === 'COMM') out.push('<a class="btnlink" href="/conference.html">Déclarer (Conférence)</a>');
+        else out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(d.halId)}">Pré-remplir la déclaration</a>`);
+        out.push(`<button type="button" class="ghost rowbtn" data-act="ignore" data-id="${id}"${IGNORED_OK ? '' : ' disabled'}>Écarter</button>`);
+      } else if (g === 'ignored') {
+        out.push(`<button type="button" class="ghost rowbtn" data-act="restore" data-id="${id}"${IGNORED_OK ? '' : ' disabled'}>Rétablir</button>`);
+      }
+      if (hal) out.push(hal);
+      let extra = '';
+      const it = d.match && d.match.item;
+      if (it && (g === 'probable' || g === 'known')) {
+        const zu = safeUrl(it.zoteroUrl);
+        const t = escapeHtml(it.title || '');
+        extra = `<span class="dnote">${g === 'probable' ? 'Ressemble à : ' : 'Notice Zotero : '}${zu ? `<a href="${escapeHtml(zu)}" target="_blank" rel="noopener noreferrer">${t}<span class="sr"> (nouvel onglet)</span></a>` : t}</span>`;
+      }
+      if (g === 'ignored') { const m = IGNORED[String(d.halId).toLowerCase()] || {}; extra = `<span class="dnote">Écartée${m.at ? ' le ' + escapeHtml(m.at.split('-').reverse().join('/')) : ''}${m.by ? ' par ' + escapeHtml(m.by) : ''}</span>`; }
+      return `<div class="actions">${out.join('')}</div>${extra}`;
+    }
+    function render(){
+      const list = filtered();
+      const counts = { todo:0, probable:0, known:0, ignored:0 };
+      DOCS.forEach(d => { counts[group(d)]++; });
+      $('sTodo').textContent = counts.todo; $('sProb').textContent = counts.probable; $('sKnown').textContent = counts.known; $('sIgn').textContent = counts.ignored;
+      $('viewNote').textContent = NOTES[$('view').value];
+      const shown = list.slice(0, SHOWN);
+      $('rows').innerHTML = shown.length ? shown.map(d => `<tr>
+        <td data-label="Année">${escapeHtml(d.year || '')}</td>
+        <td data-label="Type"><span class="tag">${escapeHtml(TYPES[d.type] || d.type)}</span></td>
+        <td class="td-title" data-label="Publication"><div class="title">${escapeHtml(d.title)}</div>
+          <div class="mini">${escapeHtml(d.authors.slice(0, 6).join(', '))}${d.authors.length > 6 ? '…' : ''}</div>
+          <div class="mini">${escapeHtml(d.venue)}${d.doi ? (d.venue ? ' · ' : '') + 'DOI ' + escapeHtml(d.doi) : ''}${d.inColl ? ' · <span class="tag ok">dans la collection HAL du laboratoire</span>' : ''}</div></td>
+        <td data-label="Chercheur(s)">${escapeHtml(d.who.join(', '))}</td>
+        <td data-label="Action">${actionsFor(d)}</td></tr>`).join('')
+        : `<tr><td colspan="5" class="muted">Rien à afficher pour ce filtre.</td></tr>`;
+      $('pageInfo').textContent = `${shown.length} affichée(s) sur ${list.length}`;
+      $('more').hidden = list.length <= SHOWN;
+    }
+
+    async function toggle(id, act, btn){
+      btn.disabled = true;
+      try {
+        await api('/.netlify/functions/admin-hal-ignored', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ halId: id, action: act }) });
+        const k = String(id).toLowerCase();
+        if (act === 'ignore') IGNORED[k] = { by:'', at: new Date().toISOString().slice(0, 10), reason:'' }; else delete IGNORED[k];
+        setMsg(act === 'ignore' ? 'Publication écartée.' : 'Publication rétablie.', 'ok');
+        render();
+      } catch (e) { console.error(e); setMsg(e.message, 'error'); sessionProblem(e); btn.disabled = false; }
+    }
+
+    $('run').addEventListener('click', run);
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
+    ['view','fWho','fType','fYear'].forEach(id => $(id).addEventListener('change', () => { SHOWN = 100; render(); }));
+    $('q').addEventListener('input', () => { SHOWN = 100; render(); });
+    $('reset').addEventListener('click', () => { $('view').value = 'todo'; $('fWho').value = 'all'; $('fType').value = 'all'; $('fYear').value = 'all'; $('q').value = ''; SHOWN = 100; render(); });
+    $('more').addEventListener('click', () => { SHOWN += 100; render(); });
+    $('rows').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-act]'); if (b) toggle(b.dataset.id, b.dataset.act, b); });
+
+    if (window.netlifyIdentity){
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (!user) setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); setMsg(''); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); DOCS = []; $('results').hidden = true; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.init();
+    } else {
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    }
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

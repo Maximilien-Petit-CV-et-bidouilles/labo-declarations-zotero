@@ -1,0 +1,8 @@
+{
+  "name": "labo-declarations-zotero",
+  "private": true,
+  "description": "Déclarations de publications du laboratoire LAREQUOI (site statique + fonctions Netlify)",
+  "dependencies": {
+    "@netlify/blobs": "^8.2.0"
+  }
+}
