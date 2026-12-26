@@ -146,6 +146,11 @@
       <button type="button" class="ghost" id="loginBtn">Se connecter</button>
       <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
       <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde (JSON)</button>
+      <span id="autoBackupBox" hidden>
+        <label for="autoBackups" class="visually-hidden">Sauvegardes automatiques (une par nuit, 30 conservées)</label>
+        <select id="autoBackups" title="Sauvegardes automatiques : une par nuit, les 30 dernières sont conservées"></select>
+        <button type="button" class="ghost" id="autoBackupDl">Télécharger</button>
+      </span>
       <a class="navbtn" href="/admin-hal.html">Publications HAL à examiner →</a>
       <a class="navbtn" href="/admin-journal.html">Journal des actions →</a>
       <span id="lastUpdate"></span>
@@ -312,6 +317,7 @@
       $('loginBtn').hidden = logged;
       $('logoutBtn').hidden = !logged;
       $('backupBtn').hidden = !logged;
+      $('autoBackupBox').hidden = !logged;
       $('gate').hidden = logged;
       $('app').hidden = !logged;
     }
@@ -601,7 +607,8 @@
         fillYears(ALL);
         const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
         $('lastUpdate').textContent = `Données du ${ts.toLocaleString('fr-FR')}`;
-        if (!opts.quiet) setMsg('');
+        if (data.complete === false) setMsg('Attention : la liste est peut-être incomplète (la bibliothèque a changé pendant la lecture). Rechargez la page.', 'error');
+        else if (!opts.quiet) setMsg('');
         applyFilters(!!opts.keepPage);
       } catch (e) {
         console.error(e);
@@ -611,6 +618,37 @@
         if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="9" class="muted">Impossible d’afficher la liste.</td></tr>`;
       } finally { LOADING = false; }
     }
+
+    // sauvegardes automatiques (une par nuit, 30 conservées) : liste puis téléchargement
+    async function loadAutoBackups(){
+      const sel = $('autoBackups'), dl = $('autoBackupDl');
+      try {
+        const r = await authedFetch('/.netlify/functions/admin-backup?list=1');
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error('liste');
+        const names = d.backups || [];
+        sel.innerHTML = names.length
+          ? names.map(n => { const day = (n.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]; return `<option value="${escapeHtml(n)}">Sauvegarde automatique du ${escapeHtml(day.split('-').reverse().join('/'))}</option>`; }).join('')
+          : '<option value="">Aucune sauvegarde automatique pour l’instant</option>';
+        dl.disabled = !names.length;
+      } catch (e) { sel.innerHTML = '<option value="">Liste indisponible</option>'; dl.disabled = true; }
+    }
+    $('autoBackupDl').addEventListener('click', async () => {
+      const name = $('autoBackups').value; if (!name) return;
+      const b = $('autoBackupDl'); b.disabled = true; setMsg('Téléchargement de la sauvegarde…', 'info');
+      try {
+        let r;
+        try { r = await authedFetch('/.netlify/functions/admin-backup?get=' + encodeURIComponent(name)); } catch (e) { throw networkError(); }
+        if (!r.ok) { const d = await r.json().catch(() => ({})); throw failure(r.status, d); }
+        const blob = await r.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'sauvegarde-' + name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        setMsg('Sauvegarde téléchargée (fichier compressé .gz : double-cliquez pour l’ouvrir).', 'ok');
+      } catch (e) { console.error(e); setMsg(e.message, 'error'); onSessionProblem(e); }
+      finally { b.disabled = false; }
+    });
 
     // sauvegarde complète de la bibliothèque (lecture seule)
     $('backupBtn').addEventListener('click', async () => {
@@ -645,9 +683,9 @@
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => {
         showAuthUI(user);
-        if (user) load(); else setMsg('Cliquez sur « Se connecter ».', 'info');
+        if (user) { load(); loadAutoBackups(); } else setMsg('Cliquez sur « Se connecter ».', 'info');
       });
-      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); loadAutoBackups(); });
       window.netlifyIdentity.on('logout', () => {
         showAuthUI(null); ALL = []; VIEW = []; $('rows').innerHTML = ''; $('lastUpdate').textContent = '';
         setMsg('Vous êtes déconnecté.', 'info');

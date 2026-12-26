@@ -91,3 +91,5 @@ body.tool .ghost, body.tool .bar > button, body.tool .toolbar > button, body.too
 /* ── état de chargement / erreur annoncé (Suivi) ── */
 .load-error { margin: 14px 0; padding: 12px 16px; border: 1px solid #c94057; background: #f5e8eb; color: #6d1421; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .load-error[hidden] { display: none; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

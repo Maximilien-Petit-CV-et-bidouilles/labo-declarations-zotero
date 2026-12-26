@@ -155,7 +155,27 @@
     };
   }
 
-  const api = { norm, matchCreator, authorsOf, compute, yearOf, matcher };
+  // Un seul algorithme de reconnaissance pour tout le site (CV, fiche chercheur, collaborations, contrôle).
+  // Prédicat « cet auteur Zotero est-il la personne <fullName> ? » : la signature est comparée à TOUS les chercheurs du laboratoire,
+  // si bien qu'une signature qui pourrait désigner deux personnes (K. Said : Karim Saïd ou Khalil Ait Said) n'est attribuée à aucune.
+  // Une personne hors liste (saisie libre) est ajoutée aux candidats le temps de la comparaison.
+  const CACHE = new WeakMap();
+  function forResearcher(researchers, fullName) {
+    const me = words(fullName);
+    if (!me.length) return () => false;
+    let base = CACHE.get(researchers);
+    if (!base) { base = researchers.map((r) => words(r.nom)); CACHE.set(researchers, base); }
+    let idx = base.findIndex((T) => T.join(' ') === me.join(' ')), TT = base;
+    if (idx < 0) { TT = base.concat([me]); idx = TT.length - 1; }
+    const memo = new Map();
+    return (c) => {
+      const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
+      let m = memo.get(k); if (!m) { m = matchCreator(c || {}, TT); memo.set(k, m); }
+      return m.ids.includes(idx);
+    };
+  }
+
+  const api = { norm, matchCreator, authorsOf, compute, yearOf, matcher, forResearcher };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CollabCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

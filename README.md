@@ -44,3 +44,10 @@ Ne jamais enregistrer ces valeurs dans le dépôt.
 - `assets/site.css`, `assets/site.js` : style et comportements communs (bandeau, menu, pied de page).
 - `assets/fonts*`, `assets/vendor/` : polices et bibliothèques hébergées localement (aucune requête vers un CDN).
 - `netlify/functions/lib/` : garde-fous (`guard.js`), authentification (`auth.js`).
+
+
+## Sauvegarde automatique
+
+`netlify/functions/backup-auto.mjs` est une tâche planifiée Netlify (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Netlify Blobs (magasin `backups`, fichier compressé `zotero-AAAA-MM-JJ.json.gz`), garde les 30 plus récentes et écrit une ligne dans le journal des actions (action « backup », réussie ou en échec). Les administrateurs téléchargent les fichiers depuis le back-office (liste « Sauvegardes automatiques »).
+
+Tests : `npm test`.

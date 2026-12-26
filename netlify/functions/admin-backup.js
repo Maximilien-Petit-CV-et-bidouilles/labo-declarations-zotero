@@ -5,6 +5,10 @@
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 const { record } = require("./lib/journal");
+const { fetchAll } = require("./lib/zotero-all");
+const { openStore } = require("./lib/blobstore");
+
+const AUTO_RE = /^zotero-\d{4}-\d{2}-\d{2}\.json\.gz$/;
 const tooMany = limiter(60000, 5);
 
 const MAX_BYTES = 5500000; // les réponses d'une fonction Netlify sont limitées à ~6 Mo
@@ -27,33 +31,47 @@ exports.handler = async (event, context) => {
     const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, id = process.env.ZOTERO_LIBRARY_ID;
     if (!apiKey || !type || !id) return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
 
-    const all = [];
-    let start = 0, libraryVersion = null;
-    for (let guard = 0; guard < 300; guard++) {
-      const url = `https://api.zotero.org/${type}/${id}/items?format=json&include=data&limit=100&start=${start}&sort=dateAdded&direction=asc`;
-      const r = await fetch(url, { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(20000) });
-      const text = await r.text();
-      if (!r.ok) throw new Error(`Zotero ${r.status}: ${text.slice(0, 200)}`);
-      const page = JSON.parse(text);
-      if (libraryVersion == null) libraryVersion = r.headers.get("Last-Modified-Version");
-      if (!page.length) break;
-      all.push(...page);
-      start += page.length;
-      if (!(r.headers.get("Link") || "").includes('rel="next"')) break;
+    const qs = (event && event.queryStringParameters) || {};
+
+    // sauvegardes automatiques (backup-auto.mjs) : liste ou téléchargement d'un fichier compressé
+    if (qs.list || qs.get) {
+      const store = openStore(event, "backups");
+      if (qs.list) {
+        const { blobs } = await store.list();
+        const names = (blobs || []).map((b) => b.key).filter((k) => AUTO_RE.test(k)).sort().reverse();
+        return json(200, { backups: names });
+      }
+      const name = String(qs.get);
+      if (!AUTO_RE.test(name)) return json(400, { error: "bad_request", message: "Nom de sauvegarde invalide." });
+      const buf = await store.get(name, { type: "arrayBuffer" });
+      if (!buf) return json(404, { error: "not_found", message: "Cette sauvegarde n'existe plus." });
+      if (buf.byteLength > 4500000) return json(413, { error: "too_large", message: "Cette sauvegarde est trop volumineuse pour un téléchargement direct : exportez-la depuis Zotero." });
+      await record(event, auth, { action: "backup", target: name, detail: "téléchargement d'une sauvegarde automatique" });
+      return {
+        statusCode: 200,
+        isBase64Encoded: true,
+        headers: { "Content-Type": "application/gzip", "Content-Disposition": `attachment; filename="sauvegarde-${name}"`, "Cache-Control": "no-store" },
+        body: Buffer.from(buf).toString("base64")
+      };
     }
+
+    // sauvegarde immédiate (lecture complète de la bibliothèque)
+    const lib = await fetchAll({ apiKey, libraryType: type, libraryId: id }, { timeout: 20000 });
+    const all = lib.items, libraryVersion = lib.version;
 
     const body = JSON.stringify({
       exportedAt: new Date().toISOString(),
       library: { type, id, version: libraryVersion },
       count: all.length,
+      complete: lib.complete,
       items: all
     });
     if (Buffer.byteLength(body) > MAX_BYTES) {
-      return json(413, { error: "too_large", message: "La bibliothèque est trop volumineuse pour une sauvegarde en un seul fichier : exportez-la depuis Zotero (Fichier → Exporter la bibliothèque)." });
+      return json(413, { error: "too_large", message: "La bibliothèque est trop volumineuse pour une sauvegarde en un seul fichier : utilisez la sauvegarde automatique compressée (liste « Sauvegardes automatiques »), ou exportez-la depuis Zotero (Fichier → Exporter la bibliothèque)." });
     }
 
     const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date());
-    await record(event, auth, { action: "backup", target: "sauvegarde-zotero-" + day + ".json", detail: all.length + " notices" });
+    await record(event, auth, { action: "backup", target: "sauvegarde-zotero-" + day + ".json", detail: all.length + " notices" + (lib.complete ? "" : " — INCOMPLÈTE") });
     return {
       statusCode: 200,
       headers: {

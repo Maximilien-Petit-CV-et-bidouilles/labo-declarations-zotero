@@ -3,10 +3,9 @@
 //
 // ✅ Ajout : inclure aussi "conferencePaper" (en plus de book/bookSection/journalArticle)
 
-const API_BASE = "https://api.zotero.org";
-
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
+const { fetchAll } = require("./lib/zotero-all");
 const tooMany = limiter(60000, 30);
 
 exports.handler = async (event, context) => {
@@ -27,11 +26,12 @@ exports.handler = async (event, context) => {
       return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
     }
 
-    const all = await fetchAllZoteroItems({ apiKey, libraryType, libraryId });
-    const items = mapItems(all, libraryType, libraryId);
+    const all = await fetchAll({ apiKey, libraryType, libraryId });
+    const items = mapItems(all.items, libraryType, libraryId);
 
     return json(200, {
       count: items.length,
+      complete: all.complete,
       items,
       fetchedAt: new Date().toISOString()
     });
@@ -52,67 +52,6 @@ function json(statusCode, body) {
     },
     body: JSON.stringify(body)
   };
-}
-
-async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit }) {
-  const url = new URL(`${API_BASE}/${libraryType}/${libraryId}/items`);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("include", "data");
-  url.searchParams.set("start", String(start));
-  url.searchParams.set("limit", String(limit));
-  url.searchParams.set("sort", "dateModified");
-  url.searchParams.set("direction", "desc");
-
-  const r = await fetch(url.toString(), {
-    headers: {
-      "Zotero-API-Key": apiKey,
-      "Zotero-API-Version": "3"
-    }, signal: AbortSignal.timeout(15000) });
-
-  const text = await r.text();
-  if (!r.ok) {
-    throw new Error(`Zotero ${r.status}: ${text}`);
-  }
-
-  const items = JSON.parse(text);
-
-  const link = r.headers.get("Link") || "";
-  const hasMore = link.includes('rel="next"');
-
-  return { items, hasMore };
-}
-
-async function fetchAllZoteroItems({ apiKey, libraryType, libraryId }) {
-  const MAX_ITEMS = 20000;
-  const limit = 100;
-
-  let start = 0;
-  let out = [];
-  let guard = 0;
-
-  while (true) {
-    guard++;
-    if (guard > 500) break; // safety
-
-    const { items, hasMore } = await fetchZoteroPage({
-      apiKey,
-      libraryType,
-      libraryId,
-      start,
-      limit
-    });
-
-    if (!items || !items.length) break;
-
-    out = out.concat(items);
-
-    if (!hasMore) break;
-
-    start += items.length;
-    if (out.length >= MAX_ITEMS) break;
-  }
-
-  return out;
 }
 
 function mapItems(zoteroWrappedItems, libraryType, libraryId) {

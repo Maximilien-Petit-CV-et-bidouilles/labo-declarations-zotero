@@ -700,6 +700,7 @@
   </footer>
   <script src="/assets/vendor/chart-4.4.1.umd.min.js"></script>
   <script src="/chercheurs.js"></script>
+  <script src="/assets/collab-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/depot-aide.js"></script>
@@ -710,13 +711,7 @@
     const link = (url, text) => /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
     const TYPES = { journalArticle:'Articles', book:'Livres', bookSection:'Chapitres', conferencePaper:'Communications' };
 
-    // Même nom de famille et même initiale du prénom
-    function isAuthor(c, nom){
-      const full = norm(nom);
-      let last = norm(c.lastName), first = norm(c.firstName);
-      if (!last) return norm(c.name) === full;
-      return (' ' + full).endsWith(' ' + last) && first[0] === full[0];
-    }
+    // Reconnaissance des auteurs : algorithme unique du site (assets/collab-core.js), qui écarte les signatures ambiguës entre homonymes
 
     async function show(ch){
       $('name').textContent = ch.nom;
@@ -732,7 +727,8 @@
       } catch (e) { $('pubs').textContent = 'Impossible de charger les publications. Rechargez la page.'; return; }
 
       const year = it => String(it.date || it.year || '').match(/(19|20)\d\d/)?.[0] || 'Sans date';
-      const mine = items.filter(it => (it.creators || []).some(c => isAuthor(c, ch.nom)))
+      const isMine = CollabCore.forResearcher(CHERCHEURS, ch.nom);
+      const mine = items.filter(it => (it.creators || []).some(isMine))
         .sort((a,b) => year(b).localeCompare(year(a)));
       const paint = (HAL = new Map()) => {
       const tagFor = it => { const h = HAL.get(it.key); if (!h) return ''; const l = HalStatus.LABELS[h.s]; const t = `<span class="tag ${l.cls}">${l.txt}</span>`; return /^https:\/\//.test(h.url || '') ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">${t}</a>` : t; };

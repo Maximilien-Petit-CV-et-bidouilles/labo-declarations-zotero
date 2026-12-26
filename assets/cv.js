@@ -46,28 +46,8 @@
   const currentName = () => (state.who === '__other' ? state.whoOther : state.who).trim();
   const currentRecord = () => LAB.find((c) => c.nom === state.who) || null;
 
-  // un auteur Zotero correspond si le nom de famille est identique et que le prénom est identique ou réduit à une initiale
-  function matcher(fullName) {
-    const full = norm(fullName);
-    return (c) => {
-      if (!full) return false;
-      const last = norm(c.lastName), first = norm(c.firstName);
-      if (!last) {
-        // nom en un seul champ : « Prénom Nom » ou « Nom Prénom »
-        const own = norm(c.name), tk = full.split(' ');
-        if (!own) return false;
-        for (let k = 0; k < tk.length; k++) if (tk.slice(k).concat(tk.slice(0, k)).join(' ') === own) return true;
-        return false;
-      }
-      if (!(' ' + full).endsWith(' ' + last)) return false;
-      const mineFirst = full.slice(0, full.length - last.length).trim();
-      if (!mineFirst || !first) return true;
-      if (mineFirst === first) return true;
-      const a = mineFirst.replace(/ /g, ''), b = first.replace(/ /g, '');
-      if (a === b) return true;
-      return (first.length === 1 && first === mineFirst[0]) || (mineFirst.length === 1 && mineFirst === first[0]);
-    };
-  }
+  // Reconnaissance des auteurs : algorithme unique du site (assets/collab-core.js), qui écarte les signatures ambiguës entre homonymes
+  const matcher = (fullName) => CollabCore.forResearcher(LAB, fullName);
 
   // ───────────── données de publications ─────────────
   const year = (it) => { const m = String(it.date || '').match(/\b(19|20)\d\d\b/); return m ? +m[0] : 0; };

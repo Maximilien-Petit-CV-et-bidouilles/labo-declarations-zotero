@@ -1,0 +1,48 @@
+// netlify/functions/lib/zotero-all.js
+// Lecture de TOUTE la bibliothèque Zotero, de façon fiable.
+// - tri par date d'ajout (immuable) : une notice modifiée pendant la lecture ne change plus de page, donc ni trou ni doublon ;
+// - doublons éliminés par clé ;
+// - le total annoncé par Zotero (Total-Results) est comparé au nombre de notices reçues ; si l'écart persiste après une nouvelle
+//   tentative, le résultat est marqué « incomplet » au lieu d'être présenté comme complet.
+const API = "https://api.zotero.org";
+const PAGE = 100;
+
+async function page(cfg, start, timeout) {
+  const url = new URL(`${API}/${cfg.libraryType}/${cfg.libraryId}/items`);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("include", "data");
+  url.searchParams.set("start", String(start));
+  url.searchParams.set("limit", String(PAGE));
+  url.searchParams.set("sort", "dateAdded");
+  url.searchParams.set("direction", "asc");
+  const r = await fetch(url.toString(), { headers: { "Zotero-API-Key": cfg.apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(timeout) });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`Zotero ${r.status}: ${text.slice(0, 200)}`);
+  const total = parseInt(r.headers.get("Total-Results") || "", 10);
+  return { items: JSON.parse(text), hasMore: (r.headers.get("Link") || "").includes('rel="next"'), total: Number.isFinite(total) ? total : null, version: r.headers.get("Last-Modified-Version") };
+}
+
+async function once(cfg, opts) {
+  const timeout = (opts && opts.timeout) || 15000, max = (opts && opts.max) || 20000;
+  const seen = new Map();
+  let start = 0, total = null, version = null;
+  for (let guard = 0; guard < 500 && start < max; guard++) {
+    const p = await page(cfg, start, timeout);
+    if (version == null) version = p.version;
+    if (total == null) total = p.total;
+    if (!p.items.length) break;
+    p.items.forEach((z) => { const k = z && (z.key || (z.data && z.data.key)); if (k) seen.set(k, z); });
+    start += p.items.length;
+    if (!p.hasMore) break;
+  }
+  return { items: [...seen.values()], total, version };
+}
+
+// -> { items, total, version, complete }
+async function fetchAll(cfg, opts) {
+  let r = await once(cfg, opts);
+  if (r.total != null && r.items.length !== r.total) r = await once(cfg, opts);   // 2e lecture : la bibliothèque a pu changer pendant la 1re
+  return { ...r, complete: r.total == null || r.items.length === r.total };
+}
+
+module.exports = { fetchAll };
