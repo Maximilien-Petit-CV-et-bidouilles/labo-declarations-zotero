@@ -181,9 +181,9 @@
   const BLOCKS = { book: 'book-fields', bookSection: 'section-fields', journalArticle: 'article-fields' };
   function togglePubType(t) {
     Object.entries(BLOCKS).forEach(([k, id]) => { $(id).hidden = k !== t; });
-    $('doi-hint').textContent = t === 'journalArticle'
-      ? 'Collez un DOI (ou un lien doi.org) puis cliquez sur « Préremplir » : titre, auteurs, revue, ISSN, résumé… seront récupérés.'
-      : 'Facultatif. « Préremplir » récupère les informations ; le DOI sera aussi noté dans les informations complémentaires de la notice.';
+    // le DOI ne concerne que les articles de revue
+    $('doi-wrap').hidden = t !== 'journalArticle';
+    $('doi-hint').textContent = 'Collez un DOI (ou un lien doi.org) puis cliquez sur « Préremplir » : titre, auteurs, revue, ISSN, résumé… seront récupérés.';
   }
   pubTypeSelect.addEventListener('change', () => { togglePubType(pubTypeSelect.value); clearAllErrors(); setStatus(''); });
   togglePubType(pubTypeSelect.value);
@@ -237,7 +237,7 @@
       const v = val(n);
       if (v && !errors.some((e) => e.name === n) && !normalizeDate(v).ok) errors.push({ name: n, msg: 'Format attendu : 2024, 2024-06 ou 2024-06-15 (ou 15/06/2024).' });
     });
-    const doi = normalizeDoi(val('doi'));
+    const doi = t === 'journalArticle' ? normalizeDoi(val('doi')) : '';
     if (doi && !/^10\.\d{4,9}\/\S+$/.test(doi)) errors.push({ name: 'doi', msg: 'DOI invalide : il commence par « 10. » (ex. 10.1000/xyz123).' });
     const issn = val('articleIssn');
     if (t === 'journalArticle' && issn && !/^\d{4}-?\d{3}[\dXx]$/.test(issn)) errors.push({ name: 'articleIssn', msg: 'ISSN invalide : 8 chiffres, ex. 1234-5678.' });
@@ -327,31 +327,20 @@
     btn.disabled = true; setStatus('⏳ Récupération des informations…');
     try {
       const m = await fetchDoiMetadata(doi);
-      if (m.type === 'conferencePaper') {
-        setStatus('ℹ️ Ce DOI correspond à une communication : utilisez plutôt la page « Conférence ».', 'err');
+      if (m.type && m.type !== 'journalArticle') {
+        const nom = { conferencePaper: 'une communication : utilisez plutôt la page « Conférence »', bookSection: 'un chapitre d’ouvrage : choisissez ce type et saisissez la notice à la main', book: 'un livre : choisissez ce type et saisissez la notice à la main' }[m.type];
+        setStatus('ℹ️ Ce DOI correspond à ' + nom + '.', 'err');
         return;
       }
-      if (m.type && m.type !== pubTypeSelect.value) { pubTypeSelect.value = m.type; togglePubType(m.type); }
-      const t = pubTypeSelect.value;
       set('doi', m.doi); set('title', m.title);
       set('language', ['fr', 'en', 'es', 'de', 'it', 'pt'].includes(m.language) ? m.language : '');
       if (m.abstract && !val('abstract')) set('abstract', m.abstract);
-      if (t === 'journalArticle') {
-        set('articlePublication', m.container); set('articleDate', m.date); set('articleVolume', m.volume);
-        set('articleIssue', m.issue); set('articlePages', m.pages); set('articleIssn', m.issn);
-        set('articlePublisher', m.publisher); set('articlePlace', m.place);
-      } else if (t === 'bookSection') {
-        set('bookTitle', m.container); set('sectionDate', m.date); set('pages', m.pages);
-        set('sectionPublisher', m.publisher); set('sectionPlace', m.place); set('sectionIsbn', m.isbn);
-      } else {
-        set('date', m.date); set('publisher', m.publisher); set('place', m.place); set('isbn', m.isbn);
-      }
+      set('articlePublication', m.container); set('articleDate', m.date); set('articleVolume', m.volume);
+      set('articleIssue', m.issue); set('articlePages', m.pages); set('articleIssn', m.issn);
+      set('articlePublisher', m.publisher); set('articlePlace', m.place);
       if (m.authors.length) resetAuthors(m.authors);
       clearAllErrors();
-      const missing = [];
-      if (!m.publisher && t !== 'journalArticle') missing.push('éditeur');
-      if (!m.place && t !== 'journalArticle') missing.push('lieu');
-      setStatus('✅ Informations récupérées. Vérifiez-les' + (missing.length ? ' et complétez : ' + missing.join(', ') : '') + '.', 'ok');
+      setStatus('✅ Informations récupérées. Vérifiez-les et complétez si besoin.', 'ok');
       runDuplicateCheck(false);
     } catch (e) {
       setStatus('❌ Aucune information trouvée pour ce DOI. Vérifiez-le ou saisissez la notice à la main.', 'err');
@@ -362,7 +351,7 @@
   function currentInfo() {
     const t = pubTypeSelect.value;
     const date = normalizeDate(t === 'journalArticle' ? val('articleDate') : t === 'bookSection' ? val('sectionDate') : val('date')).value || '';
-    return { title: val('title'), doi: normalizeDoi(val('doi')), date };
+    return { title: val('title'), doi: t === 'journalArticle' ? normalizeDoi(val('doi')) : '', date };
   }
   const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
@@ -418,11 +407,10 @@
   }
 
   // ───────────── envoi ─────────────
-  function buildExtra(notes, halId, doi, otherDoi, declarant, optHal, optComms, axes) {
+  function buildExtra(notes, halId, declarant, optHal, optComms, axes) {
     const lines = [];
     if (notes) lines.push(notes);
     if (halId) lines.push('HAL: ' + halId);
-    if (otherDoi && doi) lines.push('DOI: ' + doi);
     lines.push('Declarant: ' + declarant);
     const block = `[DLAB]\nhal_create: ${optHal}\ncomms_publish: ${optComms}\naxes: ${axes.length ? axes.join(',') : 'none'}\n[/DLAB]`;
     return lines.join('\n') + '\n\n' + block;
@@ -434,7 +422,7 @@
     const t = pubTypeSelect.value;
     const sec = t === 'bookSection', art = t === 'journalArticle';
     const language = val('language') === 'other' ? val('languageOther') : val('language');
-    const doi = normalizeDoi(val('doi'));
+    const doi = art ? normalizeDoi(val('doi')) : '';
     const declarant = decl.value === '__other' ? val('declarantOther') : decl.value;
     const pick = (a, b, c) => (sec ? val(b) : art ? val(c) : val(a));
     return {
@@ -449,7 +437,7 @@
       volume: val('volume'), edition: val('edition'),
       publication: val('articlePublication'), articleVolume: val('articleVolume'), articleIssue: val('articleIssue'),
       articlePages: val('articlePages'), issn: val('articleIssn').toUpperCase(), doi: art ? doi : '',
-      extra: buildExtra(val('extra'), parseHalId(val('halId')), doi, !art, declarant, val('optHal'), val('optComms'), axesOf()),
+      extra: buildExtra(val('extra'), parseHalId(val('halId')), declarant, val('optHal'), val('optComms'), axesOf()),
     };
   }
 
@@ -469,6 +457,7 @@
     form.reset();
     pubTypeSelect.value = type; decl.value = d; $('declarantOtherWrap').hidden = decl.value !== '__other'; if (form.elements.declarantOther) form.elements.declarantOther.value = dOther;
     axes.forEach((a) => (form.elements['axis' + a].checked = true));
+    syncAxes();
     $('languageOtherWrap').hidden = true;
     togglePubType(type); resetAuthors(keep); clearAllErrors(); setStatus('');
     dupBox.hidden = true; confirmedDup = ''; writeToken = randomToken();
@@ -523,6 +512,11 @@
   };
   form.elements.keywords.addEventListener('input', updateKw);
   form.elements.optHal.addEventListener('change', updateKw);
+
+  // ───────────── axes : état visible ─────────────
+  const syncAxes = () => form.querySelectorAll('.check').forEach((l) => l.classList.toggle('is-checked', l.querySelector('input').checked));
+  form.querySelectorAll('.check input').forEach((i) => i.addEventListener('change', syncAxes));
+  form.addEventListener('reset', () => setTimeout(syncAxes, 0));
 
   // ───────────── init ─────────────
   resetAuthors();

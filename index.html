@@ -560,6 +560,12 @@
     .done-title { font-weight: 600; font-size: 1.05rem; margin-bottom: 6px; }
     .done-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 
+    /* Axes thématiques : l'état sélectionné doit se voir */
+    .check.is-checked { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .check.is-checked::before { content: "✓"; font-weight: 700; }
+    .check.is-checked:hover { background: #6d1421; color: #fff; }
+    .check input:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
+
     @media (max-width: 680px) {
       .author-row { flex-direction: column; }
       .dup { padding: 0 18px 14px; }
@@ -597,7 +603,7 @@
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Déclarations</span></p>
       <h1>Déclarer une <em>publication</em></h1>
-      <p class="page-desc">Renseignez les informations bibliographiques de votre publication. Les données sont transmises automatiquement à la base Zotero du laboratoire.</p>
+      <p class="page-desc">Renseignez les informations bibliographiques de votre publication. Les données sont transmises automatiquement à la base Zotero du laboratoire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
@@ -635,7 +641,7 @@
           <span class="small-muted" style="display:block;margin-top:5px">Pour une communication ou un poster, utilisez la page « Conférence ».</span>
         </label>
 
-        <label>
+        <label id="doi-wrap">
           <span>DOI (facultatif)</span>
           <div class="doi-row">
             <input name="doi" id="doi" placeholder="10.xxxx/xxxxx" autocomplete="off" inputmode="url">
