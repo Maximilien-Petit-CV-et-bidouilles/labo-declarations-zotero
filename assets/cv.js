@@ -15,7 +15,7 @@
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
   // ───────────── état et enregistrement automatique ─────────────
-  const state = { nameManual: false, who: '', whoOther: '', name: '', contact: '', showIds: true, yearMin: '', yearMax: '', sort: 'date_desc', types: ['journalArticle', 'book', 'bookSection', 'conferencePaper'], withEditor: false, texts: {}, excluded: {} };
+  const state = { nameManual: false, who: '', whoOther: '', name: '', contact: '', showIds: true, yearMin: '', yearMax: '', sort: 'date_desc', types: ['journalArticle', 'book', 'bookSection', 'conferencePaper'], authorLimit: 0, withEditor: false, texts: {}, excluded: {} };
   const TEXT_KEYS = ['presentation', 'titles', 'degrees', 'teaching'];
   let ITEMS = null, loadError = '';
 
@@ -30,7 +30,12 @@
     } catch (_) { /* navigateur sans stockage : on travaille en mémoire */ }
   }
   let saveTimer = null;
-  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (_) {} }, 300); }
+  function flush() { clearTimeout(saveTimer); try { localStorage.setItem(LS, JSON.stringify(state)); } catch (_) {} }
+  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
+  // fermeture ou rechargement de la page : on enregistre sans attendre
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 
   // ───────────── chercheurs ─────────────
   const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).filter((c) => c.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -47,7 +52,13 @@
     return (c) => {
       if (!full) return false;
       const last = norm(c.lastName), first = norm(c.firstName);
-      if (!last) return norm(c.name) === full;
+      if (!last) {
+        // nom en un seul champ : « Prénom Nom » ou « Nom Prénom »
+        const own = norm(c.name), tk = full.split(' ');
+        if (!own) return false;
+        for (let k = 0; k < tk.length; k++) if (tk.slice(k).concat(tk.slice(0, k)).join(' ') === own) return true;
+        return false;
+      }
       if (!(' ' + full).endsWith(' ' + last)) return false;
       const mineFirst = full.slice(0, full.length - last.length).trim();
       if (!mineFirst || !first) return true;
@@ -92,7 +103,14 @@
     const it = p.it, R = [], add = (t, o) => { if (t) R.push(Object.assign({ t: String(t) }, o || {})); };
     const wanted = p.role === 'editor' ? ['editor'] : ['author', 'presenter'];
     const cs = (it.creators || []).filter((c) => wanted.includes(c.creatorType));
-    cs.forEach((c, k) => { add((k ? ', ' : '') + creatorName(c), p.isMe(c) ? { b: true } : null); });
+    const lim = +state.authorLimit || 0;
+    let shown = cs, cut = false;
+    if (lim && cs.length > lim) {
+      cut = true; shown = cs.slice(0, lim);
+      if (!shown.some(p.isMe)) { const me = cs.find(p.isMe); if (me) shown = cs.slice(0, lim - 1).concat([me]); }
+    }
+    shown.forEach((c, k) => { add((k ? ', ' : '') + creatorName(c), p.isMe(c) ? { b: true } : null); });
+    if (cut) add(' et al.');
     if (p.role === 'editor') add(' (dir.)');
     const y = year(it); add(y ? ` (${y}). ` : '. ');
     const T = String(it.title || '').trim();
@@ -203,7 +221,7 @@
     if (whoSel.value !== state.who) state.who = '';
     $('whoOtherWrap').hidden = state.who !== '__other';
     $('whoOther').value = state.whoOther; $('cvName').value = state.name; $('cvContact').value = state.contact; $('showIds').checked = !!state.showIds;
-    $('yearMin').value = state.yearMin; $('yearMax').value = state.yearMax; $('sortMode').value = state.sort; $('withEditor').checked = !!state.withEditor;
+    $('yearMin').value = state.yearMin; $('yearMax').value = state.yearMax; $('sortMode').value = state.sort; $('authorLimit').value = String(state.authorLimit || 0); $('withEditor').checked = !!state.withEditor;
     document.querySelectorAll('input[name=type]').forEach((i) => { i.checked = state.types.includes(i.value); });
     TEXT_KEYS.forEach((k) => { $('t-' + k).value = state.texts[k] || ''; });
   }
@@ -219,6 +237,7 @@
   $('showIds').addEventListener('change', () => { state.showIds = $('showIds').checked; save(); renderCv(); });
   ['yearMin', 'yearMax'].forEach((id) => $(id).addEventListener('input', () => { state[id] = $(id).value.trim(); save(); refresh(); }));
   $('sortMode').addEventListener('change', () => { state.sort = $('sortMode').value; save(); refresh(); });
+  $('authorLimit').addEventListener('change', () => { state.authorLimit = +$('authorLimit').value || 0; save(); refresh(); });
   $('withEditor').addEventListener('change', () => { state.withEditor = $('withEditor').checked; save(); refresh(); });
   document.querySelectorAll('input[name=type]').forEach((i) => i.addEventListener('change', () => { state.types = [...document.querySelectorAll('input[name=type]:checked')].map((x) => x.value); save(); refresh(); }));
   TEXT_KEYS.forEach((k) => $('t-' + k).addEventListener('input', () => { state.texts[k] = $('t-' + k).value; save(); renderCv(); }));
