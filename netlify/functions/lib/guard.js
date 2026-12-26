@@ -4,11 +4,19 @@
 const text = (status, msg) => ({ statusCode: status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }, body: msg });
 const json = (status, obj) => ({ statusCode: status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, body: JSON.stringify(obj) });
 
-function sameSite(event) {
-  const h = event.headers || {};
-  const origin = h.origin || h.Origin || "";
-  if (!origin) return true; // appel sans Origin (outil interne) : toléré, les autres garde-fous restent
-  try { return new URL(origin).host === (h["x-forwarded-host"] || h.host || ""); } catch (_) { return false; }
+// Provenance de la requête. Un navigateur envoie « Origin » (écritures) et/ou « Sec-Fetch-Site » (lectures) ;
+// un script qui oublie ces en-têtes est refusé pour les écritures (strict) et toléré pour les lectures.
+// Ce n'est pas une barrière absolue (un script peut imiter ces en-têtes) : les vraies protections sont les plafonds par adresse IP
+// et le plafond global d'écritures (lib/budget.js).
+function sameSite(event, strict) {
+  const h = {};
+  Object.entries(event.headers || {}).forEach(([k, v]) => { h[k.toLowerCase()] = v; });
+  const origin = h.origin || "";
+  if (origin) {
+    try { return new URL(origin).host === (h["x-forwarded-host"] || h.host || ""); } catch (_) { return false; }
+  }
+  if (h["sec-fetch-site"]) return h["sec-fetch-site"] === "same-origin" || h["sec-fetch-site"] === "none";
+  return !strict;
 }
 
 function limiter(windowMs, max) {

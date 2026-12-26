@@ -7,6 +7,42 @@ const TYPES = ["book", "bookSection", "journalArticle", "conferencePaper"];
 // chaîne nettoyée et plafonnée
 const s = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max);
 
+// ── Champ Extra : le serveur reconstruit lui-même le bloc [DLAB] ──
+// Le navigateur n'est pas une source fiable : à la création, seules les trois réponses du formulaire (HAL, communication, axes)
+// sont acceptées, avec des valeurs contrôlées. Les marqueurs de traitement (hal_done, comms_done, dates, hal_id, ddrs, axes_auto…)
+// ne peuvent être posés que par le back-office. Pour une saisie légitime, le résultat est identique à ce qui a été envoyé.
+const AXES_ORDER = ["PICMAP", "MOPTIS", "OCSO"];
+function sanitizeExtra(extra) {
+  const src = String(extra || "").replace(/\r\n?/g, "\n");
+  const re = /\[DLAB\]([\s\S]*?)\[\/DLAB\]/g;
+  const first = re.exec(src);
+  const flags = {};
+  if (first) first[1].split("\n").forEach((l) => { const m = l.match(/^\s*([A-Za-z_]+)\s*:\s*(.*?)\s*$/); if (m) flags[m[1]] = m[2]; });
+  const block = [];
+  ["hal_create", "comms_publish"].forEach((k) => { const v = String(flags[k] || "").toLowerCase(); if (v === "yes" || v === "no") block.push(`${k}: ${v}`); });
+  if (flags.axes !== undefined) {
+    const wanted = String(flags.axes).toUpperCase().split(/[,;\s]+/).filter(Boolean);
+    const ok = AXES_ORDER.filter((a) => wanted.includes(a));
+    block.push("axes: " + (ok.length ? ok.join(",") : "none"));
+  }
+  // texte hors bloc : tous les blocs et marqueurs isolés sont retirés ; le premier bloc est remplacé à sa place
+  let placed = false;
+  let out = src.replace(re, () => { if (placed) return ""; placed = true; return "\u0001"; }).replace(/\[\/?DLAB\]/g, "");
+  const lines = out.split("\n");
+  let seenDecl = false;
+  const kept = [];
+  for (let l of lines) {
+    if (/^\s*Declarant\s*:/i.test(l)) { if (seenDecl) continue; seenDecl = true; l = "Declarant: " + l.replace(/^\s*Declarant\s*:\s*/i, "").slice(0, 120); }
+    else if (/^\s*hal_id\s*:/i.test(l)) continue;
+    else if (/^\s*HAL\s*:/i.test(l) && !/^\s*HAL\s*:\s*[A-Za-z0-9_-]{4,40}\s*$/.test(l)) continue;
+    kept.push(l);
+  }
+  out = kept.join("\n");
+  const blockText = block.length ? `[DLAB]\n${block.join("\n")}\n[/DLAB]` : "";
+  out = placed ? out.replace("\u0001", blockText) : out;
+  return out.replace(/\u0001/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 // p : { pubType, title, authors:[{firstName,lastName}], date, language, abstract, tags[], extra, ... }
 // Retourne { ok:true, item } ou { ok:false, error }
 function buildItem(p) {
@@ -22,7 +58,7 @@ function buildItem(p) {
   const common = {
     title, creators, tags,
     date: s(p.date, 40), language: s(p.language, 20),
-    abstractNote: s(p.abstract, 5000), extra: s(p.extra, 4000),
+    abstractNote: s(p.abstract, 5000), extra: sanitizeExtra(s(p.extra, 4000)),
   };
   let item;
   if (p.pubType === "book") {
@@ -46,4 +82,4 @@ function buildItem(p) {
   return { ok: true, item };
 }
 
-module.exports = { TYPES, s, buildItem };
+module.exports = { TYPES, s, buildItem, sanitizeExtra };

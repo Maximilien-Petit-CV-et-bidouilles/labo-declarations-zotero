@@ -43,7 +43,13 @@ function compact(item) {
   };
 }
 
+// Garde-fous communs (lib/guard.js) : provenance de la requête et plafond par adresse IP
+const { sameSite, limiter } = require("./lib/guard");
+const tooMany = limiter(10 * 60 * 1000, 120);
+
 exports.handler = async (event) => {
+  if (!sameSite(event, event.httpMethod === "POST")) return json(403, { error: "origine_refusee" });
+  if (tooMany(event)) return json(429, { error: "rate_limited" });
   const key = process.env.OPF_API_KEY || process.env.SHERPA_API_KEY;
   if (!key) return json(503, { error: "no_key" });
   const qs = event.queryStringParameters || {};

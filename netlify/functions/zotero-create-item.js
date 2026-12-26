@@ -11,47 +11,19 @@
 // Réponse : 200 + JSON {ok:true, key, url} si Zotero a réellement créé la notice ;
 // sinon un code d'erreur et un message en français (texte simple, lu tel quel par les pages).
 const crypto = require("crypto");
+const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
+const { s, sanitizeExtra } = require("./lib/zotero-item");
+const { spend } = require("./lib/budget");
 
 const TYPES = ["book", "bookSection", "journalArticle", "conferencePaper"];
 const MAX_BODY = 60 * 1024;
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = 30; // tout un labo derrière la même IP universitaire doit pouvoir déclarer
-
-const hits = new Map(); // ip -> [timestamps]
-
-const text = (status, msg) => ({ statusCode: status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }, body: msg });
-const json = (status, obj) => ({ statusCode: status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, body: JSON.stringify(obj) });
-
-// chaîne nettoyée et plafonnée
-const s = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max);
-
-function tooMany(ip) {
-  const now = Date.now();
-  const list = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
-  list.push(now);
-  hits.set(ip, list);
-  if (hits.size > 500) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
-  return list.length > MAX_PER_WINDOW;
-}
-
-function sameSite(event) {
-  const origin = event.headers.origin || event.headers.Origin || "";
-  if (!origin) return true; // appel sans Origin (outil interne) : toléré, les autres garde-fous restent
-  try {
-    const host = event.headers["x-forwarded-host"] || event.headers.host || "";
-    return new URL(origin).host === host;
-  } catch (_) { return false; }
-}
-
-function zoteroUrl(libType, libId, key) {
-  if (!key) return "";
-  return libType === "groups" ? `https://www.zotero.org/groups/${libId}/items/${key}` : `https://www.zotero.org/users/${libId}/items/${key}`;
-}
+const tooMany = limiter(10 * 60 * 1000, 30); // tout un labo derrière la même IP universitaire doit pouvoir déclarer
+const MAX_PER_HOUR = 100; // disjoncteur global : au plus 100 notices créées par heure, toutes adresses confondues
 
 exports.handler = async (event) => {
   try {
     if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
-    if (!sameSite(event)) return text(403, "Requête refusée (origine inconnue).");
+    if (!sameSite(event, true)) return text(403, "Requête refusée (origine inconnue).");
     if ((event.body || "").length > MAX_BODY) return text(413, "Envoi trop volumineux.");
 
     let p;
@@ -63,8 +35,7 @@ exports.handler = async (event) => {
     // au lieu de croire que sa déclaration a été enregistrée.
     if (p.hp) return text(400, "Envoi refusé par la protection anti-robots. Rechargez la page et réessayez ; si le problème persiste, contactez l'administrateur.");
 
-    const ip = (event.headers["x-nf-client-connection-ip"] || (event.headers["x-forwarded-for"] || "").split(",")[0] || "?").trim();
-    if (tooMany(ip)) return text(429, "Trop d'envois en peu de temps. Réessayez dans quelques minutes.");
+    if (tooMany(event)) return text(429, "Trop d'envois en peu de temps. Réessayez dans quelques minutes.");
 
     const apiKey = process.env.ZOTERO_API_KEY;
     const libType = process.env.ZOTERO_LIBRARY_TYPE; // "users" ou "groups"
@@ -89,7 +60,7 @@ exports.handler = async (event) => {
       date: s(p.date, 40),
       language: s(p.language, 20),
       abstractNote: s(p.abstract, 5000),
-      extra: s(p.extra, 4000),
+      extra: sanitizeExtra(s(p.extra, 4000)),
       tags,
     };
 
@@ -112,6 +83,8 @@ exports.handler = async (event) => {
     } else {
       item = { itemType: "conferencePaper", ...common, conferenceName: s(p.conferenceName, 300), proceedingsTitle: s(p.proceedingsTitle, 300), publisher: s(p.publisher, 200), place: s(p.place, 200), pages: s(p.pages, 60) };
     }
+
+    if (!(await spend(event, "create", 1, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel de déclarations en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
 
     const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
       method: "POST",

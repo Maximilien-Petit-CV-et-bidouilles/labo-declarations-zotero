@@ -7,16 +7,18 @@
 // (origine du site, plafond par IP, champ piège, validation stricte) + plafond de notices par envoi
 // et jeton d'écriture Zotero (un renvoi du même paquet ne crée pas de doublon).
 const { buildItem } = require("./lib/zotero-item");
+const { spend } = require("./lib/budget");
 const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
 
 const MAX_ITEMS = 20;
 const MAX_BODY = 250 * 1024;
+const MAX_PER_HOUR = 600; // disjoncteur global : au plus 600 notices importées par heure, toutes adresses confondues
 const tooMany = limiter(10 * 60 * 1000, 60); // 60 envois de 20 notices au plus par 10 min et par IP (un fichier de 500 notices = 25 envois)
 
 exports.handler = async (event) => {
   try {
     if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
-    if (!sameSite(event)) return text(403, "Requête refusée (origine inconnue).");
+    if (!sameSite(event, true)) return text(403, "Requête refusée (origine inconnue).");
     if ((event.body || "").length > MAX_BODY) return text(413, "Envoi trop volumineux : réduisez la taille du paquet.");
     let p;
     try { p = JSON.parse(event.body || "{}"); } catch (_) { return text(400, "Requête invalide (JSON illisible)."); }
@@ -41,6 +43,7 @@ exports.handler = async (event) => {
     });
 
     if (toSend.length) {
+      if (!(await spend(event, "import", toSend.length, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel d'imports en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
       const token = /^[0-9a-f]{32}$/.test(String(p.token || "")) ? p.token : require("crypto").randomBytes(16).toString("hex");
       const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
         method: "POST",

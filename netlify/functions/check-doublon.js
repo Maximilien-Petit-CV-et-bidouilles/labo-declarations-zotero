@@ -14,7 +14,13 @@ async function zq(base, headers, params) {
   return r.json();
 }
 
+// Garde-fous communs (lib/guard.js) : provenance de la requête et plafond par adresse IP
+const { sameSite, limiter } = require("./lib/guard");
+const tooMany = limiter(10 * 60 * 1000, 120);
+
 exports.handler = async (event) => {
+  if (!sameSite(event, event.httpMethod === "POST")) return json(403, { error: "origine_refusee" });
+  if (tooMany(event)) return json(429, { error: "rate_limited" });
   const apiKey = process.env.ZOTERO_API_KEY, libType = process.env.ZOTERO_LIBRARY_TYPE, libId = process.env.ZOTERO_LIBRARY_ID;
   if (!apiKey || !libType || !libId) return json(500, { error: "config" });
   const qs = event.queryStringParameters || {};

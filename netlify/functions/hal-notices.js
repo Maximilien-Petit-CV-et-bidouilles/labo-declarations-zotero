@@ -69,7 +69,7 @@ async function fetchDocs(ids) {
 exports.handler = async (event) => {
   try {
     if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
-    if (!sameSite(event)) return text(403, "Requête refusée (origine inconnue).");
+    if (!sameSite(event, true)) return text(403, "Requête refusée (origine inconnue).");
     if ((event.body || "").length > 20000) return text(413, "Requête trop volumineuse.");
     if (tooMany(event)) return text(429, "Trop de requêtes en peu de temps. Réessayez dans quelques minutes.");
     let p; try { p = JSON.parse(event.body || "{}"); } catch (_) { return text(400, "Requête invalide."); }

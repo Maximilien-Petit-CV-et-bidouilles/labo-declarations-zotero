@@ -7,7 +7,13 @@
 // ✅ Optimisation perf : cache HTTP court (60s) pour éviter de re-puller 1500 items à chaque visite
 // ✅ Ajout : inclut aussi les items "conferencePaper"
 
+// Garde-fous communs (lib/guard.js) : provenance de la requête et plafond par adresse IP
+const { sameSite, limiter } = require("./lib/guard");
+const tooMany = limiter(10 * 60 * 1000, 240);
+
 exports.handler = async (event) => {
+  if (!sameSite(event, event.httpMethod === "POST")) return json(403, { error: "origine_refusee" });
+  if (tooMany(event)) return json(429, { error: "rate_limited" });
   try {
     const apiKey = process.env.ZOTERO_API_KEY;
     const libraryType = process.env.ZOTERO_LIBRARY_TYPE; // 'users' ou 'groups'

@@ -26,7 +26,7 @@ Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 
 | `ZOTERO_API_KEY`, `ZOTERO_LIBRARY_TYPE`, `ZOTERO_LIBRARY_ID` | accès à la bibliothèque Zotero |
 | `HAL_COLLECTION` | collection HAL du laboratoire |
 | `OPF_API_KEY` | clé Open Policy Finder (ex-Sherpa) |
-| `ADMIN_EMAILS` | optionnelle : adresses autorisées sur le back-office (séparées par des virgules). Sans elle, tout compte Identity connecté est accepté |
+| `ADMIN_EMAILS` | **obligatoire** : adresses autorisées sur le back-office (séparées par des virgules). Sans elle, le back-office est fermé à tout le monde |
 | `OPENALEX_MAILTO` | optionnelle : adresse de contact transmise à OpenAlex (accès « poli »). Sans elle, la requête est envoyée sans adresse |
 
 Ne jamais enregistrer ces valeurs dans le dépôt.
