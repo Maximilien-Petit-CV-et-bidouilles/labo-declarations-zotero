@@ -862,7 +862,6 @@
 
   </div><!-- /wrap -->
 
-  <script src="/assets/vendor/chart-4.4.1.umd.min.js"></script>
 
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
@@ -1299,44 +1298,69 @@
       });
     }
 
+    // Copie locale de la dernière liste reçue : affichée aussitôt à la visite suivante, puis remplacée par les données à jour.
+    const DATA_KEY = 'suivi.data.v1', DATA_MAX_AGE = 7 * 24 * 3600 * 1000;
+    function readSaved(){
+      try {
+        const d = JSON.parse(localStorage.getItem(DATA_KEY) || 'null');
+        if (d && Array.isArray(d.items) && d.items.length && Date.now() - d.saved < DATA_MAX_AGE) return d;
+      } catch(e){}
+      return null;
+    }
+    function writeSaved(data){
+      try {
+        const txt = JSON.stringify({ saved: Date.now(), fetchedAt: data.fetchedAt || null, items: data.items });
+        if (txt.length < 3000000) localStorage.setItem(DATA_KEY, txt); else localStorage.removeItem(DATA_KEY);
+      } catch(e){ try { localStorage.removeItem(DATA_KEY); } catch(_){} }
+    }
+    function ingest(data){
+      ALL = (data.items || []).map(it => {
+        const y = it.year || yearFromDate(it.date);
+        return { ...it, year: y || '', creatorsText: it.creatorsText || joinCreators(it.creators || []) };
+      }).map(it => {
+        const axes = it.flags?.axes !== 'none' ? it.flags?.axes : '';
+        it.hay = norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
+          it.publisher, it.place, it.isbn, it.doi, it.volume, it.issue,
+          it.pages, axes, it.creatorsText].filter(Boolean).join(' | '));
+        return it;
+      });
+      fillYears(ALL);
+    }
+
     async function load(fresh){
       $('msg').textContent = '';
-      $('rows').innerHTML = `<tr><td colspan="8"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
+      const saved = fresh ? null : readSaved();
+      if (saved) {
+        ingest(saved);
+        const ts0 = saved.fetchedAt ? new Date(saved.fetchedAt) : new Date(saved.saved);
+        $('lastUpdate').textContent = `Données du ${ts0.toLocaleString('fr-FR')} — mise à jour en cours…`;
+        render();
+      } else {
+        $('rows').innerHTML = `<tr><td colspan="8"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
+      }
 
       try{
         const r = await fetch('/.netlify/functions/public-suivi', { cache: 'no-store' });
         const data = await r.json();
 
         if (!r.ok) {
+          if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (erreur serveur)'); startHal(false); return; }
           $('msg').textContent = 'Erreur de chargement.';
           $('rows').innerHTML = `<tr><td colspan="8" class="muted">Erreur côté serveur.</td></tr>`;
           return;
         }
 
-        ALL = (data.items || []).map(it => {
-          const y = it.year || yearFromDate(it.date);
-          return {
-            ...it,
-            year: y || '',
-            creatorsText: it.creatorsText || joinCreators(it.creators || []),
-          };
-        }).map(it => {
-          const axes = it.flags?.axes !== 'none' ? it.flags?.axes : '';
-          it.hay = norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
-            it.publisher, it.place, it.isbn, it.doi, it.volume, it.issue,
-            it.pages, axes, it.creatorsText].filter(Boolean).join(' | '));
-          return it;
-        });
-
-        fillYears(ALL);
+        ingest(data);
+        writeSaved(data);
 
         const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
         $('lastUpdate').textContent = `Mise à jour : ${ts.toLocaleString('fr-FR')}`;
 
-        render();
+        render({ keepPage: !!saved });
         startHal(fresh);
       } catch(err){
         console.error(err);
+        if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (réseau)'); startHal(false); return; }
         $('msg').textContent = 'Erreur réseau.';
         $('rows').innerHTML = `<tr><td colspan="8" class="muted">Impossible de charger les données.</td></tr>`;
       }
@@ -1392,7 +1416,22 @@
       $('wordList').innerHTML = cur ? `<h3>« ${escapeHtml(bestForm(cur))} » : ${cur.n} publication(s)</h3><ul>` + cur.items.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
         `<li>${escapeHtml(it.title)}<div class="mini">${escapeHtml(it.year || '')} · ${escapeHtml(it.creatorsText || '')}</div></li>`).join('') + '</ul>' : '';
     }
-    function drawChartsIfOpen(){ if (chartsFold.open && window.Chart) renderCharts(VIEW); }
+    // Chart.js (205 Ko) n'est chargé qu'à la première ouverture des graphiques
+    let chartLoad = null;
+    function ensureChart(){
+      if (window.Chart) return Promise.resolve();
+      if (!chartLoad) chartLoad = new Promise((ok, ko) => {
+        const sc = document.createElement('script');
+        sc.src = '/assets/vendor/chart-4.4.1.umd.min.js';
+        sc.onload = ok; sc.onerror = () => { chartLoad = null; ko(new Error('chart')); };
+        document.head.appendChild(sc);
+      });
+      return chartLoad;
+    }
+    function drawChartsIfOpen(){
+      if (!chartsFold.open) return;
+      ensureChart().then(() => { if (chartsFold.open) renderCharts(VIEW); }, () => {});
+    }
     chartsFold.addEventListener('toggle', drawChartsIfOpen);
     // Export CSV de toute la sélection (pas seulement la page affichée). Séparateur « ; » + BOM : s'ouvre directement dans Excel en français.
     function csvCell(v){
