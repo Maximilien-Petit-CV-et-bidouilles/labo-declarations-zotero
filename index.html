@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <title>LAREQUOI — Déclarations</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
 
   <style>
     :root {
@@ -514,6 +514,57 @@
       .f-section { padding: 20px 18px; }
       .submit-section { padding: 18px; }
     }
+
+    /* ── Accessibilité & ajouts (refonte du formulaire) ── */
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .hp { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 0; }
+
+    .field-error { display: block; color: var(--accent); font-size: .78rem; font-weight: 600; margin-top: 4px; }
+    .field-error:empty { display: none; }
+    input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--accent); background: #fdf3f4; }
+
+    .author-row { display: flex; gap: 10px; align-items: flex-start; }
+    .author-row .author-fields { flex: 1; margin: 0; }
+    .author-row .row-actions { display: flex; gap: 4px; padding-top: 2px; }
+    .icon-btn { width: 32px; height: 36px; border: 1px solid var(--rule-dark); border-radius: 2px; background: transparent; color: var(--muted); font-size: .9rem; cursor: pointer; }
+    .icon-btn:hover:not(:disabled) { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+    .icon-btn:disabled { opacity: .35; cursor: default; }
+    .author-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; }
+    .author-tools .inline-select { margin: 0; min-width: 220px; }
+    .author-tools select { font-size: .8rem; padding: 7px 34px 7px 12px; }
+    details.paste { margin-top: 12px; }
+    details.paste summary { cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--muted); padding: 4px 0; }
+    details.paste textarea { margin: 8px 0; }
+
+    .common-fields { margin-top: 8px; padding-top: 16px; border-top: 1px dashed var(--rule); }
+    .kw-hint.warn { color: var(--accent); font-style: normal; font-weight: 600; }
+
+    fieldset.axes-set { border: 0; margin-top: 20px; min-width: 0; }
+    fieldset.axes-set legend { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; padding: 0; }
+
+    .btn-secondary.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-secondary.strong:hover { background: #6d1421; color: #fff; }
+
+    .dup { padding: 0 32px 18px; }
+    .dup-inner { background: #fff8e6; border: 1px solid #e3c776; border-left: 4px solid #c08a00; padding: 14px 18px; border-radius: 2px; font-size: .88rem; }
+    .dup-title { font-weight: 700; margin-bottom: 6px; }
+    .dup-inner ul { margin: 0 0 8px 18px; }
+    .dup-hal { margin-top: 6px; }
+    .dup-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+    .done { background: var(--page); border: 1px solid var(--rule); border-left: 4px solid #1a6b3c; padding: 28px 32px; margin: 8px 0 24px; box-shadow: var(--shadow); }
+    .done h2 { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 1.5rem; margin-bottom: 10px; }
+    .done-title { font-weight: 600; font-size: 1.05rem; margin-bottom: 6px; }
+    .done-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+    @media (max-width: 680px) {
+      .author-row { flex-direction: column; }
+      .dup { padding: 0 18px 14px; }
+      .done { padding: 20px 18px; }
+    }
   </style>
 </head>
 
@@ -550,17 +601,24 @@
       <div class="page-rule"></div>
     </div>
 
-    <!-- SWITCHER -->
-    <div class="switcher">
-      <button type="button" class="active">Nouvelle publication</button>
-    </div>
+    <p class="hint">Sélectionnez le type de publication, puis complétez les champs. Les champs marqués d'un <b>*</b> sont obligatoires.</p>
 
-    <p class="hint">Sélectionnez le type de publication, puis complétez les champs requis.</p>
+    <!-- CONFIRMATION (affichée après un envoi réussi) -->
+    <section id="done" class="done" hidden aria-live="polite">
+      <h2>✅ Publication déclarée</h2>
+      <p id="done-title" class="done-title"></p>
+      <p class="small-muted" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
+      <p><a id="done-link" href="#" target="_blank" rel="noopener" hidden>Voir la notice dans Zotero</a></p>
+      <div class="done-actions">
+        <button type="button" class="btn-secondary strong" id="done-new">Déclarer une autre publication</button>
+        <button type="button" class="btn-secondary" id="done-same">Une autre, avec les mêmes auteurs</button>
+      </div>
+    </section>
 
     <!-- FORMULAIRE -->
-    <form id="pub-form">
+    <form id="pub-form" novalidate>
 
-      <!-- § 1 — TYPE & TITRE -->
+      <!-- § 1 — TYPE, DOI & TITRE -->
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">I.</span>
@@ -570,15 +628,25 @@
         <label>
           <span>Type de publication *</span>
           <select name="pubType" id="pubType">
-            <option value="book">Livre (ouvrage)</option>
-            <option value="bookSection">Chapitre d'ouvrage</option>
             <option value="journalArticle">Article de revue</option>
+            <option value="bookSection">Chapitre d'ouvrage</option>
+            <option value="book">Livre (ouvrage)</option>
           </select>
+          <span class="small-muted" style="display:block;margin-top:5px">Pour une communication ou un poster, utilisez la page « Conférence ».</span>
+        </label>
+
+        <label>
+          <span>DOI (facultatif)</span>
+          <div class="doi-row">
+            <input name="doi" id="doi" placeholder="10.xxxx/xxxxx" autocomplete="off" inputmode="url">
+            <button type="button" id="doi-prefill" class="btn-secondary" title="Préremplir le formulaire à partir du DOI">⚡ Préremplir</button>
+          </div>
+          <span class="small-muted" id="doi-hint" style="display:block;margin-top:5px"></span>
         </label>
 
         <label>
           <span>Titre complet *</span>
-          <input name="title" required placeholder="Titre de la publication telle qu'elle apparaît">
+          <input name="title" id="title" aria-required="true" placeholder="Titre de la publication telle qu'elle apparaît">
         </label>
       </div>
 
@@ -589,89 +657,114 @@
           <span class="f-section-title">Auteur(s)</span>
         </div>
 
-        <div class="authors-label">Liste des auteurs *</div>
-        <div id="authors-list"></div>
-        <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
-          <button type="button" id="add-author-btn" class="btn-secondary">+ Ajouter un auteur</button>
-          <span class="small-muted">Prénom puis Nom — au moins un auteur requis</span>
+        <div id="authors-wrap">
+          <div class="authors-label" id="authors-label">Liste des auteurs * <span class="small-muted" style="text-transform:none;letter-spacing:0">dans l'ordre de la publication</span></div>
+          <div id="authors-list" role="group" aria-labelledby="authors-label"></div>
+          <div class="author-tools">
+            <button type="button" id="add-author-btn" class="btn-secondary">+ Ajouter un auteur</button>
+            <label class="inline-select">
+              <span class="sr-only">Ajouter un membre du laboratoire</span>
+              <select id="lab-author" aria-label="Ajouter un membre du laboratoire">
+                <option value="">Ajouter un membre du labo…</option>
+              </select>
+            </label>
+          </div>
+          <details id="paste-wrap" class="paste">
+            <summary>Coller une liste d'auteurs</summary>
+            <label>
+              <span class="sr-only">Liste d'auteurs</span>
+              <textarea id="paste-authors" rows="3" placeholder="Jean Dupont; Marie Martin; Paul de la Tour&#10;ou : Dupont, Jean; Martin, Marie"></textarea>
+            </label>
+            <button type="button" id="paste-authors-btn" class="btn-secondary">Ajouter ces auteurs</button>
+            <span class="small-muted">Séparez les auteurs par un point-virgule ou un retour à la ligne.</span>
+          </details>
         </div>
       </div>
 
-      <!-- § 3 — CHAMPS LIVRE -->
-      <div id="book-fields" class="f-section">
+      <!-- § 3 — INFORMATIONS BIBLIOGRAPHIQUES (selon le type) -->
+      <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">III.</span>
           <span class="f-section-title">Informations bibliographiques</span>
         </div>
 
-        <div class="two-cols">
-          <label><span>Date de publication *</span><input name="date" placeholder="2024 ou 2024-06-15"></label>
-          <label><span>Langue</span><input name="language" placeholder="fr / en"></label>
-        </div>
-        <div class="two-cols">
-          <label><span>Éditeur (Publisher) *</span><input name="publisher"></label>
-          <label><span>Lieu de publication *</span><input name="place"></label>
-        </div>
-        <label><span>ISBN</span><input name="isbn" placeholder="978-…"></label>
-        <label><span>Résumé (Abstract)</span><textarea name="abstract" rows="4" placeholder="Résumé ou description de l'ouvrage…"></textarea></label>
-      </div>
-
-      <!-- § 3 — CHAMPS CHAPITRE -->
-      <div id="section-fields" style="display:none" class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">III.</span>
-          <span class="f-section-title">Informations bibliographiques</span>
-        </div>
-
-        <label><span>Titre de l'ouvrage *</span><input name="bookTitle"></label>
-        <div class="two-cols">
-          <label><span>Pages</span><input name="pages" placeholder="123-145"></label>
-          <label><span>Édition</span><input name="edition"></label>
-        </div>
-        <div class="two-cols">
-          <label><span>Série</span><input name="series"></label>
-          <label><span>Numéro de série</span><input name="seriesNumber"></label>
-        </div>
-        <div class="two-cols">
-          <label><span>Volume</span><input name="volume"></label>
-          <label><span>Date *</span><input name="sectionDate" placeholder="2024 ou 2024-06-15"></label>
-        </div>
-        <div class="two-cols">
-          <label><span>Éditeur *</span><input name="sectionPublisher"></label>
-          <label><span>Lieu de publication *</span><input name="sectionPlace"></label>
-        </div>
-        <label><span>ISBN</span><input name="sectionIsbn" placeholder="978-…"></label>
-      </div>
-
-      <!-- § 3 — CHAMPS ARTICLE -->
-      <div id="article-fields" style="display:none" class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">III.</span>
-          <span class="f-section-title">Informations bibliographiques</span>
+        <div id="article-fields">
+          <div class="two-cols">
+            <label><span>Titre de la revue *</span><input name="articlePublication" aria-required="true" placeholder="Nom de la revue"></label>
+            <label><span>Date de publication *</span><input name="articleDate" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Volume</span><input name="articleVolume"></label>
+            <label><span>Numéro (issue)</span><input name="articleIssue"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Pages</span><input name="articlePages" placeholder="123-145"></label>
+            <label><span>ISSN</span><input name="articleIssn" placeholder="1234-5678" autocomplete="off"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Éditeur</span><input name="articlePublisher"></label>
+            <label><span>Lieu</span><input name="articlePlace"></label>
+          </div>
         </div>
 
-        <div class="two-cols">
-          <label><span>Titre de la revue *</span><input name="articlePublication" placeholder="Nom de la revue"></label>
-          <label><span>Date de publication *</span><input name="articleDate" placeholder="2024 ou 2024-06-15"></label>
+        <div id="section-fields" hidden>
+          <label><span>Titre de l'ouvrage *</span><input name="bookTitle" aria-required="true"></label>
+          <div class="two-cols">
+            <label><span>Pages</span><input name="pages" placeholder="123-145"></label>
+            <label><span>Édition</span><input name="edition"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Série</span><input name="series"></label>
+            <label><span>Numéro de série</span><input name="seriesNumber"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Volume</span><input name="volume"></label>
+            <label><span>Date *</span><input name="sectionDate" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Éditeur *</span><input name="sectionPublisher" aria-required="true"></label>
+            <label><span>Lieu de publication *</span><input name="sectionPlace" aria-required="true"></label>
+          </div>
+          <label><span>ISBN</span><input name="sectionIsbn" placeholder="978-…" autocomplete="off"></label>
         </div>
-        <div class="two-cols">
-          <label><span>Volume</span><input name="articleVolume"></label>
-          <label><span>Numéro (Issue)</span><input name="articleIssue"></label>
+
+        <div id="book-fields" hidden>
+          <div class="two-cols">
+            <label><span>Date de publication *</span><input name="date" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
+            <label><span>ISBN</span><input name="isbn" placeholder="978-…" autocomplete="off"></label>
+          </div>
+          <div class="two-cols">
+            <label><span>Éditeur *</span><input name="publisher" aria-required="true"></label>
+            <label><span>Lieu de publication *</span><input name="place" aria-required="true"></label>
+          </div>
         </div>
-        <div class="two-cols">
-          <label><span>Pages</span><input name="articlePages" placeholder="123-145"></label>
+
+        <div class="common-fields">
+          <div class="two-cols">
+            <label>
+              <span>Langue</span>
+              <select name="language" id="language">
+                <option value="">— Choisir —</option>
+                <option value="fr">Français</option>
+                <option value="en">Anglais</option>
+                <option value="es">Espagnol</option>
+                <option value="de">Allemand</option>
+                <option value="it">Italien</option>
+                <option value="pt">Portugais</option>
+                <option value="other">Autre…</option>
+              </select>
+            </label>
+            <label id="languageOtherWrap" hidden><span>Autre langue</span><input name="languageOther" placeholder="ex. nl"></label>
+          </div>
           <label>
-            <span>DOI</span>
-            <div class="doi-row">
-              <input name="articleDoi" id="articleDoi" placeholder="10.xxxx/xxxxx">
-              <button type="button" id="doi-prefill" class="btn-secondary" title="Préremplir via DOI">⚡ DOI</button>
-            </div>
-            <span class="small-muted" style="display:block;margin-top:5px">Collez un DOI ou URL doi.org, puis ⚡</span>
+            <span>Mots-clés</span>
+            <input name="keywords" placeholder="management, innovation, organisation…" autocomplete="off">
+            <span class="small-muted kw-hint" id="kw-hint" style="display:block;margin-top:5px"></span>
           </label>
-        </div>
-        <div class="two-cols">
-          <label><span>Éditeur</span><input name="articlePublisher"></label>
-          <label><span>Lieu</span><input name="articlePlace"></label>
+          <label>
+            <span>Résumé (abstract)</span>
+            <textarea name="abstract" rows="4" placeholder="Résumé de la publication…"></textarea>
+          </label>
         </div>
       </div>
 
@@ -679,17 +772,27 @@
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">IV.</span>
-          <span class="f-section-title">Options de traitement</span>
+          <span class="f-section-title">Déclarant et options de traitement</span>
+        </div>
+
+        <div class="two-cols">
+          <label>
+            <span>Qui déclare cette publication ? *</span>
+            <select name="declarant" id="declarant" aria-required="true">
+              <option value="">— Choisir —</option>
+            </select>
+          </label>
+          <label id="declarantOtherWrap" hidden><span>Votre nom *</span><input name="declarantOther" autocomplete="name"></label>
         </div>
 
         <div class="opts-wrap">
-          <h3>Dépôt HAL & Communication</h3>
-          <p>Ces réponses seront enregistrées dans le champ "Extra" de la notice Zotero.</p>
+          <h3>Dépôt HAL &amp; communication</h3>
+          <p>Ces réponses sont enregistrées dans la notice Zotero.</p>
 
           <div class="two-cols">
             <label>
               <span>Souhaitez-vous la création d'une notice sur HAL ? *</span>
-              <select name="optHal" required>
+              <select name="optHal" aria-required="true">
                 <option value="">— Choisir —</option>
                 <option value="yes">Oui</option>
                 <option value="no">Non</option>
@@ -697,7 +800,7 @@
             </label>
             <label>
               <span>Souhaitez-vous une communication (newsletter + réseaux sociaux) ? *</span>
-              <select name="optComms" required>
+              <select name="optComms" aria-required="true">
                 <option value="">— Choisir —</option>
                 <option value="yes">Oui</option>
                 <option value="no">Non</option>
@@ -705,58 +808,59 @@
             </label>
           </div>
 
-          <div style="margin-top:20px">
-            <div style="font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">
-              Rattachement aux axes thématiques
-            </div>
+          <label>
+            <span>Déjà déposée sur HAL ? Identifiant ou lien (facultatif)</span>
+            <input name="halId" placeholder="hal-01234567 ou https://hal.science/hal-01234567" autocomplete="off">
+          </label>
+
+          <fieldset class="axes-set">
+            <legend>Rattachement aux axes thématiques</legend>
             <div class="checks">
               <label class="check"><input type="checkbox" name="axisPICMAP" value="PICMAP"> PICMAP</label>
               <label class="check"><input type="checkbox" name="axisMOPTIS" value="MOPTIS"> MOPTIS</label>
               <label class="check"><input type="checkbox" name="axisOCSO" value="OCSO"> OCSO</label>
             </div>
             <div class="small-muted" style="margin-top:8px">Plusieurs axes peuvent être cochés simultanément.</div>
-          </div>
+          </fieldset>
         </div>
       </div>
 
-      <!-- § 5 — EXTRA -->
+      <!-- § 5 — NOTES -->
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">V.</span>
-          <span class="f-section-title">Informations complémentaires</span>
+          <span class="f-section-title">Notes internes</span>
         </div>
         <label>
-          <textarea name="extra" rows="4" placeholder="Informations internes, notes de traitement, références de projet…"></textarea>
+          <span>Informations complémentaires (facultatif)</span>
+          <textarea name="extra" rows="3" placeholder="Notes de traitement, références de projet…"></textarea>
         </label>
       </div>
+
+      <!-- champ piège anti-robots : invisible pour les personnes -->
+      <div class="hp" aria-hidden="true">
+        <label>Ne pas remplir <input name="website" tabindex="-1" autocomplete="off"></label>
+      </div>
+
+      <!-- DOUBLONS -->
+      <div id="dup" class="dup" hidden></div>
 
       <!-- SUBMIT -->
       <div class="submit-section">
         <button type="submit">Soumettre vers Zotero</button>
-        <p id="pub-status" class="status"></p>
+        <p id="pub-status" class="status" role="status" aria-live="polite"></p>
       </div>
 
-      <div class="form-footer">Les champs marqués d'un * sont obligatoires.</div>
+      <div class="form-footer">Les champs marqués d'un * sont obligatoires. Avant l'envoi, la page vérifie que la publication n'est pas déjà déclarée ou déposée sur HAL.</div>
     </form>
 
   </div><!-- /wrapper -->
 
-  <script src="assets/app.js"></script>
-  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/chercheurs.js"></script>
+  <script src="/hal-status.js"></script>
+  <script src="/assets/app.js"></script>
   <script>
-    if (window.netlifyIdentity) {
-      window.netlifyIdentity.on("init", (user) => {
-        if (!user) {
-          const h = window.location.hash || "";
-          if (h.includes("invite_token") || h.includes("confirmation_token") || h.includes("recovery_token")) {
-            window.netlifyIdentity.open();
-          }
-        }
-      });
-      window.netlifyIdentity.init();
-    }
-  </script>
-  <script>
+    // Les liens d'invitation / de récupération Netlify Identity arrivent sur cette page : on les envoie vers auth.html
     (function(){
       var h = window.location.hash || "";
       if (h.includes("invite_token=") || h.includes("confirmation_token=") || h.includes("recovery_token=") || h.includes("email_change_token=")) {

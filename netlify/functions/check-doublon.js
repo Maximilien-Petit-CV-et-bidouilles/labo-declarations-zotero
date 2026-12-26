@@ -1,0 +1,41 @@
+// netlify/functions/check-doublon.js
+// Cherche dans la bibliothèque Zotero du laboratoire les notices qui ressemblent à une publication
+// en cours de déclaration.   GET ?doi=10.xxxx/yyy&title=Titre complet
+// Ne renvoie que : clé, titre, DOI, année, type. La comparaison fine des titres est faite par la page.
+const json = (status, obj) => ({ statusCode: status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, body: JSON.stringify(obj) });
+
+const STOP = new Set(["the", "and", "les", "des", "une", "dans", "pour", "avec", "sur", "par", "that", "for", "from", "with", "aux", "est", "son", "ses", "and"]);
+const words = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !STOP.has(w));
+
+async function zq(base, headers, params) {
+  const r = await fetch(base + "?" + new URLSearchParams({ format: "json", limit: "15", itemType: "-attachment", ...params }), { headers });
+  if (!r.ok) throw new Error("zotero " + r.status);
+  return r.json();
+}
+
+exports.handler = async (event) => {
+  const apiKey = process.env.ZOTERO_API_KEY, libType = process.env.ZOTERO_LIBRARY_TYPE, libId = process.env.ZOTERO_LIBRARY_ID;
+  if (!apiKey || !libType || !libId) return json(500, { error: "config" });
+  const qs = event.queryStringParameters || {};
+  const doi = String(qs.doi || "").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").slice(0, 200);
+  const title = String(qs.title || "").trim().slice(0, 500);
+  const base = `https://api.zotero.org/${libType}/${libId}/items`;
+  const headers = { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" };
+  const found = new Map();
+  const zurl = (k) => (libType === "groups" ? `https://www.zotero.org/groups/${libId}/items/${k}` : `https://www.zotero.org/users/${libId}/items/${k}`);
+  const add = (list) => (list || []).forEach((it) => {
+    const d = it.data || {};
+    if (!d.key || !d.title) return;
+    found.set(d.key, { key: d.key, title: d.title, doi: String(d.DOI || "").toLowerCase(), year: (String(d.date || "").match(/(19|20)\d\d/) || [""])[0], type: d.itemType, url: zurl(d.key) });
+  });
+  try {
+    const jobs = [];
+    if (/^10\.\d{4,9}\//.test(doi)) jobs.push(zq(base, headers, { q: doi, qmode: "everything" }).then(add));
+    const w = words(title).slice(0, 5);
+    if (w.length >= 2) jobs.push(zq(base, headers, { q: w.join(" "), qmode: "titleCreatorYear" }).then(add));
+    await Promise.all(jobs);
+    return json(200, { items: [...found.values()].slice(0, 30), doiSearched: /^10\.\d{4,9}\//.test(doi) });
+  } catch (e) {
+    return json(502, { error: "zotero_unavailable" });
+  }
+};
