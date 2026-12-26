@@ -891,10 +891,11 @@
 
     <details class="fold" id="foldMap"><summary>Carte des communications</summary>
       <div style="padding:0 24px 18px">
-        <p class="muted" style="font-size:.88rem">Pays où les communications ont été présentées (lieu « Ville, Pays » de la notice ; l'outre-mer est compté avec la France). Suit les filtres ci-dessus. Cliquez sur un pays pour voir les communications.</p>
+        <p class="muted" style="font-size:.88rem">Toutes les notices de la base qui ont un lieu : lieu de la conférence pour les communications, ville de l'éditeur pour les ouvrages et chapitres (les articles n'ont pas de lieu). L'outre-mer est compté avec la France. Cliquez sur un pays pour voir les notices.</p>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:.88rem;margin:0 0 10px"><input type="checkbox" id="mapFollow"> Suivre les filtres de la page (par défaut : toute la base)</label>
         <div id="mapWrap" aria-live="polite"></div>
-        <p class="mapLegend" id="mapLegend" hidden><i aria-hidden="true"></i><span>plus foncé = davantage de communications</span></p>
-        <ul id="mapRank" aria-label="Pays classés par nombre de communications"></ul>
+        <p class="mapLegend" id="mapLegend" hidden><i aria-hidden="true"></i><span>plus foncé = davantage de notices</span></p>
+        <ul id="mapRank" aria-label="Pays classés par nombre de notices"></ul>
         <div id="mapList"></div>
         <div id="mapFix"></div>
       </div>
@@ -1556,12 +1557,13 @@
       return MAP_NAMES;
     }
     // « Lyon, France » → FR ; « France » → FR ; inconnu → ''
+    const MAP_CITY = { 'paris':'FR','lyon':'FR','marseille':'FR','toulouse':'FR','bordeaux':'FR','lille':'FR','nantes':'FR','strasbourg':'FR','grenoble':'FR','montpellier':'FR','rennes':'FR','versailles':'FR','saint quentin en yvelines':'FR','londres':'GB','london':'GB','new york':'US','boston':'US','oxford':'GB','berlin':'DE','munich':'DE','amsterdam':'NL','bruxelles':'BE','brussels':'BE','geneve':'CH','geneva':'CH','zurich':'CH','lausanne':'CH','montreal':'CA','toronto':'CA','madrid':'ES','barcelone':'ES','rome':'IT','milan':'IT','lisbonne':'PT','vienne':'AT','dublin':'IE','copenhague':'DK','stockholm':'SE','oslo':'NO','helsinki':'FI','tokyo':'JP','pekin':'CN','beijing':'CN','singapour':'SG','sydney':'AU','dakar':'SN','tunis':'TN','alger':'DZ','rabat':'MA','casablanca':'MA' };
     function countryOfPlace(place){
       const parts = String(place || '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
       if (!parts.length) return '';
       const nm = mapNames();
       for (let i = parts.length - 1; i >= 0 && i >= parts.length - 2; i--){ const c = nm.get(mapNorm(parts[i])); if (c) return c; }
-      return '';
+      return parts.length === 1 ? (MAP_CITY[mapNorm(parts[0])] || '') : '';
     }
     function loadWorld(){
       if (WORLD) return Promise.resolve(WORLD);
@@ -1570,7 +1572,9 @@
     }
     function renderMap(items){
       const wrap = $('mapWrap');
-      const comms = items.filter(it => it.itemType === 'conferencePaper');
+      // toute la base (ou la sélection si la case est cochée) ; seules comptent les notices qui ont un lieu (une communication sans lieu est signalée)
+      const all = $('mapFollow').checked ? items : ALL;
+      const comms = all.filter(it => it.place || it.itemType === 'conferencePaper');
       const byC = new Map(), fix = [];
       comms.forEach(it => {
         const c = countryOfPlace(it.place);
@@ -1578,11 +1582,11 @@
         const root = MAP_PARENT[c] || c;
         if (!byC.has(root)) byC.set(root, []); byC.get(root).push(it);
       });
-      if (!comms.length){ wrap.textContent = 'Aucune communication dans la sélection.'; $('mapRank').innerHTML = ''; $('mapList').innerHTML = ''; $('mapFix').innerHTML = ''; $('mapLegend').hidden = true; return; }
+      if (!comms.length){ wrap.textContent = 'Aucune notice avec un lieu' + ($('mapFollow').checked ? ' dans la sélection.' : '.'); $('mapRank').innerHTML = ''; $('mapList').innerHTML = ''; $('mapFix').innerHTML = ''; $('mapLegend').hidden = true; return; }
       const max = Math.max(1, ...[...byC.values()].map(a => a.length));
       const shade = n => (0.28 + 0.72 * Math.sqrt(n / max)).toFixed(2);
       const nameOf = c => MAP_NAMES.label(c);
-      const lab = c => `${nameOf(c)} : ${byC.get(c).length} communication(s)`;
+      const lab = c => `${nameOf(c)} : ${byC.get(c).length} notice(s)`;
       let svg = `<svg viewBox="0 0 ${WORLD.w} ${WORLD.h}" role="group" aria-label="Carte du monde : ${byC.size} pays de communication. Le classement en liste est donné sous la carte."><path class="sphere" d="${WORLD.sphere}"/>`;
       WORLD.c.forEach(x => {
         const n = byC.get(x.c);
@@ -1609,9 +1613,9 @@
         li.appendChild(b); return li;
       }));
       const cur = byC.get(shownCountry);
-      $('mapList').innerHTML = cur ? `<p class="mapH"><strong>${escapeHtml(nameOf(shownCountry))} : ${cur.length} communication(s)</strong></p><ul>` + cur.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
+      $('mapList').innerHTML = cur ? `<p class="mapH"><strong>${escapeHtml(nameOf(shownCountry))} : ${cur.length} notice(s)</strong></p><ul>` + cur.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
         `<li>${escapeHtml(it.title)}<div class="mini">${[it.year, it.conferenceName, it.place, it.creatorsText].filter(Boolean).map(escapeHtml).join(' · ')}</div></li>`).join('') + '</ul>' : '';
-      $('mapFix').innerHTML = fix.length ? `<p class="mapH"><strong>Lieu à corriger : ${fix.length} communication(s)</strong></p><p class="muted" style="font-size:.88rem">Le pays n'a pas pu être lu dans le lieu de la notice (attendu : « Ville, Pays »). Ces communications ne figurent pas sur la carte.</p><ul id="mapFixList">` + fix.map(it =>
+      $('mapFix').innerHTML = fix.length ? `<p class="mapH"><strong>Lieu à corriger : ${fix.length} notice(s)</strong></p><p class="muted" style="font-size:.88rem">Le pays n'a pas pu être lu dans le lieu de la notice (attendu : « Ville, Pays » ; pour un éditeur, une ville seule n'est reconnue que si elle est très connue). Ces notices ne figurent pas sur la carte.</p><ul id="mapFixList">` + fix.map(it =>
         `<li>${escapeHtml(it.title)}<div class="mini">${escapeHtml(it.year || '')} · lieu saisi : ${it.place ? escapeHtml(it.place) : '<em>vide</em>'}</div></li>`).join('') + '</ul>' : '';
     }
     function drawMapIfOpen(){
@@ -1619,6 +1623,7 @@
       loadWorld().then(() => { if (mapFold.open) renderMap(VIEW); }, () => { $('mapWrap').textContent = 'Le fond de carte n\'a pas pu être chargé. Rechargez la page.'; });
     }
     mapFold.addEventListener('toggle', drawMapIfOpen);
+    $('mapFollow').addEventListener('change', () => { shownCountry = ''; drawMapIfOpen(); });
     // Chart.js (205 Ko) n'est chargé qu'à la première ouverture des graphiques
     let chartLoad = null;
     function ensureChart(){
