@@ -121,6 +121,7 @@
     .controls3 { display: grid; grid-template-columns: minmax(200px,1.3fr) minmax(120px,.7fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
     @media (max-width: 900px) { .controls3 { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 600px) { .controls3 { grid-template-columns: 1fr; } }
+    #manual a { margin-right: 14px; font-weight: 600; white-space: nowrap; }
     .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
 </style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
@@ -175,6 +176,8 @@
           <button type="button" class="primary" id="run">Analyser</button>
         </div>
         <div class="progress" id="progress" role="status" aria-live="polite">Aucune analyse lancée. La source choisie n’est interrogée que lorsque vous cliquez sur « Analyser ».</div>
+
+        <div class="progress" id="manual" hidden></div>
 
         <div id="results" hidden>
           <div class="stats" id="statsRow">
@@ -307,6 +310,16 @@
       fillWho();
       $('fWho').insertAdjacentHTML('beforeend', names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''));
     })();
+
+    // ── vérification manuelle : liens publics du chercheur choisi (aucune donnée n'est lue sur ces sites) ──
+    const LINKS = [['scholar', 'Google Scholar'], ['cairn', 'Cairn'], ['hal', 'HAL'], ['orcid', 'ORCID'], ['idref', 'IdRef']];
+    function renderLinks(){
+      const name = ($('fWho').value !== 'all' && !$('results').hidden) ? $('fWho').value : ($('whoSel').value !== 'all' ? $('whoSel').value : '');
+      const c = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).find(x => x.nom === name);
+      const links = c ? LINKS.filter(([k]) => /^https:\/\//.test(c[k] || '')).map(([k, label]) => `<a href="${escapeHtml(c[k])}" target="_blank" rel="noopener noreferrer">${label}<span class="sr"> (nouvel onglet)</span></a>`) : [];
+      $('manual').hidden = !links.length;
+      $('manual').innerHTML = links.length ? `Vérifier à la main pour <strong>${escapeHtml(name)}</strong> : ${links.join('')}` : '';
+    }
 
     // ── analyse ──
     async function run(){
@@ -455,10 +468,11 @@
     }
 
     $('run').addEventListener('click', run);
-    $('src').addEventListener('change', fillWho);
+    $('src').addEventListener('change', () => { fillWho(); renderLinks(); });
+    $('whoSel').addEventListener('change', renderLinks);
     $('loginBtn').addEventListener('click', openLogin);
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
-    ['view','fWho','fType','fYear'].forEach(id => $(id).addEventListener('change', () => { SHOWN = 100; render(); }));
+    ['view','fWho','fType','fYear'].forEach(id => $(id).addEventListener('change', () => { SHOWN = 100; render(); renderLinks(); }));
     $('q').addEventListener('input', () => { SHOWN = 100; render(); });
     $('reset').addEventListener('click', () => { $('view').value = 'todo'; $('fWho').value = 'all'; $('fType').value = 'all'; $('fYear').value = 'all'; $('q').value = ''; SHOWN = 100; render(); });
     $('more').addEventListener('click', () => { SHOWN += 100; render(); });
