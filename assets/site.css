@@ -56,3 +56,13 @@ body.tool .sh-head + .bar, body.tool .sh-head + .toolbar { margin-top: 0; }
   .topnav.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
 }
 body.tool #name:empty { display: none; }
+
+/* ── bandeau : logo institutionnel du laboratoire ── */
+body .institution-bar { background: #fff; color: inherit; height: auto; min-height: 64px; padding: 8px 40px; border-top: 4px solid var(--sh-accent); border-bottom: 1px solid #ece7df; display: flex; align-items: center; justify-content: flex-start; }
+body .institution-bar .brand { display: inline-flex; align-items: center; line-height: 0; }
+body .institution-bar .brand img { height: 48px; width: auto; display: block; }
+@media (max-width: 740px) {
+  body .institution-bar { padding: 6px 16px; min-height: 52px; }
+  body .institution-bar .brand img { height: 38px; }
+}
+@media print { body .institution-bar { border-top: 0; } }
