@@ -12,6 +12,7 @@ const { requireUser } = require("./lib/auth");
 
 const tooMany = limiter(60000, 60);
 const KEY_RE = /^[A-Za-z0-9]{8}$/;
+const AXES = ["PICMAP", "MOPTIS", "OCSO"];
 const DONE_FIELDS = { hal_done: "hal_done_date", comms_done: "comms_done_date" };
 
 exports.handler = async (event, context) => {
@@ -46,7 +47,22 @@ exports.handler = async (event, context) => {
       ddrs = raw === "auto" ? "auto" : normalizeBool(raw);
       if (!ddrs) return json(400, { error: "bad_request", message: "Valeur DDRS invalide." });
     }
-    if (!Object.keys(updates).length && !ddrs) return json(400, { error: "bad_request", message: "Aucune modification demandée." });
+    // axes : liste « PICMAP,OCSO » (ou « none ») ; ordre canonique, valeurs inconnues refusées. Poser les axes met fin aux suggestions (axes_auto retiré).
+    // axes_auto : « no » = suggestions automatiques écartées pour cette notice ; « auto » = on les autorise de nouveau.
+    let axes = null, axesAuto = null;
+    const rawAxes = patch.axes !== undefined ? patch.axes : body.axes;
+    if (rawAxes !== undefined) {
+      const list = Array.isArray(rawAxes) ? rawAxes : String(rawAxes).split(/[,;|\s]+/).filter(Boolean);
+      const up = list.map((x) => String(x).trim().toUpperCase()).filter((x) => x && x !== "NONE");
+      if (up.some((x) => !AXES.includes(x))) return json(400, { error: "bad_request", message: "Axe inconnu." });
+      axes = AXES.filter((x) => up.includes(x)).join(",") || "none";
+    }
+    const rawAuto = patch.axes_auto !== undefined ? patch.axes_auto : body.axes_auto;
+    if (rawAuto !== undefined) {
+      axesAuto = String(rawAuto).trim().toLowerCase();
+      if (axesAuto !== "no" && axesAuto !== "auto") return json(400, { error: "bad_request", message: "Valeur invalide." });
+    }
+    if (!Object.keys(updates).length && !ddrs && axes === null && !axesAuto) return json(400, { error: "bad_request", message: "Aucune modification demandée." });
 
     const itemUrl = `https://api.zotero.org/${libraryType}/${libraryId}/items/${key}`;
     const headers = { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" };
@@ -67,6 +83,8 @@ exports.handler = async (event, context) => {
       edits[DONE_FIELDS[f]] = v === "yes" ? (current[f] === "yes" && current[DONE_FIELDS[f]] ? current[DONE_FIELDS[f]] : todayParis()) : null;
     }
     if (ddrs) edits.ddrs = ddrs === "auto" ? null : ddrs;
+    if (axes !== null) { edits.axes = axes; if (axesAuto === null) edits.axes_auto = null; }
+    if (axesAuto) edits.axes_auto = axesAuto === "no" ? "no" : null;
     item.data.extra = upsertDLAB(item.data.extra || "", edits);
 
     const putRes = await fetch(itemUrl, {
@@ -80,7 +98,9 @@ exports.handler = async (event, context) => {
     await record(event, auth, {
       action: "status", target: key, label: item.data.title,
       detail: Object.entries(updates).map(([f, v]) => `${f} : ${current[f] || "—"} → ${v}`)
-        .concat(ddrs ? [`ddrs : ${current.ddrs || "auto"} → ${ddrs}`] : []).join(" ; "),
+        .concat(ddrs ? [`ddrs : ${current.ddrs || "auto"} → ${ddrs}`] : [])
+        .concat(axes !== null ? [`axes : ${current.axes || "—"} → ${axes}`] : [])
+        .concat(axesAuto ? [`suggestions d'axes : ${current.axes_auto === "no" ? "écartées" : "actives"} → ${axesAuto === "no" ? "écartées" : "actives"}`] : []).join(" ; "),
     });
     return json(200, { ok: true, flags: parseFlags(item.data.extra) });
   } catch (err) {

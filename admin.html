@@ -88,6 +88,9 @@
     .axes { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
     .chip { font-size: .72rem; padding: 1px 7px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--chip-text); border-radius: 10px; }
     .act { margin-top: 8px; }
+    .chip-sug { border-style: dashed; background: transparent; color: var(--muted); cursor: help; }
+    .axbox { display: block; margin: 2px 0; font-size: .88rem; }
+    fieldset.axedit { border: 1px solid var(--rule); padding: 8px 10px; margin: 0; min-width: 0; }
     .dnote { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
 
     @media (max-width: 740px) {
@@ -177,6 +180,7 @@
               <option value="MOPTIS">MOPTIS</option>
               <option value="OCSO">OCSO</option>
               <option value="none">Sans axe</option>
+              <option value="todo">Axe à valider (suggéré)</option>
             </select></div>
           <div><label class="sr" for="filterDdrs">Thème DDRS</label>
             <select id="filterDdrs" style="width:100%">
@@ -230,6 +234,7 @@
               <th scope="col" style="width:190px">HAL</th>
               <th scope="col" style="width:210px">Communication</th>
               <th scope="col" style="width:190px">Thème DDRS</th>
+              <th scope="col" style="width:210px">Axes</th>
               <th scope="col" style="width:120px">Statut</th>
             </tr>
           </thead>
@@ -252,6 +257,7 @@
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script src="/assets/ddrs-core.js"></script>
+  <script src="/assets/axes-core.js"></script>
 
   <script>
     let ALL = [], VIEW = [], PAGE = 1, PAGE_SIZE = 50, LOADING = false;
@@ -367,7 +373,8 @@
         if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
         if (fNeeds === 'commsYes' && flags.comms_publish !== 'yes') return false;
         const axes = parseAxes(flags), axisSel = String(fAxis || 'all').toUpperCase();
-        if (axisSel !== 'ALL') {
+        if (axisSel === 'TODO') { if (!axesOf(it).suggested.length) return false; }
+        else if (axisSel !== 'ALL') {
           if (axisSel === 'NONE' && axes.length) return false;
           if (axisSel !== 'NONE' && !axes.includes(axisSel)) return false;
         }
@@ -401,6 +408,31 @@
       if (!it.ddrsM) it.ddrsM = DDRS_M.match(it.title);
       return Object.assign({ words: it.ddrsM }, DDRS.state((it.flags || {}).ddrs, it.ddrsM));
     }
+    const AX_M = AXES.build();
+    const EDITING = new Set();   // notices dont l'éditeur d'axes est ouvert
+    function axesOf(it){
+      if (!it.axM) it.axM = AX_M.match(it.title);
+      return AXES.state(it.flags, it.axM);
+    }
+    function axesCell(it){
+      const s = axesOf(it), k = escapeHtml(it.key), t = it.title || '(sans titre)';
+      const btn = (act, txt, extra) => `<button type="button" class="ghost" data-ax="${act}" data-key="${k}"${extra || ''} aria-label="${escapeHtml(txt + ' : ' + t)}">${txt}</button>`;
+      if (EDITING.has(it.key)) {
+        const boxes = AXES.ORDER.map(a => `<label class="axbox"><input type="checkbox" value="${a}"${s.axes.includes(a) ? ' checked' : ''}> ${a}</label>`).join('');
+        return `<fieldset class="axedit"><legend class="sr">Axes de la notice : ${escapeHtml(t)}</legend>${boxes}<div class="act">${btn('save', 'Enregistrer')}${btn('cancel', 'Annuler')}</div></fieldset>`;
+      }
+      let html = '';
+      if (s.axes.length) html += `<div class="axes">${s.axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('')}</div>`;
+      else if (s.suggested.length) {
+        html += `<div class="axes">${s.suggested.map(a => `<span class="chip chip-sug" title="Mots repérés : ${escapeHtml((s.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('')}</div>`
+          + `<div class="dnote">Suggestion d'après le titre : ${escapeHtml(s.suggested.map(a => a + ' (' + (s.words[a] || []).join(', ') + ')').join(' ; '))}</div>`;
+      } else html += `<span class="tag">Aucun axe</span>` + (s.dismissed ? '<div class="dnote">Suggestions écartées</div>' : '');
+      let acts = '';
+      if (s.suggested.length) acts += btn('confirm', 'Confirmer', ` data-val="${escapeHtml(s.suggested.join(','))}"`) + btn('dismiss', 'Écarter');
+      if (!s.axes.length && s.dismissed) acts += btn('reopen', 'Réactiver la suggestion');
+      acts += btn('edit', 'Modifier');
+      return html + `<div class="act">${acts}</div>`;
+    }
     function ddrsCell(it){
       const d = ddrsOf(it), t = escapeHtml(it.title || '(sans titre)'), k = escapeHtml(it.key);
       const lab = { confirmed:['ok','DDRS confirmé'], added:['ok','DDRS ajouté'], suggested:['warn','DDRS suggéré'], excluded:['','DDRS écarté'], 'none-manual':['','Écarté (rien repéré)'], none:['','Pas de DDRS'] }[d.kind];
@@ -431,7 +463,7 @@
       const tbody = $('rows');
       tbody.innerHTML = '';
       if (!VIEW.length){
-        tbody.innerHTML = `<tr><td colspan="8" class="muted" style="font-style:italic;padding:20px 14px">${ALL.length ? 'Aucun résultat avec ces filtres.' : 'Aucune publication.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="muted" style="font-style:italic;padding:20px 14px">${ALL.length ? 'Aucun résultat avec ces filtres.' : 'Aucune publication.'}</td></tr>`;
         return;
       }
       const start = (PAGE - 1) * PAGE_SIZE;
@@ -441,8 +473,7 @@
         if (it.itemType === 'bookSection' && it.bookTitle) info = `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
         else if (it.itemType === 'journalArticle' && it.publicationTitle) info = `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
         else if (it.itemType === 'conferencePaper' && it.conferenceName) info = `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
-        const axes = parseAxes(it.flags || {});
-        const axesHtml = axes.length ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>` : '';
+        const axesHtml = '';   // les axes s'affichent dans leur propre colonne
         const authors = it.creatorsText || '';
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -453,10 +484,50 @@
           <td data-label="HAL">${requestCell(it, 'hal')}</td>
           <td data-label="Communication">${requestCell(it, 'comms')}</td>
           <td data-label="Thème DDRS">${ddrsCell(it)}</td>
+          <td data-label="Axes">${axesCell(it)}</td>
           <td data-label="Statut"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>`;
         tbody.appendChild(tr);
       }
     }
+
+    // axes : Confirmer / Écarter / Réactiver / Modifier (éditeur en place) / Enregistrer
+    $('rows').addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-ax]'); if (!btn) return;
+      ev.preventDefault();
+      const key = btn.dataset.key, act = btn.dataset.ax, target = ALL.find(x => x.key === key);
+      if (!target) return;
+      if (act === 'edit' || act === 'cancel') {
+        if (act === 'edit') EDITING.add(key); else EDITING.delete(key);
+        applyFilters(true);
+        const f = document.querySelector(act === 'edit' ? `#rows button[data-ax="save"][data-key="${key}"]` : `#rows button[data-ax="edit"][data-key="${key}"]`);
+        const first = act === 'edit' ? document.querySelector(`#rows tr:has(button[data-ax="save"][data-key="${key}"]) input[type=checkbox]`) : f;
+        if (first) first.focus();
+        return;
+      }
+      let patch;
+      if (act === 'confirm') patch = { axes: btn.dataset.val };
+      else if (act === 'dismiss') patch = { axes_auto: 'no' };
+      else if (act === 'reopen') patch = { axes_auto: 'auto' };
+      else if (act === 'save') patch = { axes: [...btn.closest('fieldset').querySelectorAll('input:checked')].map(i => i.value).join(',') || 'none' };
+      else return;
+      btn.disabled = true;
+      const old = btn.textContent; btn.textContent = '…';
+      try {
+        const data = await updateFlags(key, patch);
+        target.flags = data.flags ? Object.assign({}, data.flags) : Object.assign({}, target.flags, patch.axes !== undefined ? { axes: patch.axes } : {});
+        EDITING.delete(key);
+        applyFilters(true);
+        setMsg('Enregistré. La page Suivi l’affichera dans environ une minute.', 'ok');
+        const again = document.querySelector(`#rows button[data-ax="edit"][data-key="${key}"]`);
+        if (again) again.focus();
+      } catch (e) {
+        console.error(e);
+        setMsg(e.message, 'error');
+        if (e.status === 409) { await load({ keepPage:true, quiet:true }); return; }
+        btn.disabled = false; btn.textContent = old;
+        onSessionProblem(e);
+      }
+    });
 
     // clic sur « Confirmer / Écarter / Ajouter / Remettre en automatique » (thème DDRS)
     $('rows').addEventListener('click', async (ev) => {
@@ -517,7 +588,7 @@
       if (LOADING) return;
       LOADING = true;
       if (!opts.quiet) setMsg('Chargement…', 'info');
-      if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="8" class="muted">Chargement…</td></tr>`;
+      if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="9" class="muted">Chargement…</td></tr>`;
       try {
         let r;
         try { r = await authedFetch('/.netlify/functions/admin-items'); } catch (e) { throw networkError(); }
@@ -536,7 +607,7 @@
         setMsg(e.message, 'error');
         if (e.status === 401) { onSessionProblem(e); }
         if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
-        if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="8" class="muted">Impossible d’afficher la liste.</td></tr>`;
+        if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="9" class="muted">Impossible d’afficher la liste.</td></tr>`;
       } finally { LOADING = false; }
     }
 

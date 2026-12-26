@@ -589,6 +589,7 @@
       white-space: nowrap;
     }
     .chip-ddrs { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); cursor: help; }
+    .chip-sug { border-style: dashed; background: transparent; color: var(--muted); cursor: help; }
     .chip-ddrs-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
     .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
@@ -744,6 +745,7 @@
             <option value="MOPTIS">MOPTIS</option>
             <option value="OCSO">OCSO</option>
             <option value="none">Sans axe</option>
+            <option value="suggested">Axe suggéré (non confirmé)</option>
           </select>
           <select id="filterYear" aria-label="Année">
             <option value="all">Toutes années</option>
@@ -919,6 +921,7 @@
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/fnege-core.js"></script>
   <script src="/assets/ddrs-core.js"></script>
+  <script src="/assets/axes-core.js"></script>
   <script>
     let ALL = [];
     let VIEW = [];
@@ -1032,6 +1035,7 @@
     // ── classement FNEGE des revues ──
     let FN = null;                       // index FnegeCore, une fois fnege.json chargé
     const DDRS_M = DDRS.build();
+    const AX_M = AXES.build();
     const FN_LABEL = { 'NC':'Non classée', 'AMB':'À vérifier' };
     function fnegeMode(){ return $('fnegeEd').value === 'year' ? 'year' : 'latest'; }
     function fnegeApply(){
@@ -1237,7 +1241,8 @@
 
         const axes = parseAxes(flags);
         const axisSel = String(fAxis || 'all').toUpperCase();
-        if (axisSel !== 'ALL') {
+        if (axisSel === 'SUGGESTED') { if (!it.axs.suggested.length) return false; }
+        else if (axisSel !== 'ALL') {
           if (axisSel === 'NONE' && axes.length) return false;
           if (axisSel !== 'NONE' && !axes.includes(axisSel)) return false;
         }
@@ -1345,7 +1350,9 @@
         const axes = parseAxes(it.flags || {});
         const axesHtml = axes.length
           ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>`
-          : '';
+          : it.axs.suggested.length
+            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique d'après le titre, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) d'après le titre : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
+            : '';
 
         const auth = clampAuthors(it.creatorsText || '');
         const authorsHtml = `<span class="authClamp" title="${escapeHtml(auth.full)}">${escapeHtml(auth.short)}</span>`;
@@ -1424,6 +1431,7 @@
         const axes = it.flags?.axes !== 'none' ? it.flags?.axes : '';
         it.ddrs = DDRS_M.match(it.title);
         it.dd = DDRS.state((it.flags || {}).ddrs, it.ddrs);
+        it.axs = AXES.state(it.flags, AX_M.match(it.title));
         it.hay = norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
           it.publisher, it.place, it.isbn, it.doi, it.volume, it.issue,
           it.pages, axes, it.creatorsText].filter(Boolean).join(' | '));
@@ -1547,7 +1555,7 @@
     }
     function buildCsv(items){
       const yn = v => v === 'yes' ? 'oui' : 'non';
-      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Thème DDRS','Origine du choix DDRS','Mots repérés (DDRS)','Rang FNEGE de la revue','Édition FNEGE','Revue FNEGE rapprochée','Lien Zotero'];
+      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Axes suggérés (non confirmés)','Thème DDRS','Origine du choix DDRS','Mots repérés (DDRS)','Rang FNEGE de la revue','Édition FNEGE','Revue FNEGE rapprochée','Lien Zotero'];
       const rows = items.map(it => {
         const f = it.flags || {};
         const h = HAL.get(it.key);
@@ -1555,7 +1563,7 @@
         return [it.year, typeLabel(it.itemType), it.title, it.creatorsText, where, it.doi, parseAxes(f).join(', '),
           yn(f.hal_create), yn(f.hal_done), yn(f.comms_publish), yn(f.comms_done), statusFor(it).txt,
           h ? HalStatus.LABELS[h.s].txt : 'Pas encore vérifié', it.halId || '', /^https:\/\//.test((h && h.url) || '') ? h.url : '',
-          it.dd.on ? 'oui' : 'non', it.dd.manual ? 'choix de l\'administration' : 'repérage automatique', (it.ddrs || []).join(', '),
+          it.axs.suggested.join(', '), it.dd.on ? 'oui' : 'non', it.dd.manual ? 'choix de l\'administration' : 'repérage automatique', (it.ddrs || []).join(', '),
           it.fnr ? (FN_LABEL[it.fnr.code] || it.fnr.code) : '', it.fnr ? (it.fnr.edition || '') : '', it.fnr && it.fnr.journal ? it.fnr.journal.t : '', it.zoteroUrl || ''];
       });
       return '\ufeff' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
