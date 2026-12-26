@@ -637,9 +637,15 @@
     .fold summary { padding: 14px 24px; cursor: pointer; font-weight: 600; }
 
     .hal-stats { grid-template-columns: repeat(5, 1fr); }
+    .fnege-stats { grid-template-columns: repeat(8, 1fr); }
+    .fnege-stats .fnege-cap { grid-column: 1 / -1; padding: 10px 14px 0; font-size: .8rem; color: var(--muted); background: var(--page); }
+    .fnege-stats button.stat b { font-size: 1.3rem; }
+    .fnege-stats button.stat { padding: 10px 14px; }
+    .tag.fn { min-width: 2.2em; text-align: center; }
     .hal-stats button.stat b { font-size: 1.5rem; }
     @media (max-width: 740px) {
       .stats-grid, .hal-stats { grid-template-columns: 1fr 1fr; }
+      .fnege-stats { grid-template-columns: repeat(4, 1fr); }
       thead { display: none; }
       table, tbody, tr, td { display: block; width: 100%; }
       tr { border-bottom: 3px solid var(--rule); padding: 10px 0; }
@@ -705,14 +711,14 @@
       <div class="controls-inner">
         <div class="controls">
           <input id="q" type="search" placeholder="Rechercher (titre, auteur, revue, axes, DOI…)" />
-          <select id="filterType">
+          <select id="filterType" aria-label="Type de publication">
             <option value="all">Tous types</option>
             <option value="book">Livres</option>
             <option value="bookSection">Chapitres</option>
             <option value="journalArticle">Articles</option>
             <option value="conferencePaper">Communications</option>
           </select>
-          <select id="filterNeeds">
+          <select id="filterNeeds" aria-label="Demandes HAL et communication">
             <option value="all">Toutes demandes</option>
             <option value="needsAction">À traiter</option>
             <option value="done">Traitées</option>
@@ -720,7 +726,7 @@
             <option value="halYes">HAL demandé</option>
             <option value="commsYes">Com demandé</option>
           </select>
-          <select id="filterHal" title="Présence sur HAL">
+          <select id="filterHal" aria-label="Présence sur HAL" title="Présence sur HAL">
             <option value="all">Tous statuts HAL</option>
             <option value="coll">Sur HAL (labo)</option>
             <option value="hal">HAL, hors labo</option>
@@ -728,15 +734,30 @@
             <option value="todo">À déposer</option>
             <option value="err">Non vérifié</option>
           </select>
-          <select id="filterAxis">
+          <select id="filterAxis" aria-label="Axe de recherche">
             <option value="all">Tous axes</option>
             <option value="PICMAP">PICMAP</option>
             <option value="MOPTIS">MOPTIS</option>
             <option value="OCSO">OCSO</option>
             <option value="none">Sans axe</option>
           </select>
-          <select id="filterYear">
+          <select id="filterYear" aria-label="Année">
             <option value="all">Toutes années</option>
+          </select>
+          <select id="filterFnege" aria-label="Rang FNEGE de la revue (articles)">
+            <option value="all">Tous rangs FNEGE</option>
+            <option value="1*">Rang 1*</option>
+            <option value="1">Rang 1</option>
+            <option value="2">Rang 2</option>
+            <option value="3">Rang 3</option>
+            <option value="4">Rang 4</option>
+            <option value="EM">Rang EM</option>
+            <option value="NC">Revue non classée</option>
+            <option value="AMB">Revue à vérifier</option>
+          </select>
+          <select id="fnegeEd" aria-label="Édition du classement FNEGE à appliquer">
+            <option value="latest">FNEGE : édition 2025</option>
+            <option value="year">FNEGE : édition à la date de publication</option>
           </select>
         </div>
 
@@ -756,6 +777,17 @@
         <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false"><b id="hTodo">—</b><span>à déposer</span></button>
         <button type="button" class="stat hstat" data-hal="err" aria-pressed="false"><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
+      <div class="stats-grid fnege-stats" role="group" aria-label="Rang FNEGE de la revue des articles">
+        <p class="fnege-cap" id="fnegeCap">Rang FNEGE de la revue (articles de la sélection) — <span id="fnegeEdLabel">édition 2025</span> <strong id="fnegeErr" role="status"></strong></p>
+        <button type="button" class="stat fstat" data-fn="1*" aria-pressed="false"><b id="fn1s">—</b><span>rang 1*</span></button>
+        <button type="button" class="stat fstat" data-fn="1" aria-pressed="false"><b id="fn1">—</b><span>rang 1</span></button>
+        <button type="button" class="stat fstat" data-fn="2" aria-pressed="false"><b id="fn2">—</b><span>rang 2</span></button>
+        <button type="button" class="stat fstat" data-fn="3" aria-pressed="false"><b id="fn3">—</b><span>rang 3</span></button>
+        <button type="button" class="stat fstat" data-fn="4" aria-pressed="false"><b id="fn4">—</b><span>rang 4</span></button>
+        <button type="button" class="stat fstat" data-fn="EM" aria-pressed="false"><b id="fnEM">—</b><span>rang EM</span></button>
+        <button type="button" class="stat fstat" data-fn="NC" aria-pressed="false"><b id="fnNC">—</b><span>non classées</span></button>
+        <button type="button" class="stat fstat" data-fn="AMB" aria-pressed="false"><b id="fnAMB">—</b><span>à vérifier</span></button>
+      </div>
 
     </div><!-- /controls-block -->
 
@@ -768,6 +800,7 @@
             <th style="width:110px">Type</th>
             <th>Titre</th>
             <th style="width:220px">Auteur(s)</th>
+            <th style="width:110px">Rang FNEGE</th>
             <th style="width:130px">HAL</th>
             <th style="width:140px">Sur HAL ?</th>
             <th style="width:150px">Communication</th>
@@ -775,7 +808,7 @@
           </tr>
         </thead>
         <tbody id="rows">
-          <tr><td colspan="8">
+          <tr><td colspan="9">
             <span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span>
           </td></tr>
         </tbody>
@@ -792,7 +825,7 @@
           </div>
           <div class="pager_side">
             <span class="muted" style="font-size:.83rem">Par page</span>
-            <select id="pageSize">
+            <select id="pageSize" aria-label="Lignes par page">
               <option value="25">25</option>
               <option value="50" selected>50</option>
               <option value="100">100</option>
@@ -875,6 +908,7 @@
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
+  <script src="/assets/fnege-core.js"></script>
   <script>
     let ALL = [];
     let VIEW = [];
@@ -984,6 +1018,32 @@
       if (parts.length <= maxNames) return { short:s, full:s };
       return { short: parts.slice(0,maxNames).join(', ') + `, … (+${parts.length-maxNames})`, full:s };
     }
+
+    // ── classement FNEGE des revues ──
+    let FN = null;                       // index FnegeCore, une fois fnege.json chargé
+    const FN_LABEL = { 'NC':'Non classée', 'AMB':'À vérifier' };
+    function fnegeMode(){ return $('fnegeEd').value === 'year' ? 'year' : 'latest'; }
+    function fnegeApply(){
+      for (const it of ALL){
+        if (!FN || it.itemType !== 'journalArticle'){ it.fnr = null; continue; }
+        if (!it.fnm) it.fnm = FN.match(it);
+        it.fnr = FN.rank(it.fnm, it.year, fnegeMode());
+      }
+    }
+    function fnegeCell(it){
+      const r = it.fnr;
+      if (!r) return it.itemType === 'journalArticle' && !FN ? '<span class="muted">…</span>' : '<span class="muted">—</span>';
+      const cls = r.code === '1*' || r.code === '1' ? 'ok' : r.code === 'AMB' ? 'warn' : '';
+      let tip = '';
+      if (r.code === 'AMB') tip = 'Plusieurs revues de la liste FNEGE correspondent à cet ISSN : ' + (r.options || []).join(' / ') + '. Renseignez le titre exact de la revue dans Zotero.';
+      else if (r.journal) tip = r.journal.t + ' — édition ' + r.edition + (r.kind === 'title' ? ' (rapprochée par le titre de la revue)' : '');
+      else tip = 'Revue absente de la liste FNEGE (ou ISSN / titre différent dans Zotero), édition ' + r.edition + '.';
+      const txt = FN_LABEL[r.code] || r.code;
+      return `<span class="tag fn ${cls}" title="${escapeHtml(tip)}">${escapeHtml(txt)}</span>`;
+    }
+    fetch('/assets/fnege.json').then(r => r.ok ? r.json() : Promise.reject(new Error('fnege ' + r.status)))
+      .then(d => { FN = FnegeCore.create(d); fnegeApply(); if (ALL.length) render({ keepPage:true }); })
+      .catch(e => { console.error(e); $('fnegeErr').textContent = '— Le classement FNEGE n’a pas pu être chargé : rechargez la page.'; });
 
     let HAL = new Map();
     function halCell(it){
@@ -1153,6 +1213,7 @@
       const fAxis = $('filterAxis').value;
       const fHal = $('filterHal').value;
       const fYear = $('filterYear').value;
+      const fFn = $('filterFnege').value;
 
       const base = ALL.filter(it => {
         if (fType !== 'all' && it.itemType !== fType) return false;
@@ -1179,6 +1240,7 @@
         const st = statusFor(it);
 
         if (fHal !== 'all' && (HAL.get(it.key)?.s || '') !== fHal) return false;
+        if (fFn !== 'all' && (it.fnr ? it.fnr.code : '') !== fFn) return false;
         const wanted = { needsAction:'À traiter', done:'Traité', none:'Non demandé' }[fNeeds];
         if (wanted && st.txt !== wanted) return false;
         if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
@@ -1203,6 +1265,16 @@
       $('hErr').textContent = String(hc.err);
       document.querySelectorAll('.hstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.hal === fHal));
 
+      // compteurs FNEGE : articles de la même base que les autres compteurs
+      const fc = { '1*':0, '1':0, '2':0, '3':0, '4':0, 'EM':0, 'NC':0, 'AMB':0 };
+      for (const it of base){ if (it.fnr && fc[it.fnr.code] !== undefined) fc[it.fnr.code]++; }
+      const fv = n => FN ? String(n) : '…';
+      $('fn1s').textContent = fv(fc['1*']); $('fn1').textContent = fv(fc['1']); $('fn2').textContent = fv(fc['2']);
+      $('fn3').textContent = fv(fc['3']); $('fn4').textContent = fv(fc['4']); $('fnEM').textContent = fv(fc['EM']);
+      $('fnNC').textContent = fv(fc['NC']); $('fnAMB').textContent = fv(fc['AMB']);
+      $('fnegeEdLabel').textContent = fnegeMode() === 'year' ? 'édition en vigueur à la date de publication (2019, 2022 ou 2025)' : 'édition 2025';
+      document.querySelectorAll('.fstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.fn === fFn));
+
       drawChartsIfOpen();
       drawWordsIfOpen();
 
@@ -1222,7 +1294,7 @@
       tbody.innerHTML = '';
 
       if (!VIEW.length){
-        tbody.innerHTML = `<tr><td colspan="8" class="muted" style="font-style:italic;padding:20px 14px">Aucun résultat avec ces filtres.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="muted" style="font-style:italic;padding:20px 14px">Aucun résultat avec ces filtres.</td></tr>`;
         return;
       }
 
@@ -1263,6 +1335,7 @@
           <td data-label="Type"><span class="tag">${escapeHtml(typeLabel(it.itemType))}</span></td>
           <td class="title" data-label="Titre">${titleHtml}${extraMini}${axesHtml}</td>
           <td class="auth" data-label="Auteurs">${authorsHtml}</td>
+          <td data-label="Rang FNEGE">${fnegeCell(it)}</td>
           <td data-label="HAL"><span class="tag ${hal.cls}">${hal.txt}</span></td>
           <td data-label="Sur HAL ?">${halCell(it)}</td>
           <td data-label="Communication"><span class="tag ${comms.cls}">${comms.txt}</span></td>
@@ -1334,6 +1407,7 @@
         return it;
       });
       fillYears(ALL);
+      fnegeApply();
     }
 
     async function load(fresh){
@@ -1345,7 +1419,7 @@
         $('lastUpdate').textContent = `Données du ${ts0.toLocaleString('fr-FR')} — mise à jour en cours…`;
         render();
       } else {
-        $('rows').innerHTML = `<tr><td colspan="8"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
+        $('rows').innerHTML = `<tr><td colspan="9"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
       }
 
       try{
@@ -1355,7 +1429,7 @@
         if (!r.ok) {
           if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (erreur serveur)'); startHal(false); return; }
           $('msg').textContent = 'Erreur de chargement.';
-          $('rows').innerHTML = `<tr><td colspan="8" class="muted">Erreur côté serveur.</td></tr>`;
+          $('rows').innerHTML = `<tr><td colspan="9" class="muted">Erreur côté serveur.</td></tr>`;
           return;
         }
 
@@ -1371,7 +1445,7 @@
         console.error(err);
         if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (réseau)'); startHal(false); return; }
         $('msg').textContent = 'Erreur réseau.';
-        $('rows').innerHTML = `<tr><td colspan="8" class="muted">Impossible de charger les données.</td></tr>`;
+        $('rows').innerHTML = `<tr><td colspan="9" class="muted">Impossible de charger les données.</td></tr>`;
       }
     }
 
@@ -1450,14 +1524,15 @@
     }
     function buildCsv(items){
       const yn = v => v === 'yes' ? 'oui' : 'non';
-      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Lien Zotero'];
+      const head = ['Année','Type','Titre','Auteurs','Revue / ouvrage / conférence','DOI','Axes','HAL demandé','HAL fait','Communication demandée','Communication faite','Statut','Présence sur HAL','Identifiant HAL','Lien HAL','Rang FNEGE de la revue','Édition FNEGE','Revue FNEGE rapprochée','Lien Zotero'];
       const rows = items.map(it => {
         const f = it.flags || {};
         const h = HAL.get(it.key);
         const where = it.itemType === 'bookSection' ? it.bookTitle : it.itemType === 'journalArticle' ? it.publicationTitle : it.itemType === 'conferencePaper' ? it.conferenceName : '';
         return [it.year, typeLabel(it.itemType), it.title, it.creatorsText, where, it.doi, parseAxes(f).join(', '),
           yn(f.hal_create), yn(f.hal_done), yn(f.comms_publish), yn(f.comms_done), statusFor(it).txt,
-          h ? HalStatus.LABELS[h.s].txt : 'Pas encore vérifié', it.halId || '', /^https:\/\//.test((h && h.url) || '') ? h.url : '', it.zoteroUrl || ''];
+          h ? HalStatus.LABELS[h.s].txt : 'Pas encore vérifié', it.halId || '', /^https:\/\//.test((h && h.url) || '') ? h.url : '',
+          it.fnr ? (FN_LABEL[it.fnr.code] || it.fnr.code) : '', it.fnr ? (it.fnr.edition || '') : '', it.fnr && it.fnr.journal ? it.fnr.journal.t : '', it.zoteroUrl || ''];
       });
       return '\ufeff' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
     }
@@ -1471,7 +1546,13 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     $('x2hal').addEventListener('click', () => HalBib.open(VIEW, HAL, 'larequoi'));
-    ['filterType','filterNeeds','filterHal','filterAxis','filterYear'].forEach(id => $(id).addEventListener('change', render));
+    ['filterType','filterNeeds','filterHal','filterAxis','filterYear','filterFnege'].forEach(id => $(id).addEventListener('change', render));
+    $('fnegeEd').addEventListener('change', () => { fnegeApply(); render(); });
+    document.querySelectorAll('.fstat').forEach(el => el.addEventListener('click', () => {
+      const f = $('filterFnege');
+      f.value = f.value === el.dataset.fn ? 'all' : el.dataset.fn;
+      render();
+    }));
 
     $('reset').addEventListener('click', () => {
       $('q').value = '';
@@ -1480,6 +1561,7 @@
       $('filterAxis').value = 'all';
       $('filterHal').value = 'all';
       $('filterYear').value = 'all';
+      $('filterFnege').value = 'all';
       render();
     });
 
