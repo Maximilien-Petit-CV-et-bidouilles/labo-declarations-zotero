@@ -3,152 +3,195 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Back-office — Suivi HAL / Communication</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Back-office</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+
   <style>
-    :root{
-      --bg:#f5f5f8;--card:#fff;--text:#222;--muted:#666;--border:#ddd;
-      --accent:#2c7be5;--ok:#1b7c3a;--warn:#b26a00;--bad:#b32020;
-      --chip:#f2f6ff;--chip-border:#cfe0ff;
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
     }
-    *{box-sizing:border-box}
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text)}
-    .wrap{max-width:1200px;margin:28px auto;padding:0 16px}
-    header{display:flex;gap:14px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
-    h1{margin:0;font-size:1.45rem}
-    .sub{margin:6px 0 0;color:var(--muted);font-size:.92rem}
-    .pill{display:inline-flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;font-size:.85rem;color:var(--muted)}
-    .bar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
-    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px}
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-    .top-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
-    .who{font-size:.85rem;color:var(--muted)}
+    /* bandeau et navigation (identiques aux autres pages) */
+    .institution-bar { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 44px; font-size: .73rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .institution-bar .labo-name { display: flex; align-items: center; gap: 14px; font-size: .78rem; font-weight: 700; }
+    .institution-bar .labo-name::before { content: ''; display: block; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.6); border-radius: 3px; background: rgba(255,255,255,.12); flex-shrink: 0; }
+    .institution-bar .tagline { color: rgba(255,255,255,.8); font-weight: 400; font-size: .7rem; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-    .controls{display:grid;grid-template-columns: 1.2fr 1fr 1fr 1fr 1fr;gap:10px}
-    @media (max-width: 1100px){ .controls{grid-template-columns:1fr 1fr 1fr} }
-    @media (max-width: 800px){ .controls{grid-template-columns:1fr 1fr 1fr} }
-    @media (max-width: 520px){ .controls{grid-template-columns:1fr} }
+    main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
+    h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 6px; }
+    .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    #lastUpdate { color: var(--muted); font-size: .85rem; }
 
-    input,select,button{
-      font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:#fff
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    .controls-block { background: var(--page); border: 1px solid var(--rule); }
+    .controls { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls { grid-template-columns: 1fr; } }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); }
+    .stat { padding: 12px 18px; border-right: 1px solid var(--rule); }
+    .stat:last-child { border-right: 0; }
+    .stat b { display: block; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 400; line-height: 1.1; }
+    .stat span { font-size: .8rem; color: var(--muted); }
+    .pager { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .pager .side { display: flex; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); }
+
+    .table-wrap { background: var(--page); border: 1px solid var(--rule); border-top: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--field-bg); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td.right { text-align: right; font-variant-numeric: tabular-nums; }
+    .title { font-weight: 600; }
+    .mini { color: var(--muted); font-size: .82rem; }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tag { display: inline-block; padding: 2px 9px; border: 1px solid var(--rule-dark); border-radius: 2px; background: #fff; font-size: .78rem; font-weight: 600; }
+    .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+    .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .axes { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: .72rem; padding: 1px 7px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--chip-text); border-radius: 10px; }
+    .act { margin-top: 8px; }
+    .dnote { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
+
+    @media (max-width: 740px) {
+      .institution-bar { padding: 0 16px; }
+      .institution-bar .tagline { display: none; }
+      .topnav { padding: 0 12px; overflow-x: auto; }
+      main { padding: 24px 14px 56px; }
+      h1 { font-size: 1.7rem; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { border-bottom: 3px solid var(--rule); padding: 8px 0; }
+      td { display: flex; gap: 12px; border: 0; padding: 4px 14px; }
+      td::before { content: attr(data-label); flex: 0 0 105px; color: var(--muted); font-size: .8rem; }
+      td.td-title { display: block; }
+      td.td-title::before { content: none; }
+      td.right { text-align: left; }
     }
-    button{cursor:pointer}
-    button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:650}
-    button.ghost{background:#fff}
-    .stats{display:flex;gap:10px;flex-wrap:wrap}
-    .stat{min-width:160px}
-    .stat b{display:block;font-size:1.05rem}
-    .stat span{color:var(--muted);font-size:.85rem}
-
-    table{width:100%;border-collapse:separate;border-spacing:0;margin-top:12px}
-    th,td{padding:10px 10px;border-bottom:1px solid var(--border);vertical-align:top}
-    th{font-size:.82rem;color:var(--muted);text-align:left;white-space:nowrap}
-    td{font-size:.92rem}
-    .title{font-weight:650}
-    .muted{color:var(--muted)}
-    .tag{
-      display:inline-flex;align-items:center;gap:6px;
-      padding:4px 8px;border-radius:999px;border:1px solid var(--border);
-      font-size:.82rem;background:#fff;white-space:nowrap
-    }
-    .tag.ok{border-color:rgba(27,124,58,.35);background:rgba(27,124,58,.08);color:var(--ok)}
-    .tag.warn{border-color:rgba(178,106,0,.35);background:rgba(178,106,0,.08);color:var(--warn)}
-    .tag.bad{border-color:rgba(179,32,32,.35);background:rgba(179,32,32,.08);color:var(--bad)}
-    .mini{font-size:.82rem}
-    .right{white-space:nowrap}
-
-    .axes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-    .chip{
-      display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;
-      border:1px solid var(--chip-border);background:var(--chip);
-      font-size:.78rem;font-weight:650;color:#1d3c76;white-space:nowrap;
-    }
-
-    .statusline{margin-top:10px;color:var(--muted);font-size:.9rem;white-space:pre-wrap}
-    .loading{display:inline-flex;gap:8px;align-items:center}
-    .dot{width:8px;height:8px;border-radius:99px;background:var(--accent);display:inline-block;animation:pulse 1s infinite ease-in-out}
-    .dot:nth-child(2){animation-delay:.15s}
-    .dot:nth-child(3){animation-delay:.3s}
-    @keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
-
-    .clamp{
-      display:-webkit-box;
-      -webkit-line-clamp:3;
-      -webkit-box-orient:vertical;
-      overflow:hidden;
-    }
-
-    .pager{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px}
-    .pagerSide{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   </style>
-
-  <link rel="stylesheet" href="/assets/ui.css">
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1>Back-office — HAL & Communication</h1>
-        <p class="sub">Connexion requise (Netlify Identity). Éditez les demandes (HAL / Com) et leur statut.</p>
-      </div>
-      <div class="top-actions">
-        <span class="who" id="who">Non connecté</span>
-        <button class="ghost" id="loginBtn">Se connecter</button>
-        <button class="ghost" id="logoutBtn" style="display:none">Se déconnecter</button>
-        <div class="pill" id="lastUpdate">—</div>
-      </div>
-    </header>
+  <header class="institution-bar">
+    <div class="labo-name">
+      LAREQUOI
+      <span style="font-weight:300;opacity:.7">·</span>
+      <span style="font-weight:400;opacity:.9;letter-spacing:.03em">Laboratoire de Recherche en Management</span>
+    </div>
+    <span class="tagline">Université Paris-Saclay · UVSQ</span>
+  </header>
 
-    <div class="bar">
-      <div class="card" style="flex:1;min-width:260px">
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main>
+    <h1>Back-office — HAL &amp; Communication</h1>
+    <p class="sub">Marquez ici les demandes HAL et Communication comme traitées. Les demandes elles-mêmes se déclarent depuis les pages Publication et Conférence. Connexion requise (Netlify Identity) ; la page Suivi affiche un changement environ une minute après.</p>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+      <span id="lastUpdate"></span>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+
+    <div id="gate" class="panel">🔒 Connectez-vous pour afficher et modifier les demandes.</div>
+
+    <div id="app" hidden>
+      <div class="controls-block">
         <div class="controls">
-          <input id="q" type="search" placeholder="Rechercher (titre, auteur, revue, conférence, axes, éditeur, ISBN, DOI…)" />
-          <select id="filterType">
-            <option value="all">Tous types</option>
-            <option value="book">Livres</option>
-            <option value="bookSection">Chapitres</option>
-            <option value="journalArticle">Articles</option>
-            <option value="conferencePaper">Communications</option>
-          </select>
-          <select id="filterNeeds">
-            <option value="all">Toutes demandes</option>
-            <option value="needsAction">À traiter</option>
-            <option value="halYes">HAL demandé</option>
-            <option value="commsYes">Com demandé</option>
-          </select>
-
-          <select id="filterAxis">
-            <option value="all">Tous axes</option>
-            <option value="PICMAP">PICMAP</option>
-            <option value="MOPTIS">MOPTIS</option>
-            <option value="OCSO">OCSO</option>
-            <option value="none">Sans axe</option>
-          </select>
-
-          <select id="filterYear">
-            <option value="all">Toutes années</option>
-          </select>
-
-          <button class="ghost" id="reset">Réinitialiser</button>
-          <button class="primary" id="refresh">Rafraîchir</button>
+          <div><label class="sr" for="q">Rechercher</label><input id="q" type="search" placeholder="Rechercher (titre, auteur, revue, axes, DOI…)" style="width:100%" /></div>
+          <div><label class="sr" for="filterType">Type de publication</label>
+            <select id="filterType" style="width:100%">
+              <option value="all">Tous types</option>
+              <option value="book">Livres</option>
+              <option value="bookSection">Chapitres</option>
+              <option value="journalArticle">Articles</option>
+              <option value="conferencePaper">Communications</option>
+            </select></div>
+          <div><label class="sr" for="filterNeeds">Demandes</label>
+            <select id="filterNeeds" style="width:100%">
+              <option value="all">Toutes demandes</option>
+              <option value="needsAction">À traiter</option>
+              <option value="halYes">HAL demandé</option>
+              <option value="commsYes">Com demandé</option>
+            </select></div>
+          <div><label class="sr" for="filterAxis">Axe</label>
+            <select id="filterAxis" style="width:100%">
+              <option value="all">Tous axes</option>
+              <option value="PICMAP">PICMAP</option>
+              <option value="MOPTIS">MOPTIS</option>
+              <option value="OCSO">OCSO</option>
+              <option value="none">Sans axe</option>
+            </select></div>
+          <div><label class="sr" for="filterYear">Année</label>
+            <select id="filterYear" style="width:100%"><option value="all">Toutes années</option></select></div>
+          <button type="button" class="ghost" id="reset">Réinitialiser</button>
+          <button type="button" class="primary" id="refresh">Rafraîchir</button>
         </div>
 
-        <div class="statusline" id="msg"></div>
-
-        <div class="stats" style="margin-top:12px">
-          <div class="stat"><b id="sTotal">—</b><span>items</span></div>
+        <div class="stats">
+          <div class="stat"><b id="sTotal">—</b><span>publications</span></div>
           <div class="stat"><b id="sNeed">—</b><span>à traiter</span></div>
           <div class="stat"><b id="sHal">—</b><span>HAL demandés</span></div>
-          <div class="stat"><b id="sComms">—</b><span>Communications demandées</span></div>
+          <div class="stat"><b id="sComms">—</b><span>communications demandées</span></div>
         </div>
 
         <div class="pager">
-          <div class="pagerSide">
-            <button class="ghost" id="prev">←</button>
-            <button class="ghost" id="next">→</button>
-            <span class="muted" id="pageInfo">—</span>
+          <div class="side">
+            <button type="button" class="ghost" id="prev" aria-label="Page précédente">←</button>
+            <button type="button" class="ghost" id="next" aria-label="Page suivante">→</button>
+            <span class="muted" id="pageInfo" aria-live="polite">—</span>
           </div>
-          <div class="pagerSide">
-            <span class="muted">Par page</span>
+          <div class="side">
+            <label class="muted" for="pageSize">Par page</label>
             <select id="pageSize">
               <option value="25">25</option>
               <option value="50" selected>50</option>
@@ -157,95 +200,59 @@
             </select>
           </div>
         </div>
+      </div>
 
+      <div class="table-wrap">
+        <table>
+          <caption class="sr">Publications et état de traitement des demandes HAL et Communication</caption>
+          <thead>
+            <tr>
+              <th scope="col" style="width:80px">Année</th>
+              <th scope="col" style="width:110px">Type</th>
+              <th scope="col">Titre</th>
+              <th scope="col" style="width:210px">Auteur(s)</th>
+              <th scope="col" style="width:190px">HAL</th>
+              <th scope="col" style="width:210px">Communication</th>
+              <th scope="col" style="width:120px">Statut</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
       </div>
     </div>
-
-    <div class="card">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:90px">Année</th>
-            <th style="width:90px">Type</th>
-            <th>Titre</th>
-            <th style="width:220px">Auteur(s)</th>
-            <th style="width:180px">HAL</th>
-            <th style="width:210px">Communication</th>
-            <th style="width:140px">Statut</th>
-          </tr>
-        </thead>
-        <tbody id="rows">
-          <tr><td colspan="7">
-            <span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span>
-          </td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
+  </main>
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 
   <script>
-    let ALL = [];
-    let VIEW = [];
-    let PAGE = 1;
-    let PAGE_SIZE = 50;
-
+    let ALL = [], VIEW = [], PAGE = 1, PAGE_SIZE = 50, LOADING = false;
     const $ = (id) => document.getElementById(id);
 
-    function setMsg(s){ $('msg').textContent = s || ''; }
-    function escapeHtml(str){
-      return String(str || '')
-        .replaceAll('&','&amp;')
-        .replaceAll('<','&lt;')
-        .replaceAll('>','&gt;')
-        .replaceAll('"','&quot;')
-        .replaceAll("'","&#039;");
+    // ── messages : un seul à la fois ; les succès s'effacent seuls, les erreurs restent jusqu'à la prochaine action ──
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg');
+      el.className = kind || 'info';
+      el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
     }
-    function norm(s){
-      return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-    }
-    function typeLabel(t){
-      if (t === 'book') return 'Livre';
-      if (t === 'bookSection') return 'Chapitre';
-      if (t === 'journalArticle') return 'Article';
-      if (t === 'conferencePaper') return 'Communication';
-      return t || '';
-    }
-    function yearFromDate(dateStr){
-      const m = (dateStr || '').match(/\b(19|20)\d{2}\b/);
-      return m ? m[0] : '';
-    }
+    const escapeHtml = (str) => String(str == null ? '' : str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const norm = (s) => (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const typeLabel = (t) => ({ book:'Livre', bookSection:'Chapitre', journalArticle:'Article', conferencePaper:'Communication' }[t] || t || '');
+    const yearFromDate = (d) => { const m = (d || '').match(/\b(19|20)\d{2}\b/); return m ? m[0] : ''; };
     function joinCreators(creators){
       if (!Array.isArray(creators)) return '';
-      const names = creators
+      return creators
         .filter(c => c && (c.creatorType === 'author' || c.creatorType === 'editor' || c.creatorType === 'presenter'))
-        .map(c => {
-          const fn = (c.firstName || '').trim();
-          const ln = (c.lastName || '').trim();
-          return (ln && fn) ? (ln + ' ' + fn) : (ln || fn);
-        })
-        .filter(Boolean);
-      return names.join(', ');
-    }
-    function tagYesNo(val){
-      if (val === 'yes') return { txt:'Oui', cls:'ok' };
-      if (val === 'no') return { txt:'Non', cls:'' };
-      return { txt:'—', cls:'' };
+        .map(c => { const fn = (c.firstName || '').trim(), ln = (c.lastName || '').trim(); return (ln && fn) ? (ln + ' ' + fn) : (ln || fn); })
+        .filter(Boolean).join(', ');
     }
     function statusFor(item){
       const f = item.flags || {};
-      const halWanted = f.hal_create === 'yes';
-      const commWanted = f.comms_publish === 'yes';
-      const halDone = f.hal_done === 'yes';
-      const commDone = f.comms_done === 'yes';
-
+      const halWanted = f.hal_create === 'yes', commWanted = f.comms_publish === 'yes';
       if (!halWanted && !commWanted) return { txt:'Non demandé', cls:'' };
-
-      const needHal = halWanted && !halDone;
-      const needCom = commWanted && !commDone;
-
-      if (needHal || needCom) return { txt:'À traiter', cls:'warn' };
+      if ((halWanted && f.hal_done !== 'yes') || (commWanted && f.comms_done !== 'yes')) return { txt:'À traiter', cls:'warn' };
       return { txt:'Traité', cls:'ok' };
     }
     function parseAxes(flags){
@@ -253,332 +260,229 @@
       if (!raw || raw === 'none') return [];
       return raw.split(/[,;|]/).map(s => s.trim()).filter(Boolean).map(s => s.toUpperCase());
     }
+    const frDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 
     function fillYears(items){
-      const years = [...new Set(items.map(i => i.year).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
-      const sel = $('filterYear');
-      const cur = sel.value;
-      sel.innerHTML = `<option value="all">Toutes années</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+      const years = [...new Set(items.map(i => i.year).filter(Boolean))].sort((a,b) => b.localeCompare(a));
+      const sel = $('filterYear'), cur = sel.value;
+      sel.innerHTML = `<option value="all">Toutes années</option>` + years.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('');
       sel.value = years.includes(cur) ? cur : 'all';
     }
 
+    // ── connexion ──
     function showAuthUI(user){
-      if (!user){
-        $('who').textContent = 'Non connecté';
-        $('loginBtn').style.display = '';
-        $('logoutBtn').style.display = 'none';
-        return;
-      }
-      const email = user.email || user.user_metadata?.email || '';
-      $('who').textContent = email ? ('Connecté : ' + email) : 'Connecté';
-      $('loginBtn').style.display = 'none';
-      $('logoutBtn').style.display = '';
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged;
+      $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged;
+      $('app').hidden = !logged;
     }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    const doLogout = () => window.netlifyIdentity && window.netlifyIdentity.logout();
 
-    function openLogin(){ window.netlifyIdentity && window.netlifyIdentity.open(); }
-    function doLogout(){ window.netlifyIdentity && window.netlifyIdentity.logout(); }
-
-    async function authedFetch(url, opts={}){
+    async function authedFetch(url, opts = {}){
       const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
-      if (!user) return new Response(JSON.stringify({ error:'Unauthorized (not logged in)' }), { status:401 });
+      if (!user) return new Response(JSON.stringify({ error:'unauthorized', message:'Connexion requise.' }), { status:401, headers:{ 'Content-Type':'application/json' } });
       const token = await user.jwt();
       const headers = new Headers(opts.headers || {});
       headers.set('Authorization', 'Bearer ' + token);
       return fetch(url, { ...opts, headers, cache:'no-store' });
     }
 
+    // ── erreurs lisibles ──
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
+        409:'Cette notice a été modifiée ailleurs entre-temps : la liste va être rechargée.',
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; return e;
+    }
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    function onSessionProblem(e){
+      if (e.status === 401) { setMsg(e.message, 'error'); openLogin(); return true; }
+      return false;
+    }
+
+    // ── liste ──
     function renderPager(){
-      const total = VIEW.length;
-      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-      const from = total ? ((PAGE - 1) * PAGE_SIZE + 1) : 0;
-      const to = Math.min(total, PAGE * PAGE_SIZE);
-      $('pageInfo').textContent = `${from}-${to} / ${total}`;
+      const total = VIEW.length, totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      const from = total ? ((PAGE - 1) * PAGE_SIZE + 1) : 0, to = Math.min(total, PAGE * PAGE_SIZE);
+      $('pageInfo').textContent = `${from}–${to} / ${total}`;
       $('prev').disabled = PAGE <= 1;
       $('next').disabled = PAGE >= totalPages;
     }
-
     function setPage(n){
       const totalPages = Math.max(1, Math.ceil(VIEW.length / PAGE_SIZE));
       PAGE = Math.min(Math.max(1, n), totalPages);
-      renderTable();
-      renderPager();
+      renderTable(); renderPager();
     }
 
-    function applyFilters(){
-      const q = norm($('q').value);
-      const fType = $('filterType').value;
-      const fNeeds = $('filterNeeds').value;
-      const fAxis = $('filterAxis').value;
-      const fYear = $('filterYear').value;
-
+    // keepPage : on reste sur la page courante (après une action ou un rechargement) ; sinon retour page 1 (changement de filtre)
+    function applyFilters(keepPage){
+      const q = norm($('q').value), fType = $('filterType').value, fNeeds = $('filterNeeds').value, fAxis = $('filterAxis').value, fYear = $('filterYear').value;
       VIEW = ALL.filter(it => {
         if (fType !== 'all' && it.itemType !== fType) return false;
-
-        const y = it.year || '';
-        if (fYear !== 'all' && y !== fYear) return false;
-
+        if (fYear !== 'all' && (it.year || '') !== fYear) return false;
         const flags = it.flags || {};
-        const st = statusFor(it);
-
-        if (fNeeds === 'needsAction' && st.txt !== 'À traiter') return false;
+        if (fNeeds === 'needsAction' && statusFor(it).txt !== 'À traiter') return false;
         if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
         if (fNeeds === 'commsYes' && flags.comms_publish !== 'yes') return false;
-
-        const axes = parseAxes(flags);
-        const axisSel = String(fAxis || 'all').toUpperCase();
+        const axes = parseAxes(flags), axisSel = String(fAxis || 'all').toUpperCase();
         if (axisSel !== 'ALL') {
           if (axisSel === 'NONE' && axes.length) return false;
           if (axisSel !== 'NONE' && !axes.includes(axisSel)) return false;
         }
-
         if (!q) return true;
-
         const axesStr = (flags.axes && flags.axes !== 'none') ? String(flags.axes) : '';
-        const hay = norm([
-          it.title,
-          it.bookTitle,
-          it.publicationTitle,
-          it.conferenceName,
-          it.publisher,
-          it.place,
-          it.isbn,
-          it.doi,
-          it.volume,
-          it.issue,
-          it.pages,
-          axesStr,
-          it.creatorsText
-        ].filter(Boolean).join(' | '));
-
-        return hay.includes(q);
+        return norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName, it.publisher, it.place, it.isbn, it.doi, it.volume, it.issue, it.pages, axesStr, it.creatorsText].filter(Boolean).join(' | ')).includes(q);
       });
-
       $('sTotal').textContent = VIEW.length;
       $('sNeed').textContent = VIEW.filter(it => statusFor(it).txt === 'À traiter').length;
-      $('sHal').textContent = VIEW.filter(it => it.flags?.hal_create === 'yes').length;
-      $('sComms').textContent = VIEW.filter(it => it.flags?.comms_publish === 'yes').length;
-
-      VIEW.sort((a,b) => {
-        const ay = parseInt(a.year || '0',10);
-        const by = parseInt(b.year || '0',10);
-        if (by !== ay) return by - ay;
-        return (b.date || '').localeCompare(a.date || '');
+      $('sHal').textContent = VIEW.filter(it => it.flags && it.flags.hal_create === 'yes').length;
+      $('sComms').textContent = VIEW.filter(it => it.flags && it.flags.comms_publish === 'yes').length;
+      VIEW.sort((a, b) => {
+        const ay = parseInt(a.year || '0', 10), by = parseInt(b.year || '0', 10);
+        return by !== ay ? by - ay : (b.date || '').localeCompare(a.date || '');
       });
-
-      setPage(1);
+      setPage(keepPage ? PAGE : 1);
     }
 
     async function updateFlags(key, patch){
-      const r = await authedFetch('/.netlify/functions/admin-update-status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key, patch })
-      });
-      const data = await r.json().catch(()=>({}));
-      if (!r.ok) throw new Error(data?.error || `Erreur (${r.status})`);
+      let r;
+      try {
+        r = await authedFetch('/.netlify/functions/admin-update-status', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ key, patch }) });
+      } catch (e) { throw networkError(); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
       return data;
+    }
+
+    function requestCell(it, kind){
+      const f = it.flags || {};
+      const wanted = f[kind === 'hal' ? 'hal_create' : 'comms_publish'] === 'yes';
+      const done = f[kind === 'hal' ? 'hal_done' : 'comms_done'] === 'yes';
+      const date = frDate(f[kind === 'hal' ? 'hal_done_date' : 'comms_done_date']);
+      const act = kind === 'hal' ? 'hal_done' : 'comms_done', what = kind === 'hal' ? 'HAL' : 'Communication';
+      const title = it.title || '(sans titre)';
+      if (!wanted) return '<span class="tag">Non</span>';
+      return `<span class="tag ${done ? 'ok' : 'warn'}">${done ? 'Traité' : 'À traiter'}</span>`
+        + (done && date ? `<span class="dnote">le ${escapeHtml(date)}</span>` : '')
+        + `<div class="act"><button type="button" class="ghost" data-act="${act}" data-key="${escapeHtml(it.key)}" data-val="${done ? 'no' : 'yes'}"`
+        + ` aria-label="${escapeHtml((done ? 'Remettre à faire' : 'Marquer fait') + ' (' + what + ') : ' + title)}">${done ? 'Remettre à faire' : 'Marquer fait'}</button></div>`;
     }
 
     function renderTable(){
       const tbody = $('rows');
       tbody.innerHTML = '';
-
       if (!VIEW.length){
-        tbody.innerHTML = `<tr><td colspan="7" class="mini muted">Aucun résultat.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="muted" style="font-style:italic;padding:20px 14px">${ALL.length ? 'Aucun résultat avec ces filtres.' : 'Aucune publication.'}</td></tr>`;
         return;
       }
-
       const start = (PAGE - 1) * PAGE_SIZE;
-      const slice = VIEW.slice(start, start + PAGE_SIZE);
-
-      for (const it of slice){
-        const flags = it.flags || {};
+      for (const it of VIEW.slice(start, start + PAGE_SIZE)){
         const st = statusFor(it);
-
-        const halWanted = flags.hal_create === 'yes';
-        const commWanted = flags.comms_publish === 'yes';
-        const halDone = flags.hal_done === 'yes';
-        const commDone = flags.comms_done === 'yes';
-
-        let infoTop = '';
-        let infoBottom = '';
-
-        if (it.itemType === 'bookSection' && it.bookTitle) {
-          infoTop = `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
-        } else if (it.itemType === 'journalArticle' && it.publicationTitle) {
-          infoTop = `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
-        } else if (it.itemType === 'conferencePaper' && it.conferenceName) {
-          infoTop = `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
-        }
-
-        const axes = parseAxes(flags);
-        const axesHtml = axes.length
-          ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>`
-          : '';
-
-        const authorsFull = it.creatorsText || '';
-
+        let info = '';
+        if (it.itemType === 'bookSection' && it.bookTitle) info = `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
+        else if (it.itemType === 'journalArticle' && it.publicationTitle) info = `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
+        else if (it.itemType === 'conferencePaper' && it.conferenceName) info = `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
+        const axes = parseAxes(it.flags || {});
+        const axesHtml = axes.length ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>` : '';
+        const authors = it.creatorsText || '';
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td class="right">${escapeHtml(it.year || '')}</td>
-          <td><span class="tag">${escapeHtml(typeLabel(it.itemType))}</span></td>
-          <td>
-            <div class="title">${escapeHtml(it.title || '(sans titre)')}</div>
-            ${infoTop}
-            ${infoBottom}
-            ${axesHtml}
-          </td>
-          <td><div class="clamp" title="${escapeHtml(authorsFull)}">${escapeHtml(authorsFull)}</div></td>
-
-          <td>
-            <div class="tag ${halWanted ? 'warn' : ''}">
-              ${halWanted ? (halDone ? 'Demandé (traité)' : 'Demandé') : 'Non'}
-            </div>
-            ${halWanted ? `
-              <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-                <button class="ghost" data-act="hal_done" data-key="${escapeHtml(it.key)}" data-val="${halDone ? 'no' : 'yes'}">
-                  ${halDone ? 'Marquer “à faire”' : 'Marquer “fait”'}
-                </button>
-              </div>
-            ` : ''}
-          </td>
-
-          <td>
-            <div class="tag ${commWanted ? 'warn' : ''}">
-              ${commWanted ? (commDone ? 'Demandé (traité)' : 'Demandé') : 'Non'}
-            </div>
-            ${commWanted ? `
-              <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-                <button class="ghost" data-act="comms_done" data-key="${escapeHtml(it.key)}" data-val="${commDone ? 'no' : 'yes'}">
-                  ${commDone ? 'Marquer “à faire”' : 'Marquer “fait”'}
-                </button>
-              </div>
-            ` : ''}
-          </td>
-
-          <td><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>
-        `;
-
-        tr.querySelectorAll('button[data-act]').forEach(btn => {
-          btn.addEventListener('click', async (ev) => {
-            ev.preventDefault();
-            const act = btn.getAttribute('data-act');
-            const key = btn.getAttribute('data-key');
-            const val = btn.getAttribute('data-val');
-
-            btn.disabled = true;
-            const old = btn.textContent;
-            btn.textContent = '…';
-
-            try{
-              await updateFlags(key, { [act]: val });
-              const target = ALL.find(x => x.key === key);
-              if (target){
-                target.flags = target.flags || {};
-                target.flags[act] = val;
-              }
-              applyFilters();
-              setMsg('✅ Mise à jour enregistrée.');
-              setTimeout(()=>setMsg(''), 1200);
-            }catch(e){
-              console.error(e);
-              setMsg('❌ ' + (e?.message || e));
-              btn.disabled = false;
-              btn.textContent = old;
-            }
-          });
-        });
-
+          <td class="right" data-label="Année">${escapeHtml(it.year || '')}</td>
+          <td data-label="Type"><span class="tag">${escapeHtml(typeLabel(it.itemType))}</span></td>
+          <td class="td-title" data-label="Titre"><div class="title">${escapeHtml(it.title || '(sans titre)')}</div>${info}${axesHtml}</td>
+          <td data-label="Auteurs"><div class="clamp" title="${escapeHtml(authors)}">${escapeHtml(authors)}</div></td>
+          <td data-label="HAL">${requestCell(it, 'hal')}</td>
+          <td data-label="Communication">${requestCell(it, 'comms')}</td>
+          <td data-label="Statut"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>`;
         tbody.appendChild(tr);
       }
     }
 
-    async function load(){
-      setMsg('⏳ Chargement…');
-      $('rows').innerHTML = `<tr><td colspan="7" class="mini">Chargement…</td></tr>`;
-
-      const first = await authedFetch('/.netlify/functions/admin-items?start=0&limit=100');
-      const data1 = await first.json().catch(()=>({}));
-
-      if (!first.ok){
-        setMsg('❌ ' + (data1?.error || 'accès refusé'));
-        $('rows').innerHTML = `<tr><td colspan="7" class="mini">Erreur serveur.</td></tr>`;
-        return;
+    // clic sur « Marquer fait / Remettre à faire » (délégué : une seule écoute pour tout le tableau)
+    $('rows').addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-act]'); if (!btn) return;
+      ev.preventDefault();
+      const act = btn.dataset.act, key = btn.dataset.key, val = btn.dataset.val;
+      btn.disabled = true;
+      const old = btn.textContent; btn.textContent = '…';
+      try {
+        const data = await updateFlags(key, { [act]: val });
+        const target = ALL.find(x => x.key === key);
+        if (target) target.flags = Object.assign({}, target.flags, data.flags || { [act]: val });
+        applyFilters(true);
+        setMsg('Enregistré. La page Suivi l’affichera dans environ une minute.', 'ok');
+        const again = document.querySelector(`#rows button[data-act="${act}"][data-key="${key}"]`);
+        if (again) again.focus();
+      } catch (e) {
+        console.error(e);
+        setMsg(e.message, 'error');
+        if (e.status === 409) { await load({ keepPage:true, quiet:true }); return; }
+        if (onSessionProblem(e)) { btn.disabled = false; btn.textContent = old; return; }
+        btn.disabled = false; btn.textContent = old;
       }
+    });
 
-      const items = Array.isArray(data1.items) ? data1.items : [];
-      ALL = items.map(it => {
-        const y = it.year || yearFromDate(it.date);
-        return { ...it, year: y || '', creatorsText: it.creatorsText || joinCreators(it.creators || []) };
-      });
-
-      let start = items.length;
-      let hasMore = !!data1.hasMore;
-
-      while (hasMore){
-        const r = await authedFetch(`/.netlify/functions/admin-items?start=${start}&limit=200`);
-        const d = await r.json().catch(()=>({}));
-        if (!r.ok) break;
-        const page = Array.isArray(d.items) ? d.items : [];
-        if (!page.length) break;
-        ALL.push(...page.map(it => {
-          const y = it.year || yearFromDate(it.date);
-          return { ...it, year: y || '', creatorsText: it.creatorsText || joinCreators(it.creators || []) };
+    // opts.keepPage : conserve filtres et page ; opts.quiet : ne touche pas au message affiché
+    async function load(opts){
+      opts = opts || {};
+      if (LOADING) return;
+      LOADING = true;
+      if (!opts.quiet) setMsg('Chargement…', 'info');
+      if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="7" class="muted">Chargement…</td></tr>`;
+      try {
+        let r;
+        try { r = await authedFetch('/.netlify/functions/admin-items'); } catch (e) { throw networkError(); }
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw failure(r.status, data);
+        ALL = (Array.isArray(data.items) ? data.items : []).map(it => ({
+          ...it, year: it.year || yearFromDate(it.date), creatorsText: it.creatorsText || joinCreators(it.creators || [])
         }));
-        start += page.length;
-        hasMore = !!d.hasMore;
-      }
-
-      fillYears(ALL);
-
-      const ts = data1.fetchedAt ? new Date(data1.fetchedAt) : new Date();
-      $('lastUpdate').textContent = `Dernière mise à jour : ${ts.toLocaleString('fr-FR')}`;
-
-      setMsg('');
-      applyFilters();
+        fillYears(ALL);
+        const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
+        $('lastUpdate').textContent = `Données du ${ts.toLocaleString('fr-FR')}`;
+        if (!opts.quiet) setMsg('');
+        applyFilters(!!opts.keepPage);
+      } catch (e) {
+        console.error(e);
+        setMsg(e.message, 'error');
+        if (e.status === 401) { onSessionProblem(e); }
+        if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+        if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="7" class="muted">Impossible d’afficher la liste.</td></tr>`;
+      } finally { LOADING = false; }
     }
 
-    // UI events
-    $('loginBtn').addEventListener('click', () => openLogin());
-    $('logoutBtn').addEventListener('click', () => doLogout());
-
-    $('q').addEventListener('input', applyFilters);
-    ['filterType','filterNeeds','filterAxis','filterYear'].forEach(id => $(id).addEventListener('change', applyFilters));
-    $('reset').addEventListener('click', () => {
-      $('q').value=''; $('filterType').value='all'; $('filterNeeds').value='all'; $('filterAxis').value='all'; $('filterYear').value='all';
-      applyFilters();
-    });
-    $('refresh').addEventListener('click', load);
-
+    // ── événements ──
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', doLogout);
+    $('q').addEventListener('input', () => applyFilters());
+    ['filterType','filterNeeds','filterAxis','filterYear'].forEach(id => $(id).addEventListener('change', () => applyFilters()));
+    $('reset').addEventListener('click', () => { $('q').value = ''; ['filterType','filterNeeds','filterAxis','filterYear'].forEach(id => { $(id).value = 'all'; }); applyFilters(); });
+    $('refresh').addEventListener('click', () => load({ keepPage:true }));
     $('prev').addEventListener('click', () => setPage(PAGE - 1));
     $('next').addEventListener('click', () => setPage(PAGE + 1));
-    $('pageSize').addEventListener('change', () => {
-      const v = parseInt($('pageSize').value,10);
-      if (Number.isFinite(v) && v>0 && v<=500){ PAGE_SIZE=v; setPage(1); }
-    });
+    $('pageSize').addEventListener('change', () => { const v = parseInt($('pageSize').value, 10); if (Number.isFinite(v) && v > 0 && v <= 500){ PAGE_SIZE = v; setPage(1); } });
 
-    // Identity init
+    // ── Netlify Identity ──
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => {
         showAuthUI(user);
-        if (user) load();
-        else setMsg('🔒 Cliquez sur “Se connecter”.');
+        if (user) load(); else setMsg('Cliquez sur « Se connecter ».', 'info');
       });
-      window.netlifyIdentity.on('login', user => {
-        showAuthUI(user);
-        window.netlifyIdentity.close();
-        load();
-      });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); });
       window.netlifyIdentity.on('logout', () => {
-        showAuthUI(null);
-        setMsg('🔒 Déconnecté.');
-        $('rows').innerHTML = `<tr><td colspan="7" class="mini">Déconnecté.</td></tr>`;
+        showAuthUI(null); ALL = []; VIEW = []; $('rows').innerHTML = ''; $('lastUpdate').textContent = '';
+        setMsg('Vous êtes déconnecté.', 'info');
       });
       window.netlifyIdentity.init();
     } else {
-      setMsg('⚠️ Netlify Identity non disponible.');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
 </body>
 </html>
-

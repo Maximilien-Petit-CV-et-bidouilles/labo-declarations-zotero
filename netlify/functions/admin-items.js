@@ -5,14 +5,26 @@
 
 const API_BASE = "https://api.zotero.org";
 
-exports.handler = async () => {
+const { limiter } = require("./lib/guard");
+const { requireUser } = require("./lib/auth");
+const tooMany = limiter(60000, 30);
+
+exports.handler = async (event, context) => {
   try {
+    const method = (event && event.httpMethod) || "GET";
+    if (method !== "GET" && method !== "HEAD") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
+
+    // lecture réservée aux comptes connectés (Netlify Identity) : le champ Extra contient les déclarants
+    const auth = await requireUser(event, context);
+    if (auth.error) return auth.error;
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+
     const apiKey = process.env.ZOTERO_API_KEY;
     const libraryType = process.env.ZOTERO_LIBRARY_TYPE; // 'users' ou 'groups'
     const libraryId = process.env.ZOTERO_LIBRARY_ID;
 
     if (!apiKey || !libraryType || !libraryId) {
-      return json(500, { error: "Missing Zotero env vars" });
+      return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
     }
 
     const all = await fetchAllZoteroItems({ apiKey, libraryType, libraryId });
@@ -24,7 +36,8 @@ exports.handler = async () => {
       fetchedAt: new Date().toISOString()
     });
   } catch (err) {
-    return json(500, { error: String(err && err.message ? err.message : err) });
+    console.error("admin-items :", err && err.message ? err.message : err);
+    return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };
 
