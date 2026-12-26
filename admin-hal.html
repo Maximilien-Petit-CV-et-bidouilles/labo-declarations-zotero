@@ -118,7 +118,8 @@
     @media (max-width: 1100px) { .controls2 { grid-template-columns: 1fr 1fr 1fr; } }
     @media (max-width: 740px)  { .controls2 { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 480px)  { .controls2 { grid-template-columns: 1fr; } }
-    .controls3 { display: grid; grid-template-columns: minmax(140px,1fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    .controls3 { display: grid; grid-template-columns: minmax(200px,1.3fr) minmax(120px,.7fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 900px) { .controls3 { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 600px) { .controls3 { grid-template-columns: 1fr; } }
     .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
 </style>
@@ -145,7 +146,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · HAL · <span>Back-office</span></p>
       <h1>Publications <em>à examiner</em></h1>
-      <p class="sh-desc">Cette page cherche dans HAL les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous décidez, notice par notice, de pré-remplir une déclaration ou d’écarter la publication. <a href="/admin.html">← Retour au back-office</a></p>
+      <p class="sh-desc">Cette page cherche dans HAL, ou dans OpenAlex (à partir de l’ORCID), les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous décidez, notice par notice, de pré-remplir une déclaration ou d’écarter la publication. <a href="/admin.html">← Retour au back-office</a></p>
       <div class="sh-rule"></div>
     </div>
 
@@ -162,13 +163,18 @@
     <div id="app" hidden>
       <div class="controls-block">
         <div class="controls3">
+          <div class="field"><label for="src">Source</label>
+            <select id="src" style="width:100%">
+              <option value="hal">HAL (identifiants HAL des chercheurs)</option>
+              <option value="oa">OpenAlex (chercheurs avec ORCID)</option>
+            </select></div>
           <div class="field"><label for="from">Publications depuis</label>
             <select id="from" style="width:100%"></select></div>
           <div class="field"><label for="whoSel">Chercheur à analyser</label>
             <select id="whoSel" style="width:100%"><option value="all">Tous les chercheurs</option></select></div>
-          <button type="button" class="primary" id="run">Analyser HAL</button>
+          <button type="button" class="primary" id="run">Analyser</button>
         </div>
-        <div class="progress" id="progress" role="status" aria-live="polite">Aucune analyse lancée. HAL est interrogé uniquement quand vous cliquez sur « Analyser HAL ».</div>
+        <div class="progress" id="progress" role="status" aria-live="polite">Aucune analyse lancée. La source choisie n’est interrogée que lorsque vous cliquez sur « Analyser ».</div>
 
         <div id="results" hidden>
           <div class="stats" id="statsRow">
@@ -204,7 +210,7 @@
           <p class="tabs-note" id="viewNote"></p>
           <div class="table-wrap">
             <table>
-              <caption class="sr">Publications trouvées dans HAL</caption>
+              <caption class="sr">Publications trouvées dans la source choisie</caption>
               <thead><tr>
                 <th scope="col" style="width:70px">Année</th>
                 <th scope="col" style="width:110px">Type</th>
@@ -241,7 +247,7 @@
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const TYPES = { ART:'Article', COMM:'Communication', COUV:'Chapitre', OUV:'Ouvrage' };
     const NOTES = {
-      todo: 'Publications présentes dans HAL, absentes de Zotero (ni par identifiant HAL, ni par DOI, ni par titre).',
+      todo: 'Publications trouvées dans la source choisie, absentes de Zotero (ni par identifiant HAL, ni par DOI, ni par titre).',
       probable: 'Le titre est très proche d’une notice Zotero (traduction, sous-titre, faute de frappe…). Vérifiez avant de déclarer : ce n’est probablement pas un doublon à créer.',
       known: 'Déjà déclarées : rapprochées par identifiant HAL, DOI ou titre identique.',
       ignored: 'Publications que vous avez écartées (autre personne du même nom, publication d’avant l’arrivée au laboratoire…). « Rétablir » les remet dans la liste.'
@@ -287,12 +293,18 @@
     function sessionProblem(e){ if (e && e.status === 401) { setMsg(e.message, 'error'); openLogin(); return true; } return false; }
 
     // ── choix ──
-    const RES = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map(c => ({ nom: c.nom, q: HalTodo.authorQuery(c) }));
+    const orcidOf = (c) => { const m = String((c && c.orcid) || '').match(/\b(\d{4}-\d{4}-\d{4}-\d{3}[\dX])\b/i); return m ? m[1].toUpperCase() : ''; };
+    const RES = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map(c => ({ nom: c.nom, q: HalTodo.authorQuery(c), orcid: orcidOf(c) }));
+    function fillWho(){
+      const oa = $('src').value === 'oa';
+      const names = RES.filter(r => oa ? r.orcid : r.q).map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr'));
+      $('whoSel').innerHTML = '<option value="all">Tous les chercheurs' + (oa ? ' avec ORCID' : '') + '</option>' + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    }
     (function init(){
       const y = new Date().getFullYear();
       $('from').innerHTML = Array.from({ length: 12 }, (_, i) => y - i).map(v => `<option value="${v}"${v === y - 4 ? ' selected' : ''}>${v}</option>`).join('');
       const names = RES.map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr'));
-      $('whoSel').insertAdjacentHTML('beforeend', RES.filter(r => r.q).map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr')).map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''));
+      fillWho();
       $('fWho').insertAdjacentHTML('beforeend', names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''));
     })();
 
@@ -301,8 +313,9 @@
       if (RUNNING) return;
       RUNNING = true; $('run').disabled = true; setMsg('');
       const from = $('from').value, only = $('whoSel').value;
-      const list = RES.filter(r => r.q && (only === 'all' || r.nom === only));
-      const missing = RES.filter(r => !r.q && (only === 'all')).map(r => r.nom);
+      const oa = $('src').value === 'oa';
+      const list = RES.filter(r => (oa ? r.orcid : r.q) && (only === 'all' || r.nom === only));
+      const missing = RES.filter(r => !(oa ? r.orcid : r.q) && (only === 'all')).map(r => r.nom);
       try {
         $('progress').textContent = 'Lecture de la bibliothèque Zotero…';
         const [z, ign] = await Promise.all([
@@ -311,14 +324,19 @@
         ]);
         IGNORED = ign;
         const index = HalTodo.create(Array.isArray(z.items) ? z.items : []);
-        const byId = new Map(), failed = [];
+        const byId = new Map(), failed = [], truncated = [];
         let done = 0, next = 0;
         const worker = async () => {
           while (next < list.length) {
             const r = list[next++];
             try {
-              const d = await api('/.netlify/functions/admin-hal-author?field=' + encodeURIComponent(r.q.field) + '&value=' + encodeURIComponent(r.q.value) + '&from=' + encodeURIComponent(from));
-              (d.docs || []).forEach(doc => {
+              const url = oa
+                ? '/.netlify/functions/admin-openalex-author?orcid=' + encodeURIComponent(r.orcid) + '&from=' + encodeURIComponent(from)
+                : '/.netlify/functions/admin-hal-author?field=' + encodeURIComponent(r.q.field) + '&value=' + encodeURIComponent(r.q.value) + '&from=' + encodeURIComponent(from);
+              const d = await api(url);
+              if (d.truncated) truncated.push(r.nom);
+              (d.docs || []).forEach(doc0 => {
+                const doc = oa ? Object.assign({}, doc0, { halId: doc0.key, uri: doc0.doi ? 'https://doi.org/' + doc0.doi : '', inColl: false, src: 'oa' }) : doc0;
                 const key = String(doc.halId).toLowerCase();
                 const cur = byId.get(key) || Object.assign({}, doc, { who: [] });
                 if (!cur.who.includes(r.nom)) cur.who.push(r.nom);
@@ -330,9 +348,27 @@
         };
         await Promise.all([worker(), worker(), worker()]);
         DOCS = [...byId.values()].map(doc => Object.assign(doc, { match: index.classify(doc) }));
-        const bits = [`${DOCS.length} publication(s) HAL analysée(s) pour ${list.length - failed.length} chercheur(s), depuis ${from}.`];
+        let halCross = true;
+        if (oa) {
+          // croisement avec HAL (par DOI uniquement) : ce qui est déjà déposé se pré-remplit depuis HAL
+          const need = DOCS.filter(d => d.doi && d.match.status !== 'known');
+          try {
+            for (let i = 0; i < need.length; i += 60) {
+              $('progress').textContent = `Croisement avec HAL : ${Math.min(i + 60, need.length)} sur ${need.length}…`;
+              const chunk = need.slice(i, i + 60);
+              const res = await fetch('/.netlify/functions/hal-check', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ items: chunk.map(d => ({ k: d.halId, doi: d.doi })) }) });
+              if (!res.ok) throw new Error('hal-check');
+              const m = (await res.json()).matches || {};
+              chunk.forEach(d => { const h = m[d.halId]; if (h && h.id) { d.inHal = String(h.id); d.halUri = String(h.uri || ''); } });
+            }
+          } catch (e) { halCross = false; }
+        }
+        const bits = [`${DOCS.length} publication(s) ${oa ? 'OpenAlex' : 'HAL'} analysée(s) pour ${list.length - failed.length} chercheur(s), depuis ${from}.`];
         if (failed.length) bits.push(`Échec pour : ${failed.join(', ')} — relancez l’analyse pour ces chercheurs.`);
-        if (missing.length) bits.push(`Sans identifiant HAL exploitable : ${missing.join(', ')}.`);
+        if (missing.length) bits.push(oa ? `Sans ORCID (non analysés) : ${missing.join(', ')}.` : `Sans identifiant HAL exploitable : ${missing.join(', ')}.`);
+        if (truncated.length) bits.push(`Liste tronquée à 200 publications pour : ${truncated.join(', ')} — réduisez la période.`);
+        if (oa && !halCross) bits.push('Le croisement avec HAL a échoué : « déjà dans HAL » n’est pas indiqué.');
+        if (oa) bits.push('OpenAlex peut attribuer à tort la publication d’un homonyme : vérifiez les auteurs avant de déclarer.');
         if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
         $('progress').textContent = bits.join(' ');
         $('results').hidden = false;
@@ -363,10 +399,14 @@
     }
     const safeUrl = (u) => /^https:\/\//.test(u || '') ? u : '';
     function actionsFor(d){
-      const g = group(d), id = escapeHtml(d.halId), out = [];
-      const hal = safeUrl(d.uri) ? `<a href="${escapeHtml(d.uri)}" target="_blank" rel="noopener noreferrer">Voir dans HAL<span class="sr"> (nouvel onglet)</span></a>` : '';
+      const g = group(d), id = escapeHtml(d.halId), out = [], oa = d.src === 'oa';
+      const hal = safeUrl(d.uri) ? `<a href="${escapeHtml(d.uri)}" target="_blank" rel="noopener noreferrer">${oa ? 'Voir la publication (DOI)' : 'Voir dans HAL'}<span class="sr"> (nouvel onglet)</span></a>` : '';
+      const halOk = oa && d.inHal && /^(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}$/i.test(d.inHal);
       if (g === 'todo' || g === 'probable') {
-        if (d.type === 'COMM') out.push('<a class="btnlink" href="/conference.html">Déclarer (Conférence)</a>');
+        if (halOk && d.type !== 'COMM') out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(d.inHal)}">Pré-remplir depuis HAL</a>`);
+        else if (d.type === 'COMM') out.push('<a class="btnlink" href="/conference.html">Déclarer (Conférence)</a>');
+        else if (oa && d.type === 'ART' && d.doi) out.push(`<a class="btnlink" href="/index.html?doi=${encodeURIComponent(d.doi)}">Pré-remplir par le DOI</a>`);
+        else if (oa) out.push('<a class="btnlink" href="/index.html">Déclarer à la main</a>');
         else out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(d.halId)}">Pré-remplir la déclaration</a>`);
         out.push(`<button type="button" class="ghost rowbtn" data-act="ignore" data-id="${id}"${IGNORED_OK ? '' : ' disabled'}>Écarter</button>`);
       } else if (g === 'ignored') {
@@ -395,7 +435,7 @@
         <td data-label="Type"><span class="tag">${escapeHtml(TYPES[d.type] || d.type)}</span></td>
         <td class="td-title" data-label="Publication"><div class="title">${escapeHtml(d.title)}</div>
           <div class="mini">${escapeHtml(d.authors.slice(0, 6).join(', '))}${d.authors.length > 6 ? '…' : ''}</div>
-          <div class="mini">${escapeHtml(d.venue)}${d.doi ? (d.venue ? ' · ' : '') + 'DOI ' + escapeHtml(d.doi) : ''}${d.inColl ? ' · <span class="tag ok">dans la collection HAL du laboratoire</span>' : ''}</div></td>
+          <div class="mini">${escapeHtml(d.venue)}${d.doi ? (d.venue ? ' · ' : '') + 'DOI ' + escapeHtml(d.doi) : ''}${d.inColl ? ' · <span class="tag ok">dans la collection HAL du laboratoire</span>' : ''}${d.inHal ? ' · <span class="tag ok">déjà dans HAL</span>' : (d.src === 'oa' && d.match.status !== 'known' && d.doi ? ' · <span class="tag warn">absente de HAL</span>' : '')}</div></td>
         <td data-label="Chercheur(s)">${escapeHtml(d.who.join(', '))}</td>
         <td data-label="Action">${actionsFor(d)}</td></tr>`).join('')
         : `<tr><td colspan="5" class="muted">Rien à afficher pour ce filtre.</td></tr>`;
@@ -415,6 +455,7 @@
     }
 
     $('run').addEventListener('click', run);
+    $('src').addEventListener('change', fillWho);
     $('loginBtn').addEventListener('click', openLogin);
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
     ['view','fWho','fType','fYear'].forEach(id => $(id).addEventListener('change', () => { SHOWN = 100; render(); }));

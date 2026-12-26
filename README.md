@@ -14,7 +14,7 @@ Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 
 | `collaborations.html` | Réseau des collaborations | libre |
 | `controle.html` | Contrôle qualité avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegarde | connexion (Netlify Identity) |
-| `admin-hal.html` | Publications HAL des chercheurs absentes de Zotero (proposition, jamais d'écriture automatique) ; mémoire des « écartées » dans Netlify Blobs | connexion (Netlify Identity) |
+| `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero (proposition, jamais d'écriture automatique) ; mémoire des « écartées » dans Netlify Blobs | connexion (Netlify Identity) |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales (brouillons à valider) | libre |
 
 ## Variables d'environnement (Netlify)

@@ -538,4 +538,13 @@
   // ───────────── init ─────────────
   resetAuthors();
   updateKw();
+  // pré-remplissage depuis la page « Publications à examiner » : /index.html?doi=10.xxxx/yyyy (article de revue)
+  (function fromQuery() {
+    let d = '';
+    try { d = normalizeDoi(new URLSearchParams(location.search).get('doi') || ''); } catch (_) { return; }
+    if (!d || d.length > 200 || !/^10\.\d{4,9}\/\S+$/.test(d)) return;
+    pubTypeSelect.value = 'journalArticle'; togglePubType('journalArticle');
+    form.elements.doi.value = d;
+    $('doi-prefill').click();
+  })();
 })();
