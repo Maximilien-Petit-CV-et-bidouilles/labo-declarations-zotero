@@ -51,6 +51,7 @@
       const place = String(it.place || "").split(",").map((x) => x.trim()).filter(Boolean);
       if (place.length >= 2) add("address", esc(place.slice(0, -1).join(" ")) + "," + esc(place[place.length - 1]));
       else { add("address", esc(it.place)); missing.push("lieu (ville, pays)"); }
+      if (/^[A-Za-z]{2}$/.test(tex["x-country"] || "")) add("x-country", tex["x-country"].toUpperCase());
       // date de début : ligne tex.x-conferencestartdate, sinon date complète de la notice, sinon l'année
       const okDate = (d) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(d || "");
       const start = okDate(tex["x-conferencestartdate"]) ? tex["x-conferencestartdate"]

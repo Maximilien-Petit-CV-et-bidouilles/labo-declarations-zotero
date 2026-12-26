@@ -1,6 +1,7 @@
 // netlify/functions/check-doublon.js
 // Cherche dans la bibliothèque Zotero du laboratoire les notices qui ressemblent à une publication
-// en cours de déclaration.   GET ?doi=10.xxxx/yyy&title=Titre complet
+// en cours de déclaration.   GET ?doi=10.xxxx/yyy&title=Titre complet[&type=conferencePaper]
+// (type : facultatif, limite la recherche à un type de notice ; sinon tous les types sauf pièces jointes)
 // Ne renvoie que : clé, titre, DOI, année, type. La comparaison fine des titres est faite par la page.
 const json = (status, obj) => ({ statusCode: status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, body: JSON.stringify(obj) });
 
@@ -19,6 +20,7 @@ exports.handler = async (event) => {
   const qs = event.queryStringParameters || {};
   const doi = String(qs.doi || "").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").slice(0, 200);
   const title = String(qs.title || "").trim().slice(0, 500);
+  const type = ["conferencePaper", "journalArticle", "book", "bookSection"].includes(qs.type) ? qs.type : "";
   const base = `https://api.zotero.org/${libType}/${libId}/items`;
   const headers = { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" };
   const found = new Map();
@@ -30,9 +32,10 @@ exports.handler = async (event) => {
   });
   try {
     const jobs = [];
-    if (/^10\.\d{4,9}\//.test(doi)) jobs.push(zq(base, headers, { q: doi, qmode: "everything" }).then(add));
+    const only = type ? { itemType: type } : {};
+    if (/^10\.\d{4,9}\//.test(doi)) jobs.push(zq(base, headers, { q: doi, qmode: "everything", ...only }).then(add));
     const w = words(title).slice(0, 5);
-    if (w.length >= 2) jobs.push(zq(base, headers, { q: w.join(" "), qmode: "titleCreatorYear" }).then(add));
+    if (w.length >= 2) jobs.push(zq(base, headers, { q: w.join(" "), qmode: "titleCreatorYear", ...only }).then(add));
     await Promise.all(jobs);
     return json(200, { items: [...found.values()].slice(0, 30), doiSearched: /^10\.\d{4,9}\//.test(doi) });
   } catch (e) {

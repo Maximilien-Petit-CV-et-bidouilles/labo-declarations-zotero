@@ -176,18 +176,27 @@
   const savedDecl = safeStore.get('larequoi.declarant');
   if (savedDecl && LAB.includes(savedDecl)) decl.value = savedDecl;
 
-  // ───────────── pays (liste ISO 3166-1, noms en français) ─────────────
-  const ISO = 'AF ZA AL DZ DE AD AO AG SA AR AM AU AT AZ BS BH BD BB BE BZ BJ BT BY MM BO BA BW BR BN BG BF BI KH CM CA CV CL CN CY CO KM CG CD KR KP CR CI HR CU DK DJ DM EG AE EC ER ES EE SZ US ET FJ FI FR GA GM GE GH GR GD GT GN GW GQ GY HT HN HU IN ID IQ IR IE IS IL IT JM JP JO KZ KE KG KI KW LA LS LV LB LR LY LI LT LU MK MG MY MW MV ML MT MA MH MU MR MX FM MD MC MN ME MZ NA NR NP NI NE NG NO NZ OM UG UZ PK PW PS PA PG PY NL PE PH PL PT QA CF DO CZ RO GB RU RW KN LC VC WS SM ST SN RS SC SL SG SK SI SB SO SD SS LK SE CH SR SY TJ TW TZ TD TH TL TG TO TT TN TM TR TV UA UY VU VA VE VN YE ZM ZW HK MO XK'.split(' ');
+  // ───────────── pays (ISO 3166-1, noms en français ; la valeur du choix est le code ISO) ─────────────
+  const ISO = ('AF ZA AL DZ DE AD AO AG SA AR AM AU AT AZ BS BH BD BB BE BZ BJ BT BY MM BO BA BW BR BN BG BF BI KH CM CA CV CL CN CY CO KM CG CD KR KP CR CI HR CU DK DJ DM EG AE EC ER ES EE SZ US ET FJ FI FR GA GM GE GH GR GD GT GN GW GQ GY HT HN HU IN ID IQ IR IE IS IL IT JM JP JO KZ KE KG KI KW LA LS LV LB LR LY LI LT LU MK MG MY MW MV ML MT MA MH MU MR MX FM MD MC MN ME MZ NA NR NP NI NE NG NO NZ OM UG UZ PK PW PS PA PG PY NL PE PH PL PT QA CF DO CZ RO GB RU RW KN LC VC WS SM ST SN RS SC SL SG SK SI SB SO SD SS LK SE CH SR SY TJ TW TZ TD TH TL TG TO TT TN TM TR TV UA UY VU VA VE VN YE ZM ZW HK MO XK ' +
+    // territoires et collectivités (outre-mer français, etc.)
+    'GP MQ GF RE YT NC PF PM WF BL MF PR GU VI AS MP AW AI BM KY FK FO GI GL GG JE IM MS PN SH TC VG CW SX BQ AX NU NF CK TK').split(' ');
+  // noms plus simples que ceux du navigateur, plus proches des usages et du référentiel de HAL
+  const NAME_FIX = { MM: 'Myanmar', CD: 'République démocratique du Congo', CG: 'Congo', PS: 'Palestine', HK: 'Hong Kong', MO: 'Macao', VA: 'Vatican', CZ: 'Tchéquie', TL: 'Timor-Leste' };
   const countrySel = form.elements.country;
+  const countryByCode = {};
   (function fillCountries() {
     let names;
     try { names = new Intl.DisplayNames(['fr'], { type: 'region' }); } catch (_) { names = null; }
-    const list = ISO.map((c) => { let n = ''; try { n = names ? names.of(c) : ''; } catch (_) {} return n && n !== c ? n : ''; })
-      .filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
-    const uniq = [...new Set(list)];
-    const top = ['France'];
-    const rest = uniq.filter((n) => !top.includes(n));
-    top.concat(rest).forEach((n) => countrySel.insertAdjacentHTML('beforeend', `<option value="${esc(n)}">${esc(n)}</option>`));
+    const list = [];
+    ISO.forEach((c) => {
+      let n = NAME_FIX[c] || '';
+      if (!n) { try { n = names ? names.of(c) : ''; } catch (_) { n = ''; } }
+      n = String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+      if (n && n !== c) { countryByCode[c] = n; list.push({ c, n }); }
+    });
+    list.sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+    const fr = list.filter((x) => x.c === 'FR'), rest = list.filter((x) => x.c !== 'FR');
+    fr.concat(rest).forEach((x) => countrySel.insertAdjacentHTML('beforeend', `<option value="${x.c}">${esc(x.n)}</option>`));
   })();
 
   // ───────────── affichages conditionnels ─────────────
@@ -277,7 +286,7 @@
     const out = { zotero: [], hal: null };
     if (!info.title) return out;
     const jobs = [];
-    jobs.push(withTimeout(fetch('/.netlify/functions/check-doublon?doi=&title=' + encodeURIComponent(info.title)).then((r) => (r.ok ? r.json() : null)), 12000).then((j) => {
+    jobs.push(withTimeout(fetch('/.netlify/functions/check-doublon?doi=&type=conferencePaper&title=' + encodeURIComponent(info.title)).then((r) => (r.ok ? r.json() : null)), 12000).then((j) => {
       if (!j) return;
       out.zotero = (j.items || []).map((c) => {
         const j2 = window.HalStatus ? HalStatus.judge({ title: info.title, date: info.date }, { title: c.title, year: +c.year || 0 }) : null;
@@ -304,8 +313,9 @@
         d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}</li>`).join('') + '</ul>');
     }
     if (d.hal) {
-      const l = { coll: 'Elle est déjà sur HAL, dans la collection du laboratoire.', hal: 'Elle est déjà sur HAL, mais hors de la collection du laboratoire (le rattachement est à demander au référent HAL).', prob: 'Une notice HAL ressemble à celle-ci : à vérifier.' }[d.hal.s];
-      parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + (val('optHal') === 'yes' && d.hal.s !== 'prob' ? ' Inutile alors de demander la création d’une notice HAL.' : '') + '</p>');
+      // La recherche HAL ne distingue pas le type de document : simple mention, jamais bloquante
+      const l = { coll: 'Un document de même titre figure déjà dans la collection du laboratoire sur HAL (il peut s’agir de l’article tiré de cette communication).', hal: 'Un document de même titre existe sur HAL, hors de la collection du laboratoire (il peut s’agir de l’article tiré de cette communication).', prob: 'Un document HAL a un titre proche : à vérifier (il peut s’agir de l’article tiré de cette communication).' }[d.hal.s];
+      parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + '</p>');
     }
     if (!parts.length) { dupBox.hidden = true; dupBox.innerHTML = ''; return; }
     dupBox.innerHTML = '<div class="dup-inner" role="status">' + parts.join('') +
@@ -340,6 +350,7 @@
       ['tex.x-peerreviewing', c.peer],
       ['tex.x-invitedcommunication', c.invited],
       ['tex.x-proceedings', c.proceedings],
+      ['tex.x-country', c.country === 'XK' ? '' : c.country], // XK (Kosovo) n'est pas dans l'ISO 3166-1 officiel
       ['tex.x-language', c.language],
     ].filter(([, v]) => v).map(([k, v]) => k + ': ' + v);
     return lines.join('\n') + '\n\n' + block + '\n\n' + tex.join('\n');
@@ -357,7 +368,7 @@
       title: val('title'), authors: getAuthors(),
       conferenceName,
       proceedingsTitle: conferenceName, // Better BibTeX exporte ce champ en « booktitle », attendu par X2HAL
-      place: val('city') + ', ' + val('country'),
+      place: val('city') + ', ' + (countryByCode[val('country')] || val('country')),
       date: startDate,
       language,
       abstract: val('abstract'), tags: keywordsOf(),
@@ -365,7 +376,7 @@
       extra: buildExtra({
         notes: val('extra'), halId: parseHalId(val('halId')), declarant,
         optHal: val('optHal'), optComms: val('optComms'), axes: axesOf(),
-        startDate, endDate, audience: val('audience'), peer: val('peer'), invited: val('invited'), proceedings: val('proceedings'), language,
+        startDate, endDate, country: val('country'), audience: val('audience'), peer: val('peer'), invited: val('invited'), proceedings: val('proceedings'), language,
       }),
     };
   }
