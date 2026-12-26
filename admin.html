@@ -178,6 +178,15 @@
               <option value="OCSO">OCSO</option>
               <option value="none">Sans axe</option>
             </select></div>
+          <div><label class="sr" for="filterDdrs">Thème DDRS</label>
+            <select id="filterDdrs" style="width:100%">
+              <option value="all">Thème DDRS : tous</option>
+              <option value="todo">DDRS à valider</option>
+              <option value="on">DDRS (confirmé ou suggéré)</option>
+              <option value="confirmed">DDRS confirmé</option>
+              <option value="excluded">DDRS écarté</option>
+              <option value="none">Pas de DDRS</option>
+            </select></div>
           <div><label class="sr" for="filterYear">Année</label>
             <select id="filterYear" style="width:100%"><option value="all">Toutes années</option></select></div>
           <button type="button" class="ghost" id="reset">Réinitialiser</button>
@@ -220,6 +229,7 @@
               <th scope="col" style="width:210px">Auteur(s)</th>
               <th scope="col" style="width:190px">HAL</th>
               <th scope="col" style="width:210px">Communication</th>
+              <th scope="col" style="width:190px">Thème DDRS</th>
               <th scope="col" style="width:120px">Statut</th>
             </tr>
           </thead>
@@ -241,6 +251,7 @@
   </footer>
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/assets/ddrs-core.js"></script>
 
   <script>
     let ALL = [], VIEW = [], PAGE = 1, PAGE_SIZE = 50, LOADING = false;
@@ -341,10 +352,16 @@
 
     // keepPage : on reste sur la page courante (après une action ou un rechargement) ; sinon retour page 1 (changement de filtre)
     function applyFilters(keepPage){
-      const q = norm($('q').value), fType = $('filterType').value, fNeeds = $('filterNeeds').value, fAxis = $('filterAxis').value, fYear = $('filterYear').value;
+      const q = norm($('q').value), fType = $('filterType').value, fNeeds = $('filterNeeds').value, fAxis = $('filterAxis').value, fYear = $('filterYear').value, fDd = $('filterDdrs').value;
       VIEW = ALL.filter(it => {
         if (fType !== 'all' && it.itemType !== fType) return false;
         if (fYear !== 'all' && (it.year || '') !== fYear) return false;
+        const dk = ddrsOf(it).kind;
+        if (fDd === 'todo' && dk !== 'suggested') return false;
+        if (fDd === 'on' && !ddrsOf(it).on) return false;
+        if (fDd === 'confirmed' && !(dk === 'confirmed' || dk === 'added')) return false;
+        if (fDd === 'excluded' && !(dk === 'excluded' || dk === 'none-manual')) return false;
+        if (fDd === 'none' && dk !== 'none') return false;
         const flags = it.flags || {};
         if (fNeeds === 'needsAction' && statusFor(it).txt !== 'À traiter') return false;
         if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
@@ -379,6 +396,23 @@
       return data;
     }
 
+    const DDRS_M = DDRS.build();
+    function ddrsOf(it){
+      if (!it.ddrsM) it.ddrsM = DDRS_M.match(it.title);
+      return Object.assign({ words: it.ddrsM }, DDRS.state((it.flags || {}).ddrs, it.ddrsM));
+    }
+    function ddrsCell(it){
+      const d = ddrsOf(it), t = escapeHtml(it.title || '(sans titre)'), k = escapeHtml(it.key);
+      const lab = { confirmed:['ok','DDRS confirmé'], added:['ok','DDRS ajouté'], suggested:['warn','DDRS suggéré'], excluded:['','DDRS écarté'], 'none-manual':['','Écarté (rien repéré)'], none:['','Pas de DDRS'] }[d.kind];
+      const btn = (v, txt, cls) => `<button type="button" class="${cls || 'ghost'}" data-ddrs="${v}" data-key="${k}" aria-label="${escapeHtml(txt + ' : ' + (it.title || '(sans titre)'))}">${txt}</button>`;
+      let acts = '';
+      if (d.kind === 'suggested') acts = btn('yes', 'Confirmer') + btn('no', 'Écarter');
+      else if (d.kind === 'none') acts = btn('yes', 'Ajouter');
+      else acts = btn('auto', 'Remettre en automatique');
+      const words = d.words.length ? `<div class="dnote">Mots repérés : ${escapeHtml(d.words.join(', '))}</div>` : '';
+      return `<span class="tag ${lab[0]}">${lab[1]}</span>${words}<div class="act">${acts}</div>`;
+    }
+
     function requestCell(it, kind){
       const f = it.flags || {};
       const wanted = f[kind === 'hal' ? 'hal_create' : 'comms_publish'] === 'yes';
@@ -397,7 +431,7 @@
       const tbody = $('rows');
       tbody.innerHTML = '';
       if (!VIEW.length){
-        tbody.innerHTML = `<tr><td colspan="7" class="muted" style="font-style:italic;padding:20px 14px">${ALL.length ? 'Aucun résultat avec ces filtres.' : 'Aucune publication.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="muted" style="font-style:italic;padding:20px 14px">${ALL.length ? 'Aucun résultat avec ces filtres.' : 'Aucune publication.'}</td></tr>`;
         return;
       }
       const start = (PAGE - 1) * PAGE_SIZE;
@@ -418,10 +452,40 @@
           <td data-label="Auteurs"><div class="clamp" title="${escapeHtml(authors)}">${escapeHtml(authors)}</div></td>
           <td data-label="HAL">${requestCell(it, 'hal')}</td>
           <td data-label="Communication">${requestCell(it, 'comms')}</td>
+          <td data-label="Thème DDRS">${ddrsCell(it)}</td>
           <td data-label="Statut"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>`;
         tbody.appendChild(tr);
       }
     }
+
+    // clic sur « Confirmer / Écarter / Ajouter / Remettre en automatique » (thème DDRS)
+    $('rows').addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-ddrs]'); if (!btn) return;
+      ev.preventDefault();
+      const key = btn.dataset.key, val = btn.dataset.ddrs;
+      btn.disabled = true;
+      const old = btn.textContent; btn.textContent = '…';
+      try {
+        const data = await updateFlags(key, { ddrs: val });
+        const target = ALL.find(x => x.key === key);
+        if (target) {
+          // le serveur renvoie tout le bloc [DLAB] : on le remplace (un simple fusionnement garderait l'ancienne valeur après « automatique »)
+          const fl = data.flags ? Object.assign({}, data.flags) : Object.assign({}, target.flags);
+          if (!data.flags) { if (val === 'auto') delete fl.ddrs; else fl.ddrs = val; }
+          target.flags = fl;
+        }
+        applyFilters(true);
+        setMsg('Enregistré. La page Suivi l’affichera dans environ une minute.', 'ok');
+        const again = document.querySelector(`#rows button[data-ddrs][data-key="${key}"]`);
+        if (again) again.focus();
+      } catch (e) {
+        console.error(e);
+        setMsg(e.message, 'error');
+        if (e.status === 409) { await load({ keepPage:true, quiet:true }); return; }
+        btn.disabled = false; btn.textContent = old;
+        onSessionProblem(e);
+      }
+    });
 
     // clic sur « Marquer fait / Remettre à faire » (délégué : une seule écoute pour tout le tableau)
     $('rows').addEventListener('click', async (ev) => {
@@ -453,7 +517,7 @@
       if (LOADING) return;
       LOADING = true;
       if (!opts.quiet) setMsg('Chargement…', 'info');
-      if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="7" class="muted">Chargement…</td></tr>`;
+      if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="8" class="muted">Chargement…</td></tr>`;
       try {
         let r;
         try { r = await authedFetch('/.netlify/functions/admin-items'); } catch (e) { throw networkError(); }
@@ -472,7 +536,7 @@
         setMsg(e.message, 'error');
         if (e.status === 401) { onSessionProblem(e); }
         if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
-        if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="7" class="muted">Impossible d’afficher la liste.</td></tr>`;
+        if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="8" class="muted">Impossible d’afficher la liste.</td></tr>`;
       } finally { LOADING = false; }
     }
 
@@ -498,8 +562,8 @@
     $('loginBtn').addEventListener('click', openLogin);
     $('logoutBtn').addEventListener('click', doLogout);
     $('q').addEventListener('input', () => applyFilters());
-    ['filterType','filterNeeds','filterAxis','filterYear'].forEach(id => $(id).addEventListener('change', () => applyFilters()));
-    $('reset').addEventListener('click', () => { $('q').value = ''; ['filterType','filterNeeds','filterAxis','filterYear'].forEach(id => { $(id).value = 'all'; }); applyFilters(); });
+    ['filterType','filterNeeds','filterAxis','filterYear','filterDdrs'].forEach(id => $(id).addEventListener('change', () => applyFilters()));
+    $('reset').addEventListener('click', () => { $('q').value = ''; ['filterType','filterNeeds','filterAxis','filterYear','filterDdrs'].forEach(id => { $(id).value = 'all'; }); applyFilters(); });
     $('refresh').addEventListener('click', () => load({ keepPage:true }));
     $('prev').addEventListener('click', () => setPage(PAGE - 1));
     $('next').addEventListener('click', () => setPage(PAGE + 1));

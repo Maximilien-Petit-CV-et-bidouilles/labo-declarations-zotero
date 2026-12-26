@@ -66,6 +66,18 @@
     };
   }
 
-  const api = { build, norm, TERMS_FR, TERMS_EN, EXCLUSIONS };
+  // État final d'une notice : le choix manuel (champ ddrs du bloc [DLAB] : yes / no) l'emporte sur le dictionnaire.
+  //   manual : true si un administrateur a tranché ; on : l'étiquette s'affiche ; kind :
+  //   'confirmed' (validé, et le dictionnaire avait repéré un mot) · 'added' (ajouté à la main) · 'excluded' (écarté alors que le dictionnaire avait repéré un mot)
+  //   · 'none-manual' (écarté, rien repéré) · 'suggested' (repéré par le dictionnaire, pas encore tranché) · 'none' (rien)
+  function state(flag, matches) {
+    const hit = !!(matches && matches.length);
+    const f = String(flag || '').toLowerCase();
+    if (f === 'yes') return { on: true, manual: true, kind: hit ? 'confirmed' : 'added' };
+    if (f === 'no') return { on: false, manual: true, kind: hit ? 'excluded' : 'none-manual' };
+    return { on: hit, manual: false, kind: hit ? 'suggested' : 'none' };
+  }
+
+  const api = { build, norm, state, TERMS_FR, TERMS_EN, EXCLUSIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DDRS = api;
 })(typeof self !== 'undefined' ? self : this);

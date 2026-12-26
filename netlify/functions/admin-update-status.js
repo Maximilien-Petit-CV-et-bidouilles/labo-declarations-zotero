@@ -39,7 +39,14 @@ exports.handler = async (event, context) => {
       const v = normalizeBool(String((patch[f] !== undefined ? patch[f] : body[f]) || "").trim());
       if (v) updates[f] = v;
     }
-    if (!Object.keys(updates).length) return json(400, { error: "bad_request", message: "Aucune modification demandée." });
+    // thème DDRS : yes (confirmé / ajouté), no (écarté) ou auto (retour au repérage automatique : la ligne est supprimée)
+    let ddrs = null;
+    if (patch.ddrs !== undefined || body.ddrs !== undefined) {
+      const raw = String(patch.ddrs !== undefined ? patch.ddrs : body.ddrs).trim().toLowerCase();
+      ddrs = raw === "auto" ? "auto" : normalizeBool(raw);
+      if (!ddrs) return json(400, { error: "bad_request", message: "Valeur DDRS invalide." });
+    }
+    if (!Object.keys(updates).length && !ddrs) return json(400, { error: "bad_request", message: "Aucune modification demandée." });
 
     const itemUrl = `https://api.zotero.org/${libraryType}/${libraryId}/items/${key}`;
     const headers = { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" };
@@ -59,6 +66,7 @@ exports.handler = async (event, context) => {
       // date de traitement : posée au passage à « fait » (conservée si déjà fait), retirée au retour à « à faire »
       edits[DONE_FIELDS[f]] = v === "yes" ? (current[f] === "yes" && current[DONE_FIELDS[f]] ? current[DONE_FIELDS[f]] : todayParis()) : null;
     }
+    if (ddrs) edits.ddrs = ddrs === "auto" ? null : ddrs;
     item.data.extra = upsertDLAB(item.data.extra || "", edits);
 
     const putRes = await fetch(itemUrl, {
@@ -71,7 +79,8 @@ exports.handler = async (event, context) => {
 
     await record(event, auth, {
       action: "status", target: key, label: item.data.title,
-      detail: Object.entries(updates).map(([f, v]) => `${f} : ${current[f] || "—"} → ${v}`).join(" ; "),
+      detail: Object.entries(updates).map(([f, v]) => `${f} : ${current[f] || "—"} → ${v}`)
+        .concat(ddrs ? [`ddrs : ${current.ddrs || "auto"} → ${ddrs}`] : []).join(" ; "),
     });
     return json(200, { ok: true, flags: parseFlags(item.data.extra) });
   } catch (err) {
