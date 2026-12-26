@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAREQUOI — Accessibilité</title>
+  <meta name="description" content="Déclaration d’accessibilité du site de déclaration des publications de LAREQUOI">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/assets/page.css">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide">
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+  </header>
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+  <main class="prose" id="contenu">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Accessibilité</span></p>
+      <h1>Déclaration d’<em>accessibilité</em></h1>
+      <p class="sh-desc">État de l’accessibilité numérique du site.</p>
+      <div class="sh-rule"></div>
+    </div>
+    <p class="note"><strong>Brouillon à faire valider</strong> avant mise en ligne officielle : les passages surlignés sont à compléter ou à confirmer avec la direction du laboratoire et le délégué à la protection des données (DPO) de l’université. Supprimez cet encadré une fois le texte validé.</p>
+    <h2>État de conformité</h2>
+    <p>Le site n’a pas encore fait l’objet d’un audit complet selon le référentiel RGAA. Son niveau de conformité est donc <mark class="todo">[À COMPLÉTER : « non évalué » ou « partiellement conforme », à indiquer après audit]</mark>.</p>
+    <h2>Ce qui a été vérifié</h2>
+    <ul>
+      <li>Contrôles automatisés (axe-core) sur toutes les pages, en affichage ordinateur et mobile.</li>
+      <li>Navigation au clavier, étiquettes de champs, zones principales et menu repérables, messages annoncés aux lecteurs d’écran sur la page Admin.</li>
+      <li>Polices hébergées sur le site, texte redimensionnable, affichage adapté aux petits écrans.</li>
+    </ul>
+    <h2>Défauts connus</h2>
+    <ul>
+      <li>Quelques contrastes de couleur insuffisants sur les pages Publication, Conférence, CV et Import.</li>
+      <li>Certaines listes de filtres de la page Suivi n’ont pas d’étiquette propre.</li>
+      <li>La visualisation des collaborations est un graphique : la liste des chercheurs et des paires est fournie en alternative textuelle <mark class="todo">[À COMPLÉTER : à vérifier]</mark>.</li>
+    </ul>
+    <h2>Contact et voies de recours</h2>
+    <p>Pour signaler un défaut d’accessibilité ou obtenir une information sous une autre forme : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a>.</p>
+    <p>Sans réponse satisfaisante, vous pouvez écrire au <a href="https://formulaire.defenseurdesdroits.fr/">Défenseur des droits</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span>LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

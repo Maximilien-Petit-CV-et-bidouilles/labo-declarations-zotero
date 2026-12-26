@@ -1,0 +1,19 @@
+/* Socle minimal des pages « texte » (mentions légales, confidentialité, accessibilité, 404). */
+:root { --bg:#f7f5f1; --page:#fff; --rule:#d9d2c8; --rule-dark:#b8ae9e; --text:#1a1814; --muted:#6b6457; --accent:#8b1a2a; --ink:#2c2620; --shadow:0 2px 12px rgba(26,24,20,.07); }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.6; }
+.topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); overflow-x: auto; }
+.topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+.topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+.topnav a .icon { font-size: .9rem; opacity: .8; }
+main.prose { max-width: 860px; margin: 0 auto; padding: 48px 32px 40px; }
+main.prose h2 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.5rem; color: var(--ink); margin: 34px 0 10px; }
+main.prose h3 { font-size: 1rem; margin: 20px 0 6px; }
+main.prose p, main.prose li { margin-bottom: 10px; max-width: 75ch; }
+main.prose ul { padding-left: 22px; margin-bottom: 10px; }
+main.prose table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: .9rem; }
+main.prose th, main.prose td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+main.prose th { color: var(--muted); font-weight: 600; background: #faf9f7; }
+mark.todo { background: #fff3c4; color: #5c4400; padding: 0 3px; border-radius: 2px; }
+.note { background: #fff8e1; border: 1px solid #ecd58a; color: #5c4400; padding: 10px 14px; margin: 0 0 24px; max-width: 75ch; }
+@media (max-width: 740px) { .topnav { padding: 0 12px; } main.prose { padding: 24px 16px 30px; } }

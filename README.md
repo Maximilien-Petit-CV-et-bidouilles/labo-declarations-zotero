@@ -1,0 +1,42 @@
+# LAREQUOI — Déclaration et suivi des publications
+
+Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 22, dossier `netlify/functions`) qui lisent et écrivent dans une bibliothèque Zotero. La branche `main` est la production : chaque `git push` déclenche un déploiement.
+
+## Pages
+
+| Page | Rôle | Accès |
+|---|---|---|
+| `index.html` | Déclarer une publication (livre, chapitre, article) | libre |
+| `conference.html` | Déclarer une communication (champs X2HAL) | libre |
+| `import.html` | Import par lot CSV / BibTeX / identifiants HAL | libre |
+| `cv.html` | Générer un CV d'un chercheur | libre |
+| `suivi.html`, `chercheur.html` | Suivi HAL et Communication, fiche par chercheur | libre (données publiques) |
+| `collaborations.html` | Réseau des collaborations | libre |
+| `controle.html` | Contrôle qualité avant dépôt HAL | libre |
+| `admin.html` | Marquer les demandes « traitées », sauvegarde | connexion (Netlify Identity) |
+| `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales (brouillons à valider) | libre |
+
+## Variables d'environnement (Netlify)
+
+| Variable | Rôle |
+|---|---|
+| `ZOTERO_API_KEY`, `ZOTERO_LIBRARY_TYPE`, `ZOTERO_LIBRARY_ID` | accès à la bibliothèque Zotero |
+| `HAL_COLLECTION` | collection HAL du laboratoire |
+| `OPF_API_KEY` | clé Open Policy Finder (ex-Sherpa) |
+| `ADMIN_EMAILS` | optionnelle : adresses autorisées sur le back-office (séparées par des virgules). Sans elle, tout compte Identity connecté est accepté |
+
+Ne jamais enregistrer ces valeurs dans le dépôt.
+
+## Points d'attention
+
+- Le back-office repose sur Netlify Identity : vérifier « Invite only » (Project configuration → Identity → Registration preferences). Le module `netlify-identity-widget` est déprécié par Netlify ; une migration vers `@netlify/identity` est à prévoir.
+- Le champ Extra de Zotero contient le bloc `[DLAB]…[/DLAB]` (demandes, axes, dates de traitement) et la ligne `Declarant:` (adresse e-mail, jamais exposée publiquement).
+- Les écritures Zotero utilisent `If-Unmodified-Since-Version` : un conflit renvoie une erreur 409 et la page recharge la liste.
+- En-têtes de sécurité : voir `_headers`. La politique CSP est en mode « report-only » : vérifier la console du navigateur (page Admin, connexion) avant de passer à `Content-Security-Policy`.
+- La page Admin permet de télécharger une sauvegarde JSON de toute la bibliothèque. À faire régulièrement.
+
+## Organisation du code
+
+- `assets/site.css`, `assets/site.js` : style et comportements communs (bandeau, menu, pied de page).
+- `assets/fonts*`, `assets/vendor/` : polices et bibliothèques hébergées localement (aucune requête vers un CDN).
+- `netlify/functions/lib/` : garde-fous (`guard.js`), authentification (`auth.js`).

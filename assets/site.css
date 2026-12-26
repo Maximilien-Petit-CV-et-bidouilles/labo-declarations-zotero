@@ -66,3 +66,12 @@ body .institution-bar .brand img { height: 48px; width: auto; display: block; }
   body .institution-bar .brand img { height: 38px; }
 }
 @media print { body .institution-bar { border-top: 0; } }
+
+/* ── pied de page commun ── */
+.site-footer { border-top: 1px solid #d9d2c8; background: #fff; margin-top: 40px; padding: 22px 40px 26px; font-size: .82rem; color: #6b6457; }
+.site-footer .row { max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; justify-content: space-between; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.site-footer a { color: #6b6457; text-decoration: underline; text-underline-offset: 2px; }
+.site-footer a:hover { color: var(--sh-accent); }
+@media (max-width: 740px) { .site-footer { padding: 18px 16px 22px; } }
+@media print { .site-footer { display: none; } }
