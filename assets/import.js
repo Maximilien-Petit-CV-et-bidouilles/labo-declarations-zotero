@@ -5,7 +5,7 @@
   const P = window.ImportParse;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
-  const MAX_ROWS = 500, CHUNK = 10;
+  const MAX_ROWS = 500, CHUNK = 20;
   const TYPE_LABEL = { journalArticle: 'Article', book: 'Livre', bookSection: 'Chapitre', conferencePaper: 'Communication' };
   const randomToken = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,6 +14,7 @@
   let rows = [];      // { n, item, ok, reason, label, status, detail, dupLink, selected, result }
   let sourceLabel = '';
   let busy = false;
+  let dupFailed = false;
 
   function say(id, msg, kind) { const el = $(id); el.textContent = msg || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
 
@@ -114,13 +115,14 @@
   const norm = P.norm;
   async function dedupe() {
     let items = [];
+    dupFailed = false;
     try {
       const r = await fetch('/.netlify/functions/public-suivi');
-      if (r.ok) items = (await r.json()).items || [];
-      else throw new Error('suivi ' + r.status);
-    } catch (_) {
-      rows.forEach((x) => { x.zoteroUnchecked = true; });
-    }
+      if (!r.ok) throw new Error('suivi ' + r.status);
+      items = (await r.json()).items;
+      if (!Array.isArray(items)) throw new Error('réponse inattendue');
+    } catch (_) { items = []; dupFailed = true; }
+    rows.forEach((x) => { if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
     const byDoi = new Map(), byHal = new Map(), inv = new Map();
     items.forEach((z, i) => {
       if (z.doi) byDoi.set(String(z.doi).toLowerCase(), z);
@@ -176,6 +178,7 @@
         <td>${esc(it ? String(it.date).slice(0, 4) : '')}</td>
         <td class="t-detail">${esc(x.detail)}${link}</td></tr>`;
     }).join('');
+    $('dup-warn').hidden = !dupFailed;
     updateCounts();
   }
   $('rows').addEventListener('change', (e) => {
@@ -198,6 +201,13 @@
     $('go-hint').textContent = n ? '' : 'Cochez au moins une notice.';
   }
 
+  $('dup-retry').addEventListener('click', async () => {
+    if (busy) return;
+    busy = true; $('dup-retry').disabled = true; say('load-status', 'Vérification des doublons dans Zotero…');
+    try { await dedupe(); renderPreview(); say('load-status', dupFailed ? 'La vérification a de nouveau échoué.' : 'Doublons vérifiés.', dupFailed ? 'err' : 'ok'); }
+    finally { busy = false; $('dup-retry').disabled = false; updateCounts(); }
+  });
+
   // ───────────── import ─────────────
   async function post(items, token) {
     for (let a = 0; a < 2; a++) {
@@ -211,8 +221,11 @@
     return { ok: false, status: 0, message: 'Connexion impossible.' };
   }
 
+  function guard(e) { e.preventDefault(); e.returnValue = ''; }
+
   async function runImport(list, settings) {
-    busy = true; $('go').disabled = true; $('analyse').disabled = true;
+    busy = true; $('go').disabled = true; $('analyse').disabled = true; $('dup-retry').disabled = true;
+    window.addEventListener('beforeunload', guard);
     $('bar').hidden = false; $('bar').max = list.length; $('bar').value = 0;
     const payloads = list.map((x) => P.toPayload(x.item, settings));
     let done = 0;
@@ -226,7 +239,8 @@
       if (!res.ok && res.status === 429) { part.length && list.slice(i + CHUNK).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : trop de requêtes. Patientez puis « Réessayer les échecs ».', retry: true }; }); break; }
       await sleep(300);
     }
-    $('bar').hidden = true; busy = false; $('analyse').disabled = false;
+    $('bar').hidden = true; busy = false; $('analyse').disabled = false; $('dup-retry').disabled = false;
+    window.removeEventListener('beforeunload', guard);
     say('go-status', '');
     renderReport(list); updateCounts();
   }

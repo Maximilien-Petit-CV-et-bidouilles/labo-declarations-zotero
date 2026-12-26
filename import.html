@@ -691,6 +691,10 @@
       <div class="f-section">
         <div class="f-section-head"><span class="f-section-num">III.</span><span class="f-section-title" id="h-prev">Aperçu et sélection</span></div>
         <div class="chips" id="chips"></div>
+        <div id="dup-warn" class="status err" role="alert" hidden>
+          <span>La liste des notices existantes n’a pas pu être lue : les doublons ne sont pas vérifiés.</span>
+          <button type="button" class="btn-secondary" id="dup-retry">Relancer la vérification</button>
+        </div>
         <div class="tools">
           <button type="button" class="btn-secondary" id="sel-ready">Cocher les notices sans signalement</button>
           <button type="button" class="btn-secondary" id="sel-all">Tout cocher</button>

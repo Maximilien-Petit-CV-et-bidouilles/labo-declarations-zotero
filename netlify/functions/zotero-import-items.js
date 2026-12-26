@@ -11,7 +11,7 @@ const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
 
 const MAX_ITEMS = 20;
 const MAX_BODY = 250 * 1024;
-const tooMany = limiter(10 * 60 * 1000, 40); // 40 envois de 20 notices au plus par 10 min et par IP
+const tooMany = limiter(10 * 60 * 1000, 60); // 60 envois de 20 notices au plus par 10 min et par IP (un fichier de 500 notices = 25 envois)
 
 exports.handler = async (event) => {
   try {
