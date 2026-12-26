@@ -1,38 +1,29 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>LAREQUOI — Import CSV HAL → Zotero</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <title>LAREQUOI — Import par lot</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
 
   <style>
     :root {
-      --bg:           #f7f5f1;
+      --bg:           #f7f5f1;        /* papier ivoire */
       --page:         #ffffff;
-      --rule:         #d9d2c8;
+      --rule:         #d9d2c8;        /* trait sable */
       --rule-dark:    #b8ae9e;
       --text:         #1a1814;
       --muted:        #6b6457;
-      --faint:        #a09890;
-      --accent:       #8b1a2a;
+      --faint:        #70685d;
+      --accent:       #8b1a2a;        /* rouge bordeaux LAREQUOI */
       --accent-light: #f5e8eb;
       --accent-mid:   #c94057;
       --ink:          #2c2620;
       --field-bg:     #faf9f7;
-      --ok:           #1a6b3c;
-      --ok-bg:        rgba(26,107,60,.09);
-      --ok-border:    rgba(26,107,60,.3);
-      --warn:         #7a4f00;
-      --warn-bg:      rgba(122,79,0,.09);
-      --warn-border:  rgba(122,79,0,.3);
-      --bad:          #8b1a2a;
-      --bad-bg:       rgba(139,26,42,.08);
-      --bad-border:   rgba(139,26,42,.3);
+      --field-focus:  #fff;
       --shadow:       0 2px 12px rgba(26,24,20,.07);
       --shadow-lg:    0 8px 32px rgba(26,24,20,.1);
-      --mono:         ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -46,7 +37,9 @@
       line-height: 1.55;
     }
 
-    /* ══ BANDEAU ══ */
+    /* ══════════════════════════════
+       BANDEAU INSTITUTIONNEL
+    ══════════════════════════════ */
     .institution-bar {
       background: var(--accent);
       color: #fff;
@@ -86,13 +79,16 @@
       font-size: .7rem;
     }
 
-    /* ══ TOPNAV ══ */
+    /* ══════════════════════════════
+       TOPNAV
+    ══════════════════════════════ */
     .topnav {
       background: var(--page);
       border-bottom: 1px solid var(--rule);
       display: flex;
       align-items: stretch;
       padding: 0 40px;
+      gap: 0;
       box-shadow: var(--shadow);
     }
 
@@ -114,18 +110,23 @@
 
     .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
     .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
     .topnav a .icon { font-size: .9rem; opacity: .8; }
 
-    /* ══ LAYOUT ══ */
-    .wrap {
-      max-width: 1200px;
+    /* ══════════════════════════════
+       LAYOUT
+    ══════════════════════════════ */
+    .wrapper {
+      max-width: 1080px;
       margin: 0 auto;
       padding: 48px 32px 80px;
     }
 
-    /* ══ EN-TÊTE ══ */
+    /* ══════════════════════════════
+       EN-TÊTE PAGE
+    ══════════════════════════════ */
     .page-head {
-      margin-bottom: 36px;
+      margin-bottom: 40px;
     }
 
     .breadcrumb {
@@ -134,73 +135,83 @@
       letter-spacing: .1em;
       text-transform: uppercase;
       color: var(--faint);
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
-    .breadcrumb span { color: var(--accent); }
+    .breadcrumb span {
+      color: var(--accent);
+    }
 
     h1 {
       font-family: 'Playfair Display', Georgia, serif;
-      font-size: 2.2rem;
+      font-size: 2.4rem;
       font-weight: 400;
       line-height: 1.15;
       color: var(--ink);
+      margin-bottom: 10px;
     }
 
-    h1 em { font-style: italic; color: var(--accent); }
+    h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
 
-    .subtitle {
-      margin-top: 8px;
+    .page-desc {
+      font-size: .9rem;
       color: var(--muted);
-      font-size: .88rem;
       font-weight: 300;
-      max-width: 640px;
+      max-width: 580px;
       line-height: 1.6;
     }
 
     .page-rule {
-      margin-top: 20px;
+      margin-top: 24px;
       height: 1px;
       background: linear-gradient(90deg, var(--accent) 60px, var(--rule) 60px);
     }
 
-    /* ══ GRILLE PRINCIPALE ══ */
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 20px;
+    .hint {
+      font-size: .82rem;
+      color: var(--faint);
+      margin-bottom: 24px;
+      font-style: italic;
     }
 
-    @media (min-width: 980px) {
-      .grid { grid-template-columns: 400px 1fr; }
-    }
-
-    /* ══ CARTES ══ */
-    .card {
+    /* ══════════════════════════════
+       FORMULAIRE PRINCIPAL
+    ══════════════════════════════ */
+    form {
       background: var(--page);
       border: 1px solid var(--rule);
       border-radius: 2px;
       box-shadow: var(--shadow-lg);
     }
 
-    .card-head {
-      padding: 16px 24px;
+    /* ── Sections du form ── */
+    .f-section {
+      padding: 28px 32px;
       border-bottom: 1px solid var(--rule);
-      display: flex;
-      align-items: center;
-      gap: 12px;
     }
 
-    .card-head-num {
+    .f-section:last-of-type { border-bottom: none; }
+
+    .f-section-head {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .f-section-num {
       font-family: 'Playfair Display', serif;
-      font-size: 1.4rem;
+      font-size: 1.6rem;
       font-weight: 400;
       color: var(--rule-dark);
       line-height: 1;
-      min-width: 24px;
+      min-width: 28px;
     }
 
-    .card-head h2 {
+    .f-section-title {
       font-size: .7rem;
       font-weight: 700;
       letter-spacing: .12em;
@@ -208,292 +219,244 @@
       color: var(--muted);
     }
 
-    .card-body {
-      padding: 20px 24px;
+    /* ── Labels & Inputs ── */
+    label {
+      display: block;
+      margin-bottom: 16px;
+      font-size: .84rem;
+      font-weight: 600;
+      color: var(--ink);
     }
 
-    /* ══ UPLOAD ZONE ══ */
-    .upload-zone {
-      position: relative;
-      border: 1.5px dashed var(--rule-dark);
-      border-radius: 2px;
+    label span {
+      display: block;
+      margin-bottom: 5px;
+      letter-spacing: .01em;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 12px;
       background: var(--field-bg);
-      padding: 28px 20px;
-      text-align: center;
-      transition: border-color .2s, background .2s;
-      cursor: pointer;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      color: var(--text);
+      font-family: 'Source Sans 3', sans-serif;
+      font-size: .9rem;
+      font-weight: 400;
+      transition: border-color .15s, background .15s, box-shadow .15s;
+      appearance: none;
     }
 
-    .upload-zone:hover {
+    input::placeholder, textarea::placeholder {
+      color: var(--faint);
+      font-weight: 300;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      background: var(--field-focus);
       border-color: var(--accent-mid);
-      background: var(--accent-light);
-    }
-
-    .upload-zone:has(input:focus) {
-      border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(139,26,42,.08);
     }
 
-    .upload-icon {
-      font-size: 2rem;
-      margin-bottom: 8px;
-      opacity: .6;
+    textarea { resize: vertical; }
+
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23a09890' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 34px;
+      cursor: pointer;
     }
 
-    .upload-label-text {
-      font-size: .88rem;
+    .two-cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0 20px;
+    }
+
+    /* ── Auteurs ── */
+    .authors-label {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Généré par JS */
+    .author-row {
+      background: var(--field-bg);
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      padding: 12px;
+      margin-bottom: 8px;
+      transition: border-color .15s;
+    }
+
+    .author-row:hover { border-color: var(--rule-dark); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border: 1px solid var(--rule-dark);
+      border-radius: 2px;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'Source Sans 3', sans-serif;
+      font-size: .76rem;
       font-weight: 600;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .btn-secondary:hover {
+      background: var(--accent-light);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .small-muted { color: var(--faint); font-size: .78rem; font-style: italic; }
+
+    /* ── Bloc Options ── */
+    .opts-wrap {
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 2px 2px 0;
+      padding: 20px 24px;
+      margin: 4px 0;
+    }
+
+    .opts-wrap h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem;
+      font-weight: 400;
       color: var(--ink);
       margin-bottom: 4px;
     }
 
-    .upload-hint {
-      font-size: .78rem;
+    .opts-wrap > p {
+      font-size: .8rem;
       color: var(--faint);
       font-style: italic;
+      margin-bottom: 18px;
     }
 
-    /* Le vrai input file est superposé et transparent */
-    input[type="file"]#csvFile {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      cursor: pointer;
-      font-size: 0;
-    }
-
-    /* ══ KPI PILLS ══ */
-    .kpi-row {
+    /* ── Axes ── */
+    .checks {
       display: flex;
-      gap: 8px;
       flex-wrap: wrap;
-      margin: 16px 0;
+      gap: 8px;
+      margin-top: 10px;
     }
 
-    .pill {
+    .check {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 12px;
-      border: 1px solid var(--rule);
+      gap: 7px;
+      padding: 6px 14px;
+      border: 1px solid var(--rule-dark);
       border-radius: 2px;
-      background: var(--field-bg);
-      font-size: .82rem;
+      background: var(--page);
+      font-family: 'Source Sans 3', sans-serif;
+      font-weight: 700;
+      font-size: .76rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
       color: var(--muted);
-      font-weight: 500;
+      transition: all .15s;
     }
 
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      display: inline-block;
-      background: var(--rule-dark);
-      flex-shrink: 0;
+    .check:hover {
+      border-color: var(--accent);
+      background: var(--accent-light);
+      color: var(--accent);
     }
 
-    .dot.ok   { background: var(--ok); }
-    .dot.warn { background: var(--warn); }
-    .dot.bad  { background: var(--bad); }
+    .check input {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      padding: 0;
+      accent-color: var(--accent);
+      background: none;
+      border: none;
+      box-shadow: none;
+    }
 
-    .pill b { color: var(--ink); font-weight: 700; }
+    .check input:focus { border-color: transparent; box-shadow: none; }
 
-    /* ══ BOUTONS ACTION ══ */
-    .action-row {
+    /* ── DOI row ── */
+    .doi-row {
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .doi-row input { flex: 1; }
+
+    /* ── Submit row ── */
+    .submit-section {
+      padding: 24px 32px;
+      background: var(--bg);
+      border-top: 1px solid var(--rule);
+      display: flex;
       align-items: center;
-      margin-top: 4px;
+      gap: 18px;
+      flex-wrap: wrap;
     }
 
-    /* btn primary = importer */
-    button.btn.primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 20px;
+    button[type="submit"] {
+      padding: 11px 28px;
       background: var(--accent);
-      border: 1px solid var(--accent);
+      border: none;
       border-radius: 2px;
       color: #fff;
       font-family: 'Source Sans 3', sans-serif;
       font-size: .82rem;
       font-weight: 700;
-      letter-spacing: .06em;
+      letter-spacing: .08em;
       text-transform: uppercase;
       cursor: pointer;
       transition: background .15s, box-shadow .15s;
     }
 
-    button.btn.primary:hover {
+    button[type="submit"]:hover {
       background: #6d1421;
-      box-shadow: 0 4px 14px rgba(139,26,42,.25);
+      box-shadow: 0 4px 14px rgba(139,26,42,.3);
     }
 
-    button.btn.primary:disabled {
-      opacity: .4;
-      cursor: not-allowed;
-      box-shadow: none;
-    }
+    button[type="submit"]:active { opacity: .88; }
+    button[type="submit"][disabled] { opacity: .45; cursor: default; }
 
-    /* btn ghost = réinitialiser */
-    button.btn:not(.primary) {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 16px;
-      background: var(--page);
-      border: 1px solid var(--rule-dark);
-      border-radius: 2px;
-      color: var(--muted);
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: .82rem;
-      font-weight: 600;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: background .15s, color .15s, border-color .15s;
-    }
-
-    button.btn:not(.primary):hover {
-      background: var(--bg);
-      color: var(--ink);
-      border-color: var(--rule-dark);
-    }
-
-    /* ══ STATUS BOX ══ */
     .status {
-      margin-top: 14px;
-      padding: 12px 16px;
-      border-radius: 2px;
-      border-left: 3px solid var(--rule-dark);
-      background: var(--field-bg);
-      color: var(--muted);
-      font-size: .85rem;
+      font-size: .84rem;
+      font-style: italic;
       white-space: pre-wrap;
-      line-height: 1.6;
-      font-family: 'Source Sans 3', sans-serif;
+      min-height: 1.3em;
+      color: var(--muted);
     }
 
-    .status.info {
-      border-left-color: var(--accent-mid);
-      background: var(--accent-light);
-      color: var(--ink);
-    }
+    .status.ok  { color: #1a6b3c; }
+    .status.err { color: var(--accent); font-style: normal; font-weight: 600; }
 
-    .status.ok {
-      border-left-color: var(--ok);
-      background: var(--ok-bg);
-      color: var(--ok);
-    }
-
-    .status.warn {
-      border-left-color: var(--warn);
-      background: var(--warn-bg);
-      color: var(--warn);
-    }
-
-    .status.bad {
-      border-left-color: var(--bad);
-      background: var(--bad-bg);
-      color: var(--bad);
-    }
-
-    /* ══ FOOTER CARTE ══ */
-    .card-footer {
-      padding: 14px 24px;
+    .form-footer {
+      padding: 14px 32px;
+      font-size: .75rem;
+      color: var(--faint);
+      font-style: italic;
       border-top: 1px solid var(--rule);
-      background: var(--bg);
-      font-size: .78rem;
-      color: var(--faint);
-      line-height: 1.55;
     }
 
-    /* ══ TABLE APERÇU ══ */
-    .table-scroll {
-      overflow: auto;
-      max-height: 68vh;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-      font-size: .88rem;
-    }
-
-    thead {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background: var(--bg);
-    }
-
-    thead th {
-      padding: 10px 14px;
-      font-size: .67rem;
-      font-weight: 700;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--faint);
-      text-align: left;
-      border-bottom: 1px solid var(--rule);
-      white-space: nowrap;
-    }
-
-    thead th:first-child {
-      border-left: 3px solid var(--accent);
-      padding-left: 11px;
-    }
-
-    tbody td {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--rule);
-      vertical-align: top;
-    }
-
-    tbody tr:last-child td { border-bottom: none; }
-    tbody tr:hover td { background: #faf8f5; }
-
-    /* ══ UTILITAIRES ══ */
-    .mono {
-      font-family: var(--mono);
-      font-size: .85em;
-      padding: .1em .35em;
-      background: var(--field-bg);
-      border: 1px solid var(--rule);
-      border-radius: 2px;
-      color: var(--ink);
-    }
-
-    /* mono inline dans le texte (balise <code>) */
-    code {
-      font-family: var(--mono);
-      font-size: .85em;
-      padding: .1em .35em;
-      background: var(--field-bg);
-      border: 1px solid var(--rule);
-      border-radius: 2px;
-      color: var(--ink);
-    }
-
-    /* mono dans les cellules tableau (class="mono") */
-    td.mono {
-      font-family: var(--mono);
-      font-size: .83rem;
-      padding: 10px 14px;
-      background: none;
-      border: none;
-      border-radius: 0;
-      color: var(--ink);
-    }
-
-    .small { font-size: .82rem; color: var(--muted); font-style: italic; }
-
-    /* ══ ANIMATIONS ══ */
+    /* ── Animations ── */
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(8px); }
       to   { opacity: 1; transform: translateY(0); }
@@ -502,23 +465,135 @@
     .institution-bar { animation: fadeIn .3s ease both; }
     .topnav          { animation: fadeIn .3s ease .05s both; }
     .page-head       { animation: fadeIn .35s ease .1s both; }
-    .grid            { animation: fadeIn .35s ease .15s both; }
+    form             { animation: fadeIn .35s ease .15s both; }
 
-    /* ══ RESPONSIVE ══ */
+    /* ── Responsive ── */
     @media (max-width: 680px) {
       .institution-bar { padding: 0 16px; }
       .institution-bar .tagline { display: none; }
       .topnav { padding: 0 12px; overflow-x: auto; }
-      .wrap { padding: 24px 14px 60px; }
-      h1 { font-size: 1.8rem; }
-      .card-body { padding: 16px; }
+      .wrapper { padding: 24px 16px 60px; }
+      h1 { font-size: 1.9rem; }
+      .f-section { padding: 20px 18px; }
+      .submit-section { padding: 18px; }
     }
+
+    /* ── Accessibilité & ajouts (refonte du formulaire) ── */
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .hp { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 0; }
+
+    .field-error { display: block; color: var(--accent); font-size: .78rem; font-weight: 600; margin-top: 4px; }
+    .field-error:empty { display: none; }
+    input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--accent); background: #fdf3f4; }
+
+    .author-row { display: flex; gap: 10px; align-items: flex-start; }
+    .author-row .author-fields { flex: 1; margin: 0; }
+    .author-row .row-actions { display: flex; gap: 4px; padding-top: 2px; }
+    .icon-btn { width: 32px; height: 36px; border: 1px solid var(--rule-dark); border-radius: 2px; background: transparent; color: var(--muted); font-size: .9rem; cursor: pointer; }
+    .icon-btn:hover:not(:disabled) { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+    .icon-btn:disabled { opacity: .35; cursor: default; }
+    .author-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; }
+    .author-tools .inline-select { margin: 0; min-width: 220px; }
+    .author-tools select { font-size: .8rem; padding: 7px 34px 7px 12px; }
+    details.paste { margin-top: 12px; }
+    details.paste summary { cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--muted); padding: 4px 0; }
+    details.paste textarea { margin: 8px 0; }
+
+    .common-fields { margin-top: 8px; padding-top: 16px; border-top: 1px dashed var(--rule); }
+    .kw-hint.warn { color: var(--accent); font-style: normal; font-weight: 600; }
+
+    fieldset.axes-set { border: 0; margin-top: 20px; min-width: 0; }
+    fieldset.axes-set legend { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; padding: 0; }
+
+    .btn-secondary.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-secondary.strong:hover { background: #6d1421; color: #fff; }
+
+    .dup { padding: 0 32px 18px; }
+    .dup-inner { background: #fff8e6; border: 1px solid #e3c776; border-left: 4px solid #c08a00; padding: 14px 18px; border-radius: 2px; font-size: .88rem; }
+    .dup-title { font-weight: 700; margin-bottom: 6px; }
+    .dup-inner ul { margin: 0 0 8px 18px; }
+    .dup-hal { margin-top: 6px; }
+    .dup-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+    .done { background: var(--page); border: 1px solid var(--rule); border-left: 4px solid #1a6b3c; padding: 28px 32px; margin: 8px 0 24px; box-shadow: var(--shadow); }
+    .done h2 { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 1.5rem; margin-bottom: 10px; }
+    .done-title { font-weight: 600; font-size: 1.05rem; margin-bottom: 6px; }
+    .done-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+    /* Axes thématiques : l'état sélectionné doit se voir */
+    .check.is-checked { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .check.is-checked::before { content: "✓"; font-weight: 700; }
+    .check.is-checked:hover { background: #6d1421; color: #fff; }
+    .check input:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
+
+    @media (max-width: 680px) {
+      .author-row { flex-direction: column; }
+      .dup { padding: 0 18px 14px; }
+      .done { padding: 20px 18px; }
+    }
+  
+    /* ── Page Conférence ── */
+    .opts-wrap + .opts-wrap { margin-top: 16px; }
+    .sub-block { margin-top: 4px; padding: 16px 20px; background: var(--bg); border: 1px solid var(--rule); border-left: 3px solid var(--rule-dark); border-radius: 0 2px 2px 0; }
+    .sub-block[hidden] { display: none !important; }
+  
+    /* ── Page Import ── */
+    .card { background: var(--page); border: 1px solid var(--rule); border-radius: 2px; box-shadow: var(--shadow-lg); margin-bottom: 24px; }
+    .card[hidden] { display: none !important; }
+    .card .f-section { border-bottom: 0; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+    .btn-primary { padding: 11px 26px; background: var(--accent); border: none; border-radius: 2px; color: #fff; font: 700 .82rem 'Source Sans 3', sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+    .btn-primary:hover:not(:disabled) { background: #6d1421; }
+    .btn-primary:disabled { opacity: .45; cursor: default; }
+    .or { color: var(--faint); font-size: .82rem; margin: 14px 0 6px; }
+    details.help { margin-top: 14px; font-size: .86rem; color: var(--muted); }
+    details.help summary { cursor: pointer; font-weight: 600; }
+    details.help ul { margin: 8px 0 0 18px; }
+    details.help code { font-size: .8rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 12px; border: 1px solid var(--rule-dark); border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--page); }
+    .chip b { font-variant-numeric: tabular-nums; }
+    .chip.ok b { color: #1a6b3c; } .chip.warn b { color: #9a6700; } .chip.bad b { color: var(--accent); }
+    .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--rule); }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    th { background: var(--bg); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; }
+    td.sel { width: 34px; } td.sel input { width: 16px; height: 16px; accent-color: var(--accent); }
+    tr.off { color: var(--faint); }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+    .badge.ok { background: #e6f4ea; color: #1a6b3c; } .badge.warn { background: #fff4d6; color: #7a5200; }
+    .badge.dup { background: #fde8d8; color: #8a3b00; } .badge.err { background: #fbe3e6; color: var(--accent); }
+    .t-title { font-weight: 600; } .t-sub { color: var(--muted); font-size: .78rem; } .t-detail { font-size: .78rem; color: var(--muted); }
+    .t-detail a { color: var(--accent); }
+    progress { width: 100%; height: 14px; accent-color: var(--accent); margin: 10px 0; }
+    .status { font-size: .88rem; white-space: pre-wrap; margin-top: 10px; }
+    .status.ok { color: #1a6b3c; font-weight: 600; } .status.err { color: var(--accent); font-weight: 600; }
+    .field-error { display: block; color: var(--accent); font-size: .78rem; font-weight: 600; margin-top: 4px; }
+    .field-error:empty { display: none; }
+    input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--accent); background: #fdf3f4; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
+    fieldset.axes-set { border: 0; margin-top: 8px; min-width: 0; }
+    fieldset.axes-set legend { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; padding: 0; }
+    .check.is-checked { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .check.is-checked::before { content: "✓"; font-weight: 700; }
+    textarea.paste { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; min-height: 90px; }
+    .hint { font-size: .82rem; color: var(--faint); font-style: italic; }
+    .btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid var(--rule-dark); border-radius: 2px; background: transparent; color: var(--muted); font: 600 .76rem 'Source Sans 3', sans-serif; letter-spacing: .05em; text-transform: uppercase; cursor: pointer; text-decoration: none; }
+    .btn-secondary:hover { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+    .page-desc { font-size: .9rem; color: var(--muted); font-weight: 300; max-width: 680px; line-height: 1.6; }
+    .wrapper { max-width: 1080px; margin: 0 auto; padding: 48px 32px 80px; }
+    @media (max-width: 680px) { .wrapper { padding: 24px 14px 60px; } }
   </style>
 </head>
 
 <body>
 
-  <!-- BANDEAU INSTITUTIONNEL -->
   <div class="institution-bar">
     <div class="labo-name">
       LAREQUOI
@@ -528,128 +603,144 @@
     <span class="tagline">Université Paris-Saclay · UVSQ</span>
   </div>
 
-  <!-- NAVIGATION -->
   <nav class="topnav">
     <a href="/index.html"><span class="icon">📄</span> Publication</a>
     <a href="/conference.html"><span class="icon">🎤</span> Conférence</a>
-    <a href="/import.html" class="active"><span class="icon">📥</span> Import CSV</a>
+    <a href="/import.html" class="active"><span class="icon">📥</span> Import</a>
     <a href="/cv.html" target="_blank" rel="noopener noreferrer"><span class="icon">🧾</span> CV</a>
     <a href="/suivi.html" target="_blank" rel="noopener noreferrer"><span class="icon">📊</span> Suivi</a>
     <a href="/collaborations.html"><span class="icon">🕸️</span> Collaborations</a>
     <a href="/controle.html"><span class="icon">✅</span> Contrôle</a>
   </nav>
 
-  <div class="wrap">
+  <main class="wrapper" id="contenu">
 
-    <!-- EN-TÊTE -->
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Import par lot</span></p>
-      <h1>Import CSV HAL <em>→ Zotero</em></h1>
-      <p class="subtitle">
-        Téléversez un export CSV HAL. L'outil utilise la colonne <code>halId_s</code> pour récupérer les métadonnées
-        via l'API HAL, puis crée les notices Zotero correspondantes
-        (<code>book</code>, <code>bookSection</code>, <code>journalArticle</code>).
-      </p>
+      <h1>Importer des <em>publications</em></h1>
+      <p class="page-desc">Pour les utilisateurs avertis : chargez un fichier CSV ou BibTeX, vérifiez l'aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n'est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
-    <!-- GRILLE -->
-    <div class="grid">
-
-      <!-- COLONNE GAUCHE : contrôles -->
-      <section class="card">
-        <div class="card-head">
-          <span class="card-head-num">1.</span>
-          <h2>Choisir un fichier CSV</h2>
+    <!-- 1. CHARGER -->
+    <section class="card" aria-labelledby="h-load">
+      <div class="f-section">
+        <div class="f-section-head"><span class="f-section-num">I.</span><span class="f-section-title" id="h-load">Charger un fichier</span></div>
+        <label>
+          <span>Fichier CSV ou BibTeX</span>
+          <input type="file" id="file" accept=".csv,.bib,.bibtex,.txt,text/csv,text/plain">
+        </label>
+        <p class="or">ou collez le contenu (BibTeX, CSV, ou une liste d'identifiants HAL, un par ligne) :</p>
+        <label>
+          <span class="sr-only">Contenu collé</span>
+          <textarea id="paste" class="paste" rows="4" placeholder="@article{cle, title = {…}, author = {Dupont, Marie and …}, …}"></textarea>
+        </label>
+        <div class="row">
+          <button type="button" class="btn-primary" id="analyse">Analyser</button>
+          <button type="button" class="btn-secondary" id="template">Télécharger le modèle CSV</button>
+          <button type="button" class="btn-secondary" id="reset">Réinitialiser</button>
         </div>
+        <p id="load-status" class="status" role="status" aria-live="polite"></p>
+        <details class="help">
+          <summary>Formats acceptés</summary>
+          <ul>
+            <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
+            <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
+            <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d'identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Seuls articles, ouvrages et chapitres sont repris.</li>
+            <li>500 lignes au plus par fichier.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
 
-        <div class="card-body">
-
-          <!-- Zone de dépôt -->
-          <div class="upload-zone">
-            <input id="csvFile" type="file" accept=".csv,text/csv" />
-            <div class="upload-icon">📂</div>
-            <div class="upload-label-text">Cliquez pour choisir un fichier</div>
-            <div class="upload-hint">Format .csv — colonnes requises : <code style="font-size:.78em">halId_s</code> et <code style="font-size:.78em">docType_s</code></div>
+    <!-- 2. RÉGLAGES -->
+    <section class="card" id="card-settings" hidden aria-labelledby="h-set">
+      <div class="f-section">
+        <div class="f-section-head"><span class="f-section-num">II.</span><span class="f-section-title" id="h-set">Réglages communs au lot</span></div>
+        <div class="two-cols">
+          <label>
+            <span>Qui importe ? *</span>
+            <select id="declarant" aria-required="true"><option value="">— Choisir —</option></select>
+          </label>
+          <label id="declarantOtherWrap" hidden><span>Votre nom *</span><input id="declarantOther" autocomplete="name"></label>
+        </div>
+        <div class="two-cols">
+          <label>
+            <span>Création d'une notice sur HAL souhaitée ? *</span>
+            <select id="optHal" aria-required="true"><option value="">— Choisir —</option><option value="yes">Oui</option><option value="no">Non</option></select>
+          </label>
+          <label>
+            <span>Communication (newsletter + réseaux sociaux) souhaitée ? *</span>
+            <select id="optComms" aria-required="true"><option value="">— Choisir —</option><option value="yes">Oui</option><option value="no">Non</option></select>
+          </label>
+        </div>
+        <fieldset class="axes-set">
+          <legend>Rattachement aux axes thématiques (facultatif)</legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="axis" value="PICMAP"> PICMAP</label>
+            <label class="check"><input type="checkbox" name="axis" value="MOPTIS"> MOPTIS</label>
+            <label class="check"><input type="checkbox" name="axis" value="OCSO"> OCSO</label>
           </div>
+        </fieldset>
+        <p class="hint" style="margin-top:10px">Ces réglages sont enregistrés dans chaque notice créée (champ Extra).</p>
+      </div>
+    </section>
 
-          <!-- KPIs -->
-          <div class="kpi-row">
-            <span class="pill" title="Total lignes lues">
-              <span class="dot" id="dotTotal"></span>
-              <span>Total : <b id="kpiTotal">0</b></span>
-            </span>
-            <span class="pill" title="Lignes exploitables (halId_s présent)">
-              <span class="dot ok"></span>
-              <span>Exploitables : <b id="kpiUsable">0</b></span>
-            </span>
-            <span class="pill" title="Types importables (ART / OUV / COUV)">
-              <span class="dot warn"></span>
-              <span>Importables : <b id="kpiImportable">0</b></span>
-            </span>
-          </div>
-
-          <!-- Actions -->
-          <div class="action-row">
-            <button class="btn primary" id="btnImport" disabled>📥 Importer dans Zotero</button>
-            <button class="btn" id="btnReset" type="button">Réinitialiser</button>
-          </div>
-
-          <!-- Status -->
-          <div id="statusBox" class="status info" style="display:none"></div>
-
+    <!-- 3. APERÇU -->
+    <section class="card" id="card-preview" hidden aria-labelledby="h-prev">
+      <div class="f-section">
+        <div class="f-section-head"><span class="f-section-num">III.</span><span class="f-section-title" id="h-prev">Aperçu et sélection</span></div>
+        <div class="chips" id="chips"></div>
+        <div class="tools">
+          <button type="button" class="btn-secondary" id="sel-ready">Cocher les notices sans signalement</button>
+          <button type="button" class="btn-secondary" id="sel-all">Tout cocher</button>
+          <button type="button" class="btn-secondary" id="sel-none">Tout décocher</button>
         </div>
-
-        <div class="card-footer">
-          <div>Fonction serveur : <code>/.netlify/functions/zotero-import-hal-batch</code></div>
-          <div style="margin-top:5px">Astuce : commencez par 5–10 lignes pour valider le mapping avant un import complet.</div>
-        </div>
-      </section>
-
-      <!-- COLONNE DROITE : aperçu -->
-      <section class="card">
-        <div class="card-head">
-          <span class="card-head-num">2.</span>
-          <h2>Aperçu du fichier</h2>
-        </div>
-
-        <div class="card-body" style="padding-bottom:12px">
-          <p class="small" style="margin-bottom:12px">
-            Affichage des 50 premières lignes exploitables. Le bouton d'import s'active dès qu'au moins une ligne est importable.
-          </p>
-        </div>
-
-        <div class="table-scroll">
+        <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th style="width:140px">docType</th>
-                <th>halId</th>
-                <th style="width:150px">Statut</th>
-              </tr>
-            </thead>
-            <tbody id="previewBody">
-              <tr>
-                <td colspan="3" class="small">Aucun fichier chargé.</td>
-              </tr>
-            </tbody>
+            <thead><tr><th scope="col"><span class="sr-only">Sélection</span></th><th scope="col">État</th><th scope="col">Type</th><th scope="col">Publication</th><th scope="col">Année</th><th scope="col">Détail</th></tr></thead>
+            <tbody id="rows"></tbody>
           </table>
         </div>
+      </div>
+    </section>
 
-        <div class="card-footer">
-          Types HAL pris en charge :
-          <span class="mono">ART</span> (article),
-          <span class="mono">OUV</span> (livre),
-          <span class="mono">COUV</span> (chapitre).
-          Les autres types sont ignorés.
+    <!-- 4. IMPORTER -->
+    <section class="card" id="card-go" hidden aria-labelledby="h-go">
+      <div class="f-section">
+        <div class="f-section-head"><span class="f-section-num">IV.</span><span class="f-section-title" id="h-go">Importer dans Zotero</span></div>
+        <div class="row" style="margin-top:0">
+          <button type="button" class="btn-primary" id="go" disabled>Importer</button>
+          <span class="hint" id="go-hint"></span>
         </div>
-      </section>
+        <progress id="bar" value="0" max="1" hidden aria-label="Progression de l'import"></progress>
+        <p id="go-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
 
-    </div><!-- /grid -->
+    <!-- RAPPORT -->
+    <section class="card" id="card-report" hidden aria-labelledby="h-rep">
+      <div class="f-section">
+        <div class="f-section-head"><span class="f-section-num">V.</span><span class="f-section-title" id="h-rep">Rapport</span></div>
+        <div class="chips" id="rep-chips"></div>
+        <div class="tools">
+          <button type="button" class="btn-secondary" id="rep-dl">Télécharger le rapport (CSV)</button>
+          <button type="button" class="btn-secondary" id="rep-retry" hidden>Réessayer les échecs</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Résultat</th><th scope="col">Publication</th><th scope="col">Détail</th></tr></thead>
+            <tbody id="rep-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  </div><!-- /wrap -->
+  </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="/chercheurs.js"></script>
+  <script src="/hal-status.js"></script>
+  <script src="/assets/import-parse.js"></script>
   <script src="/assets/import.js"></script>
 
 </body>

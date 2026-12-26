@@ -1,0 +1,73 @@
+// netlify/functions/zotero-import-items.js
+// Import par lot : reçoit jusqu'à 20 notices (déjà vérifiées par la page d'import) et les crée dans Zotero.
+//   POST { items: [ {pubType,title,authors,date,...,extra} ], token: <32 hex>, hp: "" }
+//   → 200 { results: [ {ok:true,key,url} | {ok:false,error} ... ], created, failed }
+//
+// Page ouverte sans connexion (choix du laboratoire) : mêmes garde-fous que la déclaration
+// (origine du site, plafond par IP, champ piège, validation stricte) + plafond de notices par envoi
+// et jeton d'écriture Zotero (un renvoi du même paquet ne crée pas de doublon).
+const { buildItem } = require("./lib/zotero-item");
+const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
+
+const MAX_ITEMS = 20;
+const MAX_BODY = 250 * 1024;
+const tooMany = limiter(10 * 60 * 1000, 40); // 40 envois de 20 notices au plus par 10 min et par IP
+
+exports.handler = async (event) => {
+  try {
+    if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
+    if (!sameSite(event)) return text(403, "Requête refusée (origine inconnue).");
+    if ((event.body || "").length > MAX_BODY) return text(413, "Envoi trop volumineux : réduisez la taille du paquet.");
+    let p;
+    try { p = JSON.parse(event.body || "{}"); } catch (_) { return text(400, "Requête invalide (JSON illisible)."); }
+    if (!p || typeof p !== "object") return text(400, "Requête invalide.");
+    if (p.hp) return text(400, "Envoi refusé par la protection anti-robots.");
+    if (tooMany(event)) return text(429, "Trop d'envois en peu de temps. Patientez quelques minutes puis reprenez : les notices déjà créées ne seront pas recréées si vous relancez la vérification des doublons.");
+
+    const apiKey = process.env.ZOTERO_API_KEY, libType = process.env.ZOTERO_LIBRARY_TYPE, libId = process.env.ZOTERO_LIBRARY_ID;
+    if (!apiKey || !libType || !libId) return text(500, "Configuration Zotero manquante côté serveur.");
+
+    const list = Array.isArray(p.items) ? p.items : [];
+    if (!list.length) return text(400, "Aucune notice à importer.");
+    if (list.length > MAX_ITEMS) return text(400, `Trop de notices dans un envoi (${MAX_ITEMS} au plus).`);
+
+    // validation locale : seules les notices valides partent chez Zotero
+    const results = new Array(list.length);
+    const toSend = [], map = [];
+    list.forEach((raw, i) => {
+      const b = buildItem(raw);
+      if (!b.ok) { results[i] = { ok: false, error: b.error }; return; }
+      map.push(i); toSend.push(b.item);
+    });
+
+    if (toSend.length) {
+      const token = /^[0-9a-f]{32}$/.test(String(p.token || "")) ? p.token : require("crypto").randomBytes(16).toString("hex");
+      const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Zotero-API-Key": apiKey, "Zotero-API-Version": "3", "Zotero-Write-Token": token },
+        body: JSON.stringify(toSend),
+      });
+      const raw = await r.text();
+      let body = null; try { body = JSON.parse(raw); } catch (_) {}
+      if (r.status === 412) return text(409, "Ce paquet a déjà été envoyé : ses notices existent probablement dans Zotero. Rechargez le fichier pour revérifier les doublons.");
+      if (r.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
+      if (r.status === 429 || r.status >= 500) return text(503, "Zotero est momentanément indisponible. Réessayez dans un instant.");
+      if (!r.ok || !body) return text(502, "Réponse inattendue de Zotero (code " + r.status + ").");
+      toSend.forEach((_, j) => {
+        const i = map[j];
+        const ok = body.successful && body.successful[String(j)];
+        const same = body.unchanged && body.unchanged[String(j)];
+        const bad = body.failed && body.failed[String(j)];
+        if (ok) results[i] = { ok: true, key: ok.key || "", url: zoteroUrl(libType, libId, ok.key) };
+        else if (same) results[i] = { ok: true, key: String(same), url: zoteroUrl(libType, libId, String(same)), unchanged: true };
+        else if (bad) results[i] = { ok: false, error: "Refusée par Zotero : " + String(bad.message || "motif inconnu").slice(0, 200) };
+        else results[i] = { ok: false, error: "Réponse de Zotero incomplète pour cette notice." };
+      });
+    }
+    const created = results.filter((x) => x && x.ok).length;
+    return json(200, { results, created, failed: results.length - created });
+  } catch (e) {
+    console.error(e);
+    return text(500, "Erreur serveur. Réessayez ou prévenez l'administrateur.");
+  }
+};
