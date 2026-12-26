@@ -4,6 +4,7 @@
 
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
+const { record } = require("./lib/journal");
 const tooMany = limiter(60000, 5);
 
 const MAX_BYTES = 5500000; // les réponses d'une fonction Netlify sont limitées à ~6 Mo
@@ -52,6 +53,7 @@ exports.handler = async (event, context) => {
     }
 
     const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date());
+    await record(event, auth, { action: "backup", target: "sauvegarde-zotero-" + day + ".json", detail: all.length + " notices" });
     return {
       statusCode: 200,
       headers: {

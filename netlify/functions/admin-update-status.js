@@ -7,6 +7,7 @@
 // - écriture protégée par la version de la notice (If-Unmodified-Since-Version) : une modification concurrente donne un conflit clair.
 
 const { json, limiter } = require("./lib/guard");
+const { record } = require("./lib/journal");
 const { requireUser } = require("./lib/auth");
 
 const tooMany = limiter(60000, 60);
@@ -68,6 +69,10 @@ exports.handler = async (event, context) => {
     const putText = await putRes.text();
     if (!putRes.ok) return zoteroError("écriture", putRes.status, putText);
 
+    await record(event, auth, {
+      action: "status", target: key, label: item.data.title,
+      detail: Object.entries(updates).map(([f, v]) => `${f} : ${current[f] || "—"} → ${v}`).join(" ; "),
+    });
     return json(200, { ok: true, flags: parseFlags(item.data.extra) });
   } catch (err) {
     console.error("admin-update-status :", err && err.message ? err.message : err);

@@ -5,6 +5,7 @@
 // Réservé aux comptes connectés. Rien n'est écrit dans Zotero.
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
+const { record } = require("./lib/journal");
 
 const tooMany = limiter(60 * 1000, 60);
 const ID_RE = /^(?:(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}|doi:10\.\d{4,9}\/\S{1,200}|oa:W\d{1,12})$/i;
@@ -56,6 +57,7 @@ exports.handler = async (event, context) => {
     } else delete cur[halId.toLowerCase()];
     if (Object.keys(cur).length > 5000) return json(413, { error: "too_large", message: "Trop de publications écartées : contactez l'administrateur du site." });
     await st.setJSON(KEY, cur);
+    await record(event, auth, { action: body.action, target: halId.toLowerCase(), label: body.label, detail: body.action === "ignore" ? String(body.reason || "") : "" });
     return json(200, { ok: true });
   } catch (err) {
     console.error("admin-hal-ignored :", err && err.message ? err.message : err);

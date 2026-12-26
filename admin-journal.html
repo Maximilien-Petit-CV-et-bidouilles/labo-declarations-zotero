@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Journal des actions</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* bandeau et navigation (identiques aux autres pages) */
+    .institution-bar { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 44px; font-size: .73rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .institution-bar .labo-name { display: flex; align-items: center; gap: 14px; font-size: .78rem; font-weight: 700; }
+    .institution-bar .labo-name::before { content: ''; display: block; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.6); border-radius: 3px; background: rgba(255,255,255,.12); flex-shrink: 0; }
+    .institution-bar .tagline { color: rgba(255,255,255,.8); font-weight: 400; font-size: .7rem; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
+    h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 6px; }
+    .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    #lastUpdate { color: var(--muted); font-size: .85rem; }
+
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    .controls-block { background: var(--page); border: 1px solid var(--rule); }
+    .controls { display: grid; grid-template-columns: minmax(200px,2fr) repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls { grid-template-columns: 1fr; } }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); }
+    .stat { padding: 12px 18px; border-right: 1px solid var(--rule); }
+    .stat:last-child { border-right: 0; }
+    .stat b { display: block; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 400; line-height: 1.1; }
+    .stat span { font-size: .8rem; color: var(--muted); }
+    .pager { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .pager .side { display: flex; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); }
+
+    .table-wrap { background: var(--page); border: 1px solid var(--rule); border-top: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--field-bg); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td.right { text-align: right; font-variant-numeric: tabular-nums; }
+    .title { font-weight: 600; }
+    .mini { color: var(--muted); font-size: .82rem; }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tag { display: inline-block; padding: 2px 9px; border: 1px solid var(--rule-dark); border-radius: 2px; background: #fff; font-size: .78rem; font-weight: 600; }
+    .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+    .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .axes { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: .72rem; padding: 1px 7px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--chip-text); border-radius: 10px; }
+    .act { margin-top: 8px; }
+    .dnote { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
+
+    @media (max-width: 740px) {
+      .institution-bar { padding: 0 16px; }
+      .institution-bar .tagline { display: none; }
+      .topnav { padding: 0 12px; overflow-x: auto; }
+      main { padding: 24px 14px 56px; }
+      h1 { font-size: 1.7rem; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { border-bottom: 3px solid var(--rule); padding: 8px 0; }
+      td { display: flex; gap: 12px; border: 0; padding: 4px 14px; }
+      td::before { content: attr(data-label); flex: 0 0 105px; color: var(--muted); font-size: .8rem; }
+      td.td-title { display: block; }
+      td.td-title::before { content: none; }
+      td.right { text-align: left; }
+    }
+  
+    .tabs-note { color: var(--muted); font-size: .85rem; padding: 0 18px 12px; }
+    .progress { color: var(--muted); font-size: .85rem; padding: 8px 18px; border-top: 1px solid var(--rule); }
+    .rowbtn { padding: 5px 10px; font-size: .8rem; }
+    a.btnlink { display: inline-block; padding: 5px 10px; font-size: .8rem; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 2px; text-decoration: none; }
+    a.btnlink:hover { background: #6d1421; color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .stats5 { grid-template-columns: repeat(4, 1fr); }
+    .controls2 { display: grid; grid-template-columns: repeat(5, minmax(140px,1fr)) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls2 { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls2 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls2 { grid-template-columns: 1fr; } }
+    .controls3 { display: grid; grid-template-columns: minmax(200px,1.3fr) minmax(120px,.7fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 900px) { .controls3 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .controls3 { grid-template-columns: 1fr; } }
+    #manual a { margin-right: 14px; font-weight: 600; white-space: nowrap; }
+    .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
+
+    .filters { display: grid; grid-template-columns: repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .filters { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .filters { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .filters { grid-template-columns: 1fr; } }
+    td.when { white-space: nowrap; }
+    .code { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--muted); word-break: break-all; }
+</style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+  </header>
+
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main>
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
+      <h1>Journal des <em>actions</em></h1>
+      <p class="sh-desc">Trace des actions faites depuis le back-office : demandes marquées traitées, publications écartées ou rétablies, sauvegardes téléchargées. Le journal ne voit pas ce qui est modifié directement dans Zotero. <a href="/admin.html">← Retour au back-office</a></p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+
+    <div id="gate" class="panel">🔒 Connectez-vous pour consulter le journal.</div>
+
+    <div id="app" hidden>
+      <div class="controls-block">
+        <div class="filters">
+          <div class="field"><label for="fAction">Action</label>
+            <select id="fAction" style="width:100%">
+              <option value="">Toutes</option>
+              <option value="status">Statut HAL / Communication</option>
+              <option value="ignore">Publication écartée</option>
+              <option value="restore">Publication rétablie</option>
+              <option value="backup">Sauvegarde téléchargée</option>
+            </select></div>
+          <div class="field"><label for="fWho">Personne (e-mail)</label><input id="fWho" type="search" style="width:100%" autocomplete="off"></div>
+          <div class="field"><label for="fFrom">Du</label><input id="fFrom" type="date" style="width:100%"></div>
+          <div class="field"><label for="fTo">Au</label><input id="fTo" type="date" style="width:100%"></div>
+          <button type="button" class="primary" id="apply">Afficher</button>
+          <button type="button" class="ghost" id="csv">Exporter en CSV</button>
+        </div>
+        <div class="progress" id="info" role="status" aria-live="polite">—</div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr">Journal des actions du back-office, des plus récentes aux plus anciennes</caption>
+            <thead><tr>
+              <th scope="col" style="width:150px">Date et heure</th>
+              <th scope="col" style="width:210px">Personne</th>
+              <th scope="col" style="width:190px">Action</th>
+              <th scope="col">Cible</th>
+              <th scope="col" style="width:260px">Détail</th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="pager"><span class="muted" id="pageInfo" aria-live="polite">—</span><button type="button" class="ghost" id="more" hidden>Afficher les suivantes</button></div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span>LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const LABELS = { status:'Statut HAL / Communication', ignore:'Publication écartée', restore:'Publication rétablie', backup:'Sauvegarde téléchargée' };
+    let ROWS = [], NEXT = null, BUSY = false;
+
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg'); el.className = kind || 'info'; el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
+    }
+    function showAuthUI(user){
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged; $('app').hidden = !logged;
+    }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    async function authedFetch(url, opts = {}){
+      const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (!user) return new Response(JSON.stringify({ error:'unauthorized', message:'Connexion requise.' }), { status:401, headers:{ 'Content-Type':'application/json' } });
+      const token = await user.jwt();
+      const headers = new Headers(opts.headers || {});
+      headers.set('Authorization', 'Bearer ' + token);
+      return fetch(url, { ...opts, headers, cache:'no-store' });
+    }
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; return e;
+    }
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    async function api(url){
+      let r; try { r = await authedFetch(url); } catch (e) { throw networkError(); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
+      return data;
+    }
+    function problem(e){
+      console.error(e); setMsg(e.message, 'error');
+      if (e.status === 401) openLogin();
+      if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+    }
+
+    const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('fr-FR', { timeZone:'Europe/Paris', dateStyle:'short', timeStyle:'medium' }); };
+    const query = (after) => {
+      const p = new URLSearchParams({ limit: '100' });
+      if (after) p.set('after', after);
+      [['action','fAction'],['who','fWho'],['from','fFrom'],['to','fTo']].forEach(([k, id]) => { const v = $(id).value.trim(); if (v) p.set(k, v); });
+      return '/.netlify/functions/admin-journal?' + p.toString();
+    };
+    function render(){
+      $('rows').innerHTML = ROWS.length ? ROWS.map(e => `<tr>
+        <td class="when" data-label="Date et heure">${escapeHtml(fmtDate(e.at))}</td>
+        <td data-label="Personne">${escapeHtml(e.by || '—')}</td>
+        <td data-label="Action"><span class="tag">${escapeHtml(LABELS[e.action] || e.action)}</span></td>
+        <td class="td-title" data-label="Cible">${e.label ? `<div class="title">${escapeHtml(e.label)}</div>` : ''}<div class="code">${escapeHtml(e.target)}</div></td>
+        <td data-label="Détail">${escapeHtml(e.detail || '')}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="muted">Aucune action enregistrée pour ces critères.</td></tr>';
+      $('pageInfo').textContent = ROWS.length + ' action(s) affichée(s)';
+      $('more').hidden = !NEXT;
+    }
+    async function load(reset){
+      if (BUSY) return; BUSY = true; $('apply').disabled = $('more').disabled = true; setMsg('');
+      try {
+        if (reset) { ROWS = []; NEXT = null; }
+        $('info').textContent = 'Lecture du journal…';
+        const d = await api(query(reset ? '' : NEXT));
+        ROWS = ROWS.concat(d.events || []); NEXT = d.next || null;
+        $('info').textContent = NEXT ? 'Il reste des actions plus anciennes : « Afficher les suivantes ».' : 'Fin du journal.';
+        render();
+      } catch (e) { problem(e); $('info').textContent = 'Lecture interrompue.'; }
+      finally { BUSY = false; $('apply').disabled = $('more').disabled = false; }
+    }
+
+    const csvCell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    async function exportCsv(){
+      if (BUSY) return; BUSY = true; $('csv').disabled = true; setMsg('');
+      try {
+        let all = [], next = '', guard = 0;
+        do {
+          $('info').textContent = 'Préparation de l’export… ' + all.length + ' action(s)';
+          const d = await api(query(next)); all = all.concat(d.events || []); next = d.next || ''; guard++;
+        } while (next && guard < 200);
+        const lines = [['Date et heure','Personne','Action','Cible','Titre','Détail'].map(csvCell).join(';')]
+          .concat(all.map(e => [fmtDate(e.at), e.by, LABELS[e.action] || e.action, e.target, e.label, e.detail].map(csvCell).join(';')));
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }));
+        a.download = 'journal-actions-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        $('info').textContent = all.length + ' action(s) exportée(s)' + (next ? ' (export limité : affinez les dates).' : '.');
+        setMsg('Export téléchargé.', 'ok');
+      } catch (e) { problem(e); }
+      finally { BUSY = false; $('csv').disabled = false; }
+    }
+
+    $('apply').addEventListener('click', () => load(true));
+    $('more').addEventListener('click', () => load(false));
+    $('csv').addEventListener('click', exportCsv);
+    $('fWho').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(true); } });
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
+
+    if (window.netlifyIdentity){
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(true); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(true); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); ROWS = []; NEXT = null; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.init();
+    } else {
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    }
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

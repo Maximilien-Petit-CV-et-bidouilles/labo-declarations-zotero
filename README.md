@@ -15,6 +15,7 @@ Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 
 | `controle.html` | Contrôle qualité avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegarde | connexion (Netlify Identity) |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero (proposition, jamais d'écriture automatique) ; mémoire des « écartées » dans Netlify Blobs | connexion (Netlify Identity) |
+| `admin-journal.html` | Journal des actions du back-office (qui a traité, écarté, sauvegardé quoi et quand), export CSV ; stocké dans Netlify Blobs, conservation illimitée | connexion (Netlify Identity) |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales (brouillons à valider) | libre |
 
 ## Variables d'environnement (Netlify)

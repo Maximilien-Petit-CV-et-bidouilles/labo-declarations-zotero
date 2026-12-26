@@ -459,7 +459,7 @@
     async function toggle(id, act, btn){
       btn.disabled = true;
       try {
-        await api('/.netlify/functions/admin-hal-ignored', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ halId: id, action: act }) });
+        await api('/.netlify/functions/admin-hal-ignored', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ halId: id, action: act, label: ((DOCS.find(d => String(d.halId) === String(id)) || {}).title || '').slice(0, 150) }) });
         const k = String(id).toLowerCase();
         if (act === 'ignore') IGNORED[k] = { by:'', at: new Date().toISOString().slice(0, 10), reason:'' }; else delete IGNORED[k];
         setMsg(act === 'ignore' ? 'Publication écartée.' : 'Publication rétablie.', 'ok');
