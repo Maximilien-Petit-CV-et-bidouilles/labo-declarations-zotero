@@ -36,7 +36,7 @@ exports.handler = async (event, context) => {
       });
     } catch (e) {
       console.error("admin-journal (stockage) :", e && e.message);
-      return json(503, { error: "storage", message: "Le journal n'est pas disponible pour le moment." });
+      return json(503, { error: "storage", message: "Le journal n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
     }
     return json(200, res);
   } catch (err) {

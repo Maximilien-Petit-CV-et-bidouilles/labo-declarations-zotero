@@ -8,11 +8,8 @@ const ACTIONS = ["status", "ignore", "restore", "backup"];
 const TOP = 9999999999999;
 const KEY_RE = /^ev\/\d{13}-[0-9a-f]{4}$/;
 
-function store(event) {
-  const blobs = require("@netlify/blobs");
-  if (event && event.blobs && blobs.connectLambda) blobs.connectLambda(event);
-  return blobs.getStore({ name: "journal", consistency: "strong" });
-}
+const { openStore } = require("./blobstore");
+const store = (event) => openStore(event, "journal");
 
 const clip = (v, n) => String(v == null ? "" : v).replace(/[\r\n\t]+/g, " ").trim().slice(0, n);
 

@@ -1,27 +1,26 @@
 // netlify/functions/admin-hal-ignored.js
-// Mémoire des publications HAL écartées de la page « Publications à examiner » (stockage Netlify Blobs).
+// Mémoire des publications écartées de la page « Publications à examiner » (stockage Netlify Blobs).
 //   GET                                   → { ignored: { "hal-0123": { by, at, reason } } }
-//   POST { halId, action: "ignore"|"restore", reason? } → { ok:true }
+//   POST { halId, action: "ignore"|"restore", reason?, label? } → { ok:true }
+// Un enregistrement par publication (clé « i/<identifiant> ») : pas de lecture-réécriture d'un fichier commun.
 // Réservé aux comptes connectés. Rien n'est écrit dans Zotero.
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 const { record } = require("./lib/journal");
+const { openStore } = require("./lib/blobstore");
 
 const tooMany = limiter(60 * 1000, 60);
 const ID_RE = /^(?:(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}|doi:10\.\d{4,9}\/\S{1,200}|oa:W\d{1,12})$/i;
-const KEY = "ignored.json";
+const PREFIX = "i/";
+const MAX = 5000;
 
 const json = (statusCode, body) => ({
   statusCode,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   body: JSON.stringify(body),
 });
-
-function store(event) {
-  const blobs = require("@netlify/blobs");
-  if (event && event.blobs && blobs.connectLambda) blobs.connectLambda(event);
-  return blobs.getStore({ name: "hal-ignored", consistency: "strong" });
-}
+const keyOf = (id) => PREFIX + encodeURIComponent(id.toLowerCase());
+const idOf = (key) => decodeURIComponent(key.slice(PREFIX.length));
 
 exports.handler = async (event, context) => {
   try {
@@ -32,13 +31,28 @@ exports.handler = async (event, context) => {
     if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     let st;
-    try { st = store(event); } catch (e) {
+    try { st = openStore(event, "hal-ignored"); } catch (e) {
       console.error("admin-hal-ignored (stockage) :", e && e.message);
-      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." });
+      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
     }
-    const read = async () => { const v = await st.get(KEY, { type: "json" }); return v && typeof v === "object" ? v : {}; };
+    const storageDown = (e) => {
+      console.error("admin-hal-ignored (stockage) :", e && e.message);
+      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
+    };
 
-    if (method === "GET") return json(200, { ignored: await read() });
+    if (method === "GET") {
+      try {
+        const { blobs } = await st.list({ prefix: PREFIX });
+        const keys = (blobs || []).map((b) => b.key).slice(0, MAX);
+        const out = {};
+        for (let i = 0; i < keys.length; i += 25) {
+          const batch = keys.slice(i, i + 25);
+          const got = await Promise.all(batch.map((k) => st.get(k, { type: "json" }).catch(() => null)));
+          batch.forEach((k, j) => { if (got[j]) out[idOf(k)] = got[j]; });
+        }
+        return json(200, { ignored: out });
+      } catch (e) { return storageDown(e); }
+    }
 
     let body;
     try { body = JSON.parse(event.body || "{}"); } catch (_) { return json(400, { error: "bad_request", message: "Requête illisible." }); }
@@ -47,16 +61,15 @@ exports.handler = async (event, context) => {
     if (!ID_RE.test(halId)) return json(400, { error: "bad_request", message: "Identifiant de publication invalide." });
     if (body.action !== "ignore" && body.action !== "restore") return json(400, { error: "bad_request", message: "Action inconnue." });
 
-    const cur = await read();
-    if (body.action === "ignore") {
-      cur[halId.toLowerCase()] = {
-        by: String(auth.email || "").slice(0, 120),
-        at: new Date().toISOString().slice(0, 10),
-        reason: String(body.reason || "").slice(0, 120),
-      };
-    } else delete cur[halId.toLowerCase()];
-    if (Object.keys(cur).length > 5000) return json(413, { error: "too_large", message: "Trop de publications écartées : contactez l'administrateur du site." });
-    await st.setJSON(KEY, cur);
+    try {
+      if (body.action === "ignore") {
+        await st.setJSON(keyOf(halId), {
+          by: auth.email || "",
+          at: new Date().toISOString().slice(0, 10),
+          reason: String(body.reason || "").slice(0, 120),
+        });
+      } else await st.delete(keyOf(halId));
+    } catch (e) { return storageDown(e); }
     await record(event, auth, { action: body.action, target: halId.toLowerCase(), label: body.label, detail: body.action === "ignore" ? String(body.reason || "") : "" });
     return json(200, { ok: true });
   } catch (err) {
