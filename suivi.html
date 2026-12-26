@@ -1126,7 +1126,7 @@
       $('next').disabled = PAGE >= totalPages;
     }
 
-    function render(){
+    function render(opts){
       const q = norm($('q').value);
       const fType = $('filterType').value;
       const fNeeds = $('filterNeeds').value;
@@ -1183,7 +1183,8 @@
         return (b.date || '').localeCompare(a.date || '');
       });
 
-      setPage(1);
+      // changement de filtre : retour page 1 ; mise à jour des statuts HAL : on reste sur la page courante
+      setPage(opts && opts.keepPage === true ? PAGE : 1);
     }
 
     function renderTable(){
@@ -1258,7 +1259,25 @@
       sel.value = years.includes(cur) ? cur : 'all';
     }
 
-    async function load(){
+    // Vérification HAL : résultats reçus au fil de l'eau, affichage regroupé, page courante conservée
+    let halRun = 0, halTimer = null;
+    function startHal(fresh){
+      const id = ++halRun;
+      HAL = new Map();
+      $('msg').textContent = 'Vérification HAL en cours…';
+      const onPart = res => { if (id !== halRun) return; HAL = res; clearTimeout(halTimer); halTimer = setTimeout(() => render({ keepPage: true }), 150); };
+      const progress = p => { if (id === halRun) $('msg').textContent = `Vérification HAL en cours… ${p.done}/${p.total} notices recherchées hors collection.`; };
+      HalStatus.run(ALL, onPart, { cache: true, fresh: !!fresh, progress }).then(res => {
+        if (id !== halRun) return;
+        HAL = res; clearTimeout(halTimer); render({ keepPage: true });
+        const bad = [...res.values()].filter(x => x.s === 'err').length;
+        $('msg').textContent = bad
+          ? `HAL n’a pas pu être interrogé pour ${bad} notice(s) : statut « Non vérifié ». Cliquez sur « Rafraîchir » pour réessayer.`
+          : 'Vérification HAL terminée.';
+      });
+    }
+
+    async function load(fresh){
       $('msg').textContent = '';
       $('rows').innerHTML = `<tr><td colspan="8"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
 
@@ -1293,7 +1312,7 @@
         $('lastUpdate').textContent = `Mise à jour : ${ts.toLocaleString('fr-FR')}`;
 
         render();
-        HalStatus.run(ALL, res => { HAL = res; render(); });
+        startHal(fresh);
       } catch(err){
         console.error(err);
         $('msg').textContent = 'Erreur réseau.';
@@ -1370,7 +1389,7 @@
       $('researcherQ').focus();
     });
 
-    $('refresh').addEventListener('click', load);
+    $('refresh').addEventListener('click', () => load(true));
     $('prev').addEventListener('click', () => setPage(PAGE - 1));
     $('next').addEventListener('click', () => setPage(PAGE + 1));
     $('pageSize').addEventListener('change', () => {
@@ -1381,7 +1400,7 @@
       }
     });
 
-    load();
+    load(false);
   </script>
 
 </body>

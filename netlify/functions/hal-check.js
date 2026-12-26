@@ -7,7 +7,7 @@
 // caractères spéciaux Solr échappés ; la casse après /search/ distingue collection (MAJUSCULES) et portail.
 const API = "https://api.archives-ouvertes.fr/search/";
 const COLLECTION = process.env.HAL_COLLECTION || "LAREQUOI";
-const FL = "halId_s,uri_s,doiId_s,title_s,producedDateY_i,docType_s,collCode_s";
+const FL = "halId_s,uri_s,doiId_s,title_s,producedDateY_i,docType_s,collCode_s,authLastName_s";
 
 const json = (status, body, cache) => ({
   statusCode: status,
@@ -23,6 +23,7 @@ const slim = (d) => ({
   title: first(d.title_s),
   year: d.producedDateY_i || null,
   type: d.docType_s || "",
+  authors: [].concat(d.authLastName_s || []).map((x) => String(x)).slice(0, 40),
   inColl: [].concat(d.collCode_s || []).some((c) => String(c).toUpperCase() === COLLECTION.toUpperCase()),
 });
 

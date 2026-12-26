@@ -1,9 +1,11 @@
-// Statut HAL de chaque publication : coll (dans la collection du labo) / hal (hors collection) / prob / todo
+// Statut HAL de chaque publication : coll (dans la collection du labo) / hal (hors collection) / prob / todo / err
+// Rapprochement : identifiant HAL ou DOI (certain), sinon titre + année + type de document + auteurs.
 (function () {
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const doiN = (d) => String(d || "").toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").trim();
   const idN = (s) => String(s || "").trim().toLowerCase().replace(/v\d+$/, "");
-  const toks = (s) => new Set(norm(s).split(" ").filter((w) => w.length > 2));
+  // mots de plus de 2 lettres, et nombres (« partie 1 » et « partie 2 » sont deux publications différentes)
+  const toks = (s) => new Set(norm(s).split(" ").filter((w) => w.length > 2 || /^\d+$/.test(w)));
   const yearOf = (it) => { const m = String(it.year || it.date || "").match(/(19|20)\d\d/); return m ? +m[0] : 0; };
   function sim(a, b) {
     if (!a.size || !b.size) return 0;
@@ -12,13 +14,35 @@
     // un titre contenu dans l'autre (sous-titre ajouté) : correspondance probable
     return Math.max(n / (a.size + b.size - n), n === m && m >= 3 ? 0.8 : 0);
   }
-  // 'sure' : titres quasi identiques et années cohérentes ; 'prob' : à vérifier à la main ; null : rien
+
+  // Types de documents HAL compatibles avec chaque type Zotero
+  const TYPES = { journalArticle: ["ART"], conferencePaper: ["COMM", "POSTER"], bookSection: ["COUV"], book: ["OUV", "DOUV"] };
+  const typeOk = (zType, halType) => !zType || !halType || !TYPES[zType] || TYPES[zType].includes(String(halType).toUpperCase());
+  // noms de famille des auteurs (Zotero : creators ; HAL : liste de noms)
+  const lastNames = (it) => new Set((it.creators || []).filter((c) => !c.creatorType || ["author", "editor", "presenter"].includes(c.creatorType)).map((c) => norm(c.lastName || String(c.name || "").split(" ")[0])).filter((x) => x.length > 1));
+  const docNames = (d) => new Set((d.authors || []).map((x) => norm(x)).filter((x) => x.length > 1));
+  const share = (a, b) => { for (const x of a) if (b.has(x)) return true; return false; };
+
+  // préparation d'un élément Zotero ou d'un document HAL pour les comparaisons (calculée une seule fois)
+  const prepIt = (it) => it._p || (it._p = { t: toks(it.title), y: yearOf(it), a: lastNames(it) });
+  const prepDoc = (d) => d._p || (d._p = { t: toks(d.title), a: docNames(d) });
+
+  // 'sure' : même publication, très probablement ; 'prob' : à vérifier à la main ; null : rien
   function judge(it, doc) {
-    const v = sim(toks(it.title), toks(doc.title));
+    const P = prepIt(it), D = prepDoc(doc);
+    const v = sim(P.t, D.t);
     if (v < 0.75) return null;
-    const y1 = yearOf(it), y2 = doc.year || 0;
-    return v >= 0.9 && (!y1 || !y2 || Math.abs(y1 - y2) <= 1) ? "sure" : "prob";
+    const yOk = !P.y || !doc.year || Math.abs(P.y - doc.year) <= 1;
+    const tOk = typeOk(it.itemType, doc.type);
+    const aKnown = P.a.size && D.a.size;
+    const aOk = !aKnown || share(P.a, D.a);
+    // titre quasi identique, année, type et auteurs cohérents, et titre assez long pour être distinctif
+    if (v >= 0.9 && yOk && tOk && aOk && Math.min(P.t.size, D.t.size) >= 3) return "sure";
+    // des auteurs entièrement différents avec un titre ressemblant : on ne propose que si le titre est quasi identique
+    if (aKnown && !aOk && v < 0.9) return null;
+    return "prob";
   }
+
   const LABELS = {
     coll: { txt: "Sur HAL (labo)", cls: "ok" },
     hal: { txt: "HAL, hors labo", cls: "warn" },
@@ -26,48 +50,95 @@
     todo: { txt: "À déposer", cls: "bad" },
     err: { txt: "Non vérifié", cls: "" },
   };
+  const rank = (j) => (j === "sure" ? 2 : j === "prob" ? 1 : 0);
   const best = (it, docs) => {
     let b = null, bv = 0;
-    docs.forEach((d) => { const j = judge(it, d); const v = j === "sure" ? 2 : j === "prob" ? 1 : 0; if (v > bv) { bv = v; b = { doc: d, j }; } });
+    docs.forEach((d) => { const j = judge(it, d); const v = rank(j); if (v > bv) { bv = v; b = { doc: d, j }; } });
     return b;
   };
 
-  async function run(items, onDone) {
+  // index des documents de la collection par mot du titre : on ne compare qu'avec les documents qui partagent des mots
+  function indexDocs(docs) {
+    const idx = new Map();
+    docs.forEach((d, i) => { prepDoc(d).t.forEach((w) => { let a = idx.get(w); if (!a) idx.set(w, (a = [])); a.push(i); }); });
+    return (it) => {
+      const T = prepIt(it).t; if (!T.size) return [];
+      const hits = new Map();
+      T.forEach((w) => { (idx.get(w) || []).forEach((i) => hits.set(i, (hits.get(i) || 0) + 1)); });
+      const need = Math.max(1, Math.min(2, T.size));
+      const out = []; hits.forEach((n, i) => { if (n >= need) out.push(docs[i]); });
+      return out;
+    };
+  }
+
+  // cache des recherches faites dans tout HAL (hors collection du labo) : évite de les refaire à chaque visite
+  const CK = "hal.cache.v3", TTL = 12 * 3600 * 1000;
+  const sig = (it) => [it.key, it.halId || "", doiN(it.doi), norm(it.title).slice(0, 80)].join("|");
+  function cacheLoad() {
+    try {
+      const m = JSON.parse(localStorage.getItem(CK) || "{}"), now = Date.now(), out = {};
+      Object.keys(m).forEach((k) => { if (m[k] && now - m[k].t < TTL) out[k] = m[k]; });
+      return out;
+    } catch (e) { return {}; }
+  }
+  function cacheSave(m) { try { localStorage.setItem(CK, JSON.stringify(m)); } catch (e) { /* stockage plein ou indisponible */ } }
+
+  async function run(items, onDone, opts) {
+    opts = opts || {};
     const res = new Map();
+    const done = () => { if (onDone) onDone(res); };
     let coll;
     try {
       const r = await fetch("/.netlify/functions/hal-check");
       if (!r.ok) throw 0;
       coll = (await r.json()).docs || [];
-    } catch (e) { items.forEach((it) => res.set(it.key, { s: "err" })); return res; }
+    } catch (e) { items.forEach((it) => res.set(it.key, { s: "err" })); done(); return res; }
     const byId = new Map(coll.map((d) => [idN(d.id), d]));
     const byDoi = new Map(coll.filter((d) => d.doi).map((d) => [d.doi, d]));
+    const near = indexDocs(coll);
     const rest = [];
     items.forEach((it) => {
       const d = byId.get(idN(it.halId)) || byDoi.get(doiN(it.doi));
       if (d) return res.set(it.key, { s: "coll", url: d.uri });
-      const b = best(it, coll);
+      const b = best(it, near(it));
       if (b) return res.set(it.key, { s: b.j === "sure" ? "coll" : "prob", url: b.doc.uri });
       rest.push(it);
     });
-    if (onDone) onDone(res);
-    for (let i = 0; i < rest.length; i += 40) {
-      const chunk = rest.slice(i, i + 40);
-      try {
-        const r = await fetch("/.netlify/functions/hal-check", { method: "POST", body: JSON.stringify({ items: chunk.map((it) => ({ k: it.key, halId: it.halId || "", doi: doiN(it.doi), title: it.title })) }) });
-        if (!r.ok) throw 0;
-        const m = (await r.json()).matches || {};
-        chunk.forEach((it) => {
-          const h = m[it.key];
-          if (!h) return res.set(it.key, { s: "todo" });
-          if (h.via === "id" || h.via === "doi") return res.set(it.key, { s: h.inColl ? "coll" : "hal", url: h.uri });
-          const b = best(it, h.candidates || []);
-          if (!b) return res.set(it.key, { s: "todo" });
-          res.set(it.key, b.j === "sure" ? { s: b.doc.inColl ? "coll" : "hal", url: b.doc.uri } : { s: "prob", url: b.doc.uri });
-        });
-      } catch (e) { chunk.forEach((it) => res.set(it.key, { s: "err" })); }
-      if (onDone) onDone(res);
+
+    // les notices restantes : recherche dans tout HAL (résultats mis en cache pour la durée TTL)
+    const cache = opts.cache ? cacheLoad() : null;
+    const todo = [];
+    rest.forEach((it) => { const c = cache && !opts.fresh && cache[sig(it)]; if (c) res.set(it.key, c.o); else todo.push(it); });
+    done();
+
+    const chunks = []; for (let i = 0; i < todo.length; i += 40) chunks.push(todo.slice(i, i + 40));
+    let finished = 0, next = 0;
+    const apply = (chunk, m) => chunk.forEach((it) => {
+      const h = m[it.key]; let out;
+      if (!h) out = { s: "todo" };
+      else if (h.via === "id" || h.via === "doi") out = { s: h.inColl ? "coll" : "hal", url: h.uri };
+      else {
+        const b = best(it, h.candidates || []);
+        out = !b ? { s: "todo" } : b.j === "sure" ? { s: b.doc.inColl ? "coll" : "hal", url: b.doc.uri } : { s: "prob", url: b.doc.uri };
+      }
+      res.set(it.key, out); if (cache) cache[sig(it)] = { o: out, t: Date.now() };
+    });
+    async function worker() {
+      while (next < chunks.length) {
+        const chunk = chunks[next++];
+        try {
+          const r = await fetch("/.netlify/functions/hal-check", { method: "POST", body: JSON.stringify({ items: chunk.map((it) => ({ k: it.key, halId: it.halId || "", doi: doiN(it.doi), title: it.title })) }) });
+          if (!r.ok) throw 0;
+          apply(chunk, (await r.json()).matches || {});
+        } catch (e) { chunk.forEach((it) => res.set(it.key, { s: "err" })); }
+        finished += chunk.length;
+        if (opts.progress) opts.progress({ done: finished, total: todo.length });
+        done();
+      }
     }
+    // trois paquets de 40 notices en parallèle au plus
+    await Promise.all([worker(), worker(), worker()].slice(0, Math.max(1, Math.min(3, chunks.length))));
+    if (cache) cacheSave(cache);
     return res;
   }
 

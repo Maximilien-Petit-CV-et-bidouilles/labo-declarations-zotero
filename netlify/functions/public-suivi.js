@@ -62,75 +62,87 @@ exports.handler = async (event) => {
 // ---------------- helpers ----------------
 
 function json(statusCode, body) {
-  return {
-    statusCode,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=60"
-    },
-    body: JSON.stringify(body)
-  };
+  const headers = { "Content-Type": "application/json; charset=utf-8" };
+  if (statusCode === 200) {
+    // navigateur : 60 s ; cache du CDN Netlify : 30 s (évite de relire toute la bibliothèque Zotero à chaque visite)
+    headers["Cache-Control"] = "public, max-age=60";
+    headers["Netlify-CDN-Cache-Control"] = "public, s-maxage=30";
+  } else {
+    headers["Cache-Control"] = "no-store";
+  }
+  return { statusCode, headers, body: JSON.stringify(body) };
 }
 
-async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit }) {
+const TYPES_FILTER = "book || bookSection || journalArticle || conferencePaper";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Une page de notices. Seuls les 4 types utiles sont demandés (les pièces jointes et notes sont exclues),
+// triés par date d'ajout : l'ordre ne change pas quand une notice est modifiée pendant le chargement.
+async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, typed = true }) {
   const url = new URL(`https://api.zotero.org/${libraryType}/${libraryId}/items`);
   url.searchParams.set("format", "json");
   url.searchParams.set("include", "data");
   url.searchParams.set("start", String(start));
   url.searchParams.set("limit", String(limit));
-  url.searchParams.set("sort", "dateModified");
-  url.searchParams.set("direction", "desc");
+  url.searchParams.set("sort", "dateAdded");
+  url.searchParams.set("direction", "asc");
+  if (typed) url.searchParams.set("itemType", TYPES_FILTER);
 
-  const r = await fetch(url.toString(), {
-    headers: {
-      "Zotero-API-Key": apiKey,
-      "Zotero-API-Version": "3"
-    }
-  });
-
-  const text = await r.text();
+  let r, text;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    r = await fetch(url.toString(), { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" } });
+    text = await r.text();
+    if (r.ok || (r.status !== 429 && r.status < 500)) break;
+    const wait = Math.min(5, parseInt(r.headers.get("Retry-After") || r.headers.get("Backoff") || "1", 10) || 1);
+    await sleep(wait * 1000);
+  }
   if (!r.ok) {
-    throw new Error(`Zotero ${r.status}: ${text}`);
+    // filtre de types refusé : on retente une fois sans filtre
+    if (typed && r.status === 400) return fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, typed: false });
+    throw new Error(`Zotero ${r.status}: ${text.slice(0, 300)}`);
   }
 
   const items = JSON.parse(text);
-
-  // Link header rel="next"
   const link = r.headers.get("Link") || "";
   const hasMore = link.includes('rel="next"');
-
-  return { items, hasMore };
+  const total = parseInt(r.headers.get("Total-Results") || "", 10);
+  return { items, hasMore, total: Number.isFinite(total) ? total : null, typed };
 }
 
+// Toute la bibliothèque : première page, puis les suivantes par groupes de 4 en parallèle (le total est annoncé par Zotero)
 async function fetchAllZoteroItems({ apiKey, libraryType, libraryId }) {
   const MAX_ITEMS = 20000;
   const limit = 100;
+  const cfg = { apiKey, libraryType, libraryId };
 
-  let start = 0;
-  let out = [];
-  let guard = 0;
+  const first = await fetchZoteroPage({ ...cfg, start: 0, limit });
+  let out = first.items || [];
+  if (!first.hasMore || !out.length) return out;
 
-  while (true) {
-    guard++;
-    if (guard > 500) break; // safety
-
-    const { items, hasMore } = await fetchZoteroPage({
-      apiKey,
-      libraryType,
-      libraryId,
-      start,
-      limit
-    });
-
-    if (!items || !items.length) break;
-
-    out = out.concat(items);
-    if (!hasMore) break;
-
-    start += items.length;
-    if (out.length >= MAX_ITEMS) break;
+  if (first.total != null) {
+    const starts = [];
+    for (let s = limit; s < Math.min(first.total, MAX_ITEMS); s += limit) starts.push(s);
+    const pages = new Array(starts.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < starts.length) {
+        const i = next++;
+        pages[i] = (await fetchZoteroPage({ ...cfg, start: starts[i], limit, typed: first.typed })).items || [];
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()].slice(0, Math.max(1, Math.min(4, starts.length))));
+    pages.forEach((p) => { out = out.concat(p); });
+    return out;
   }
 
+  // total inconnu : lecture page après page
+  let start = out.length;
+  for (let guard = 0; guard < 500 && out.length < MAX_ITEMS; guard++) {
+    const { items, hasMore } = await fetchZoteroPage({ ...cfg, start, limit, typed: first.typed });
+    if (!items || !items.length) break;
+    out = out.concat(items); start += items.length;
+    if (!hasMore) break;
+  }
   return out;
 }
 
