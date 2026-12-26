@@ -137,6 +137,7 @@
       <span class="who" id="who">Non connecté</span>
       <button type="button" class="ghost" id="loginBtn">Se connecter</button>
       <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+      <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde (JSON)</button>
       <span id="lastUpdate"></span>
     </div>
 
@@ -275,6 +276,7 @@
       $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
       $('loginBtn').hidden = logged;
       $('logoutBtn').hidden = !logged;
+      $('backupBtn').hidden = !logged;
       $('gate').hidden = logged;
       $('app').hidden = !logged;
     }
@@ -456,6 +458,24 @@
         if (!ALL.length) $('rows').innerHTML = `<tr><td colspan="7" class="muted">Impossible d’afficher la liste.</td></tr>`;
       } finally { LOADING = false; }
     }
+
+    // sauvegarde complète de la bibliothèque (lecture seule)
+    $('backupBtn').addEventListener('click', async () => {
+      const b = $('backupBtn'); b.disabled = true; setMsg('Préparation de la sauvegarde…', 'info');
+      try {
+        let r;
+        try { r = await authedFetch('/.netlify/functions/admin-backup'); } catch (e) { throw networkError(); }
+        if (!r.ok) { const d = await r.json().catch(() => ({})); throw failure(r.status, d); }
+        const blob = await r.blob();
+        const m = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = m ? m[1] : 'sauvegarde-zotero.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        setMsg('Sauvegarde téléchargée.', 'ok');
+      } catch (e) { console.error(e); setMsg(e.message, 'error'); onSessionProblem(e); }
+      finally { b.disabled = false; }
+    });
 
     // ── événements ──
     $('loginBtn').addEventListener('click', openLogin);

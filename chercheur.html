@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LAREQUOI — Fiche chercheur</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
 
   <style>
     :root {
@@ -654,24 +654,25 @@
 </head>
 <body>
   <!-- BANDEAU INSTITUTIONNEL -->
-  <div class="institution-bar">
+  <header class="institution-bar">
     <div class="labo-name">
       LAREQUOI
       <span style="font-weight:300;opacity:.7">·</span>
       <span style="font-weight:400;opacity:.8;letter-spacing:.03em">Laboratoire de Recherche en Management</span>
     </div>
     <span class="tagline">Université Paris-Saclay · UVSQ</span>
-  </div>
+  </header>
 
   <!-- NAVIGATION -->
-  <nav class="topnav">
-    <a href="/index.html"><span class="icon">📄</span> Publication</a>
-    <a href="/conference.html"><span class="icon">🎤</span> Conférence</a>
-    <a href="/import.html"><span class="icon">📥</span> Import</a>
-    <a href="/cv.html"><span class="icon">🧾</span> CV</a>
-    <a href="/suivi.html" class="active"><span class="icon">📊</span> Suivi</a>
-    <a href="/collaborations.html"><span class="icon">🕸️</span> Collaborations</a>
-    <a href="/controle.html"><span class="icon">✅</span> Contrôle</a>
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
   <main>
     <select id="who" aria-label="Chercheur"><option value="">Choisir un chercheur…</option></select>
@@ -681,7 +682,7 @@
     <section id="pubs" hidden></section>
     <section id="halx" hidden></section>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/assets/vendor/chart-4.4.1.umd.min.js"></script>
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
