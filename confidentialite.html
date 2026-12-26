@@ -12,8 +12,9 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body class="layout-wide">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
   <nav class="topnav" aria-label="Navigation principale">
     <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
@@ -26,36 +27,36 @@
     <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
-  <main class="prose" id="contenu">
+  <main class="prose" id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · <span>Confidentialité</span></p>
       <h1>Politique de <em>confidentialité</em></h1>
       <p class="sh-desc">Quelles données sont traitées, pourquoi et comment exercer vos droits.</p>
       <div class="sh-rule"></div>
     </div>
-    <p class="note"><strong>Brouillon à faire valider</strong> avant mise en ligne officielle : les passages surlignés sont à compléter ou à confirmer avec la direction du laboratoire et le délégué à la protection des données (DPO) de l’université. Supprimez cet encadré une fois le texte validé.</p>
+    <p class="note"><strong>Brouillon à faire valider</strong> avant mise en ligne officielle : les passages surlignés sont à compléter ou à confirmer avec la direction du laboratoire et le délégué à la protection des données (DPO) de l’université. Supprimez cet encadré une fois le texte validé.</p>
     <h2>Responsable du traitement</h2>
-    <p><mark class="todo">[À COMPLÉTER : UVSQ / LAREQUOI, représentée par sa présidente ou son président, à confirmer avec le DPO]</mark> — contact du site : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a>.</p>
-    <p>Délégué à la protection des données : <mark class="todo">[À COMPLÉTER : coordonnées du DPO de l’UVSQ]</mark></p>
+    <p><mark class="todo">[À COMPLÉTER : UVSQ / LAREQUOI, représentée par sa présidente ou son président, à confirmer avec le DPO]</mark> — contact du site : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a>.</p>
+    <p>Délégué à la protection des données : <mark class="todo">[À COMPLÉTER : coordonnées du DPO de l’UVSQ]</mark></p>
     <h2>Finalité et base légale</h2>
-    <p>Le site permet aux membres du laboratoire de déclarer leurs publications et communications, de suivre leur dépôt dans HAL et de produire des états et CV. Base légale : mission d’intérêt public de recherche et de valorisation de ses résultats <mark class="todo">[À COMPLÉTER : à confirmer par le DPO]</mark>.</p>
+    <p>Le site permet aux membres du laboratoire de déclarer leurs publications et communications, de suivre leur dépôt dans HAL et de produire des états et CV. Base légale : mission d’intérêt public de recherche et de valorisation de ses résultats <mark class="todo">[À COMPLÉTER : à confirmer par le DPO]</mark>.</p>
     <h2>Données traitées</h2>
     <table>
       <tr><th>Donnée</th><th>Où elle est conservée</th><th>Qui y accède</th></tr>
-      <tr><td>Références des publications (titre, auteurs, revue, DOI, résumé…)</td><td>Bibliothèque Zotero du laboratoire</td><td>Publique pour le Suivi ; complète pour les administrateurs</td></tr>
-      <tr><td>Adresse e-mail du déclarant, demandes HAL et Communication, axes</td><td>Zotero (champ « Extra »). L’adresse e-mail n’est pas affichée sur les pages publiques</td><td>Administrateurs du site</td></tr>
+      <tr><td>Références des publications (titre, auteurs, revue, DOI, résumé…)</td><td>Bibliothèque Zotero du laboratoire</td><td>Publique pour le Suivi ; complète pour les administrateurs</td></tr>
+      <tr><td>Nom du déclarant (choisi dans la liste des chercheurs ou saisi librement), demandes HAL et Communication, axes</td><td>Zotero (champ « Extra »). Le nom du déclarant n’est pas affiché sur les pages publiques</td><td>Administrateurs du site</td></tr>
       <tr><td>Compte administrateur (adresse e-mail)</td><td>Netlify Identity</td><td>Administrateurs</td></tr>
       <tr><td>Journal des actions du back-office (date, adresse e-mail de l’administrateur, action, notice concernée)</td><td>Stockage Netlify (Netlify Blobs)</td><td>Administrateurs</td></tr>
       <tr><td>Textes saisis pour un CV, copie des données du Suivi</td><td>Uniquement dans votre navigateur (stockage local), jamais envoyés au serveur</td><td>Vous seul·e</td></tr>
       <tr><td>Journaux techniques des connexions (adresse IP, date)</td><td>Hébergeur (Netlify)</td><td>Hébergeur et responsable technique</td></tr>
     </table>
     <h2>Destinataires et transferts</h2>
-    <p>Zotero (Corporation for Digital Scholarship) et Netlify, Inc. sont établis aux États-Unis. Lors d’un pré-remplissage par DOI, votre navigateur interroge directement Crossref et OpenAlex, qui voient alors votre adresse IP. Lors d’un dépôt, les notices sont transmises à HAL ou X2HAL à votre initiative. <mark class="todo">[À COMPLÉTER : garanties de transfert à confirmer avec le DPO]</mark></p>
+    <p>Zotero (Corporation for Digital Scholarship) et Netlify, Inc. sont établis aux États-Unis. Lors d’un pré-remplissage par DOI, votre navigateur interroge directement Crossref et OpenAlex, qui voient alors votre adresse IP. Lors d’un dépôt, les notices sont transmises à HAL ou X2HAL à votre initiative. <mark class="todo">[À COMPLÉTER : garanties de transfert à confirmer avec le DPO]</mark></p>
     <h2>Durée de conservation</h2>
-    <p><mark class="todo">[À COMPLÉTER : durée, par exemple « tant que la publication figure dans la production scientifique du laboratoire », et durée des comptes administrateur]</mark></p>
-    <p>Le journal des actions du back-office est conservé sans limite de durée, à des fins de traçabilité des modifications. <mark class="todo">[À COMPLÉTER : confirmer cette durée avec le DPO ; une durée limitée (par exemple 12 ou 24 mois) est plus facile à justifier]</mark></p>
+    <p><mark class="todo">[À COMPLÉTER : durée, par exemple « tant que la publication figure dans la production scientifique du laboratoire », et durée des comptes administrateur]</mark></p>
+    <p>Le journal des actions du back-office est conservé sans limite de durée, à des fins de traçabilité des modifications. <mark class="todo">[À COMPLÉTER : confirmer cette durée avec le DPO ; une durée limitée (par exemple 12 ou 24 mois) est plus facile à justifier]</mark></p>
     <h2>Cookies et traceurs</h2>
-    <p>À notre connaissance, le site n’utilise ni cookie publicitaire, ni outil de mesure d’audience, ni police ou script tiers, à l’exception du module de connexion Netlify Identity sur la page Admin. <mark class="todo">[À COMPLÉTER : à confirmer avant publication]</mark></p>
+    <p>À notre connaissance, le site n’utilise ni cookie publicitaire, ni outil de mesure d’audience, ni police ou script tiers, à l’exception du module de connexion Netlify Identity sur la page Admin. <mark class="todo">[À COMPLÉTER : à confirmer avant publication]</mark></p>
     <h2>Vos droits</h2>
     <p>Vous pouvez demander l’accès, la rectification ou l’effacement de vos données, et vous opposer à leur traitement, en écrivant à <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a> ou au DPO. En cas de désaccord, vous pouvez saisir la <a href="https://www.cnil.fr/">CNIL</a>.</p>
   </main>

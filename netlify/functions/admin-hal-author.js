@@ -25,13 +25,17 @@ const json = (statusCode, body) => ({
 });
 const first = (v) => (Array.isArray(v) ? v[0] : v) || "";
 
+const safeUri = (v) => {
+  try { const u = new URL(String(v || "")); return u.protocol === "https:" && /(^|\.)(hal\.science|archives-ouvertes\.fr|ccsd\.cnrs\.fr|hal\.[a-z0-9-]+\.fr|theses\.hal\.science)$/.test(u.hostname) && !/[\s"'<>]/.test(u.href) ? u.href : ""; } catch (_) { return ""; }
+};
+const safeYear = (v) => { const n = Number.parseInt(Array.isArray(v) ? v[0] : v, 10); return Number.isInteger(n) && n > 1000 && n < 3000 ? n : null; };
 function slim(d) {
   return {
     halId: String(d.halId_s || ""),
-    uri: String(d.uri_s || ""),
+    uri: safeUri(d.uri_s),
     doi: String(first(d.doiId_s)).toLowerCase(),
     title: String(first(d.title_s)),
-    year: d.producedDateY_i || null,
+    year: safeYear(d.producedDateY_i),
     type: String(d.docType_s || ""),
     authors: [].concat(d.authFullName_s || []).map(String).slice(0, 40),
     venue: String(first(d.journalTitle_s) || first(d.bookTitle_s) || first(d.conferenceTitle_s)),
@@ -59,11 +63,21 @@ exports.handler = async (event, context) => {
       fq: `producedDateY_i:[${from} TO *]`,
     });
     params.append("fq", "docType_s:(ART OR COMM OR COUV OR OUV)");
-    const r = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json" } });
-    if (!r.ok) throw new Error("HAL " + r.status);
-    const j = await r.json();
-    const docs = ((j.response && j.response.docs) || []).map(slim).filter((d) => d.halId && d.title);
-    return json(200, { total: (j.response && j.response.numFound) || 0, docs });
+    // pagination : jusqu'à PAGES pages de 300 ; au-delà, la réponse est marquée « tronquée »
+    const PAGES = 3, ROWS = 300;
+    let all = [], total = 0;
+    for (let page = 0; page < PAGES; page++) {
+      params.set("start", String(page * ROWS));
+      const r = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      if (!r.ok) throw new Error("HAL " + r.status);
+      const j = await r.json();
+      const part = (j.response && j.response.docs) || [];
+      total = (j.response && j.response.numFound) || 0;
+      all = all.concat(part);
+      if ((page + 1) * ROWS >= total || !part.length) break;
+    }
+    const docs = all.map(slim).filter((d) => d.halId && d.title);
+    return json(200, { total, truncated: total > PAGES * ROWS, docs });
   } catch (err) {
     console.error("admin-hal-author :", err && err.message ? err.message : err);
     return json(502, { error: "upstream", message: "HAL ne répond pas pour le moment : réessayez dans quelques instants." });

@@ -128,8 +128,9 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <nav class="topnav" aria-label="Navigation principale">
@@ -144,11 +145,11 @@
     <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main>
+  <main id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · HAL · <span>Back-office</span></p>
       <h1>Publications <em>à examiner</em></h1>
-      <p class="sh-desc">Cette page cherche dans HAL, ou dans OpenAlex (à partir de l’ORCID), les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous décidez, notice par notice, de pré-remplir une déclaration ou d’écarter la publication. <a href="/admin.html">← Retour au back-office</a></p>
+      <p class="sh-desc">Cette page cherche dans HAL, ou dans OpenAlex (à partir de l’ORCID), les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous décidez, notice par notice, de pré-remplir une déclaration ou d’écarter la publication. <a href="/admin.html">← Retour au back-office</a></p>
       <div class="sh-rule"></div>
     </div>
 
@@ -176,7 +177,7 @@
             <select id="whoSel" style="width:100%"><option value="all">Tous les chercheurs</option></select></div>
           <button type="button" class="primary" id="run">Analyser</button>
         </div>
-        <div class="progress" id="progress" role="status" aria-live="polite">Aucune analyse lancée. La source choisie n’est interrogée que lorsque vous cliquez sur « Analyser ».</div>
+        <div class="progress" id="progress" role="status" aria-live="polite">Aucune analyse lancée. La source choisie n’est interrogée que lorsque vous cliquez sur « Analyser ».</div>
 
         <div class="progress" id="manual" hidden></div>
 
@@ -380,7 +381,7 @@
         const bits = [`${DOCS.length} publication(s) ${oa ? 'OpenAlex' : 'HAL'} analysée(s) pour ${list.length - failed.length} chercheur(s), depuis ${from}.`];
         if (failed.length) bits.push(`Échec pour : ${failed.join(', ')} — relancez l’analyse pour ces chercheurs.`);
         if (missing.length) bits.push(oa ? `Sans ORCID (non analysés) : ${missing.join(', ')}.` : `Sans identifiant HAL exploitable : ${missing.join(', ')}.`);
-        if (truncated.length) bits.push(`Liste tronquée à 200 publications pour : ${truncated.join(', ')} — réduisez la période.`);
+        if (truncated.length) bits.push(`Liste incomplète (trop de publications sur la période) pour : ${truncated.join(', ')} — réduisez la période.`);
         if (oa && !halCross) bits.push('Le croisement avec HAL a échoué : « déjà dans HAL » n’est pas indiqué.');
         if (oa) bits.push('OpenAlex peut attribuer à tort la publication d’un homonyme : vérifiez les auteurs avant de déclarer.');
         if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
@@ -401,7 +402,7 @@
     function fillYears(){
       const ys = [...new Set(DOCS.map(d => d.year).filter(Boolean))].sort((a, b) => b - a);
       const cur = $('fYear').value;
-      $('fYear').innerHTML = '<option value="all">Toutes années</option>' + ys.map(y => `<option value="${y}">${y}</option>`).join('');
+      $('fYear').innerHTML = '<option value="all">Toutes années</option>' + ys.map(y => `<option value="${escapeHtml(String(y))}">${escapeHtml(String(y))}</option>`).join('');
       $('fYear').value = ys.map(String).includes(cur) ? cur : 'all';
     }
     function filtered(){

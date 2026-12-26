@@ -656,8 +656,9 @@
 </head>
 <body class="layout-wide tool">
   <!-- BANDEAU INSTITUTIONNEL -->
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <!-- NAVIGATION -->
@@ -672,7 +673,7 @@
     <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
-  <main>
+  <main id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Fiche chercheur</span></p>
       <h1>Fiche <em>chercheur</em></h1>
@@ -734,7 +735,7 @@
       const mine = items.filter(it => (it.creators || []).some(c => isAuthor(c, ch.nom)))
         .sort((a,b) => year(b).localeCompare(year(a)));
       const paint = (HAL = new Map()) => {
-      const tagFor = it => { const h = HAL.get(it.key); if (!h) return ''; const l = HalStatus.LABELS[h.s]; const t = `<span class="tag ${l.cls}">${l.txt}</span>`; return /^https:\/\//.test(h.url || '') ? `<a href="${h.url}" target="_blank" rel="noopener">${t}</a>` : t; };
+      const tagFor = it => { const h = HAL.get(it.key); if (!h) return ''; const l = HalStatus.LABELS[h.s]; const t = `<span class="tag ${l.cls}">${l.txt}</span>`; return /^https:\/\//.test(h.url || '') ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">${t}</a>` : t; };
       const cnt = k => mine.filter(it => HAL.get(it.key)?.s === k).length;
       const sum = HAL.size ? `<p class="legend">${cnt('coll')} sur HAL (labo) · ${cnt('hal')} hors labo · ${cnt('prob')} à vérifier · <b>${cnt('todo')} à déposer</b> <button type="button" id="x2hal">Exporter pour X2HAL</button></p>` : '<p class="legend">Vérification HAL en cours…</p>';
       $('pubs').innerHTML = sum + `<h2>Publications (${mine.length})</h2>` + (mine.length ? '<ul>' + mine.map(it =>

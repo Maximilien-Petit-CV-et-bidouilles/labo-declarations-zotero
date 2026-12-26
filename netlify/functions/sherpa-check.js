@@ -55,7 +55,7 @@ exports.handler = async (event) => {
   try {
     for (const id of ids) {
       const url = BASE + "?" + new URLSearchParams({ "item-type": "publication", format: "Json", identifier: id });
-      const r = await fetch(url, { headers: { Accept: "application/json", "x-api-key": key } });
+      const r = await fetch(url, { headers: { Accept: "application/json", "x-api-key": key }, signal: AbortSignal.timeout(8000) });
       if (r.status === 401 || r.status === 403) return json(502, { error: "bad_key" });
       if (!r.ok) continue;
       const j = await r.json();

@@ -3,30 +3,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Activation du compte</title>
+  <title>Activation du compte — LAREQUOI</title>
+  <meta name="robots" content="noindex" />
   <style>
-    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:40px;max-width:780px}
-    .muted{color:#666}
-    .ok{color:#1b7c3a}
-    .err{color:#b32020}
-    button{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid #ddd;background:#fff;cursor:pointer}
-    button.primary{background:#2c7be5;color:#fff;border-color:#2c7be5;font-weight:650}
-    code{background:#f2f2f6;padding:2px 6px;border-radius:6px}
+    body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;margin:40px auto;padding:0 20px;max-width:780px;color:#1c1a17;line-height:1.55}
+    h1{font-size:1.5rem;color:#1d3c76}
+    .muted{color:#5b544b}
+    .ok{color:#1a6b3c}
+    .err{color:#8b1a2a}
+    button{font:inherit;padding:10px 14px;border-radius:6px;border:1px solid #7d7364;background:#fff;color:#1c1a17;cursor:pointer}
+    button.primary{background:#1d3c76;color:#fff;border-color:#1d3c76;font-weight:600}
+    button:focus-visible{outline:3px solid #1d3c76;outline-offset:2px}
+    code{background:#f2f0ec;padding:2px 6px;border-radius:4px}
   </style>
 </head>
 <body>
   <h1>Activation du compte</h1>
   <p class="muted">
-    Lien d’invitation détecté (<code>invite_token</code>). Cette page active l’invitation puis ouvre l’écran pour définir le mot de passe.
+    Un lien d’invitation a été détecté. Cette page active l’invitation, puis ouvre la fenêtre qui vous permet de définir votre mot de passe.
   </p>
 
   <p>
     <button id="retry" class="primary">Relancer l’activation</button>
-    <button id="openLogin">Ouvrir login</button>
+    <button id="openLogin">Se connecter</button>
     <button id="openRecovery">Mot de passe oublié</button>
   </p>
 
-  <p id="status" class="muted"></p>
+  <p id="status" class="muted" role="status" aria-live="polite"></p>
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script>
@@ -52,19 +55,19 @@
       OPEN_LOCK = true;
 
       if (!window.netlifyIdentity) {
-        setStatus("❌ Le widget Netlify Identity ne se charge pas (bloqueur / protection navigateur).", "err");
+        setStatus("Le module de connexion ne se charge pas (bloqueur de contenu ou protection du navigateur ?).", "err");
         OPEN_LOCK = false;
         return;
       }
 
       const inviteToken = getInviteToken();
       if (!inviteToken) {
-        setStatus("ℹ️ Aucun invite_token dans l’URL. Utilise Login ou Recovery.", "muted");
+        setStatus("Aucune invitation dans l’adresse de cette page. Utilisez « Se connecter » ou « Mot de passe oublié ».", "muted");
         OPEN_LOCK = false;
         return;
       }
 
-      setStatus("⏳ Activation de l’invitation…", "muted");
+      setStatus("Activation de l’invitation en cours…", "muted");
 
       try {
         const gotrue = window.netlifyIdentity.gotrue;
@@ -76,7 +79,7 @@
         // Important : on enlève le hash pour éviter des ré-inits bizarres si la page se ré-évalue
         history.replaceState(null, document.title, window.location.pathname + window.location.search);
 
-        setStatus("✅ Invitation activée. Définis ton mot de passe dans la fenêtre.", "ok");
+        setStatus("Invitation activée. Définissez votre mot de passe dans la fenêtre qui s’ouvre.", "ok");
 
         // Ouvrir UNE seule fois la vue la plus pertinente pour définir le mot de passe :
         // => 'signup' fonctionne même si les signups publics sont off, car on est dans un flow d'invite confirmée.
@@ -85,7 +88,7 @@
 
       } catch (e) {
         // Si déjà confirmé, ou si Netlify renvoie un état particulier : on aide l’utilisateur
-        setStatus("⚠️ L’invitation semble déjà activée ou non confirmable. Essaie “Mot de passe oublié”.", "muted");
+        setStatus("L’invitation semble déjà activée ou ne peut pas être confirmée. Essayez « Mot de passe oublié ».", "muted");
         window.netlifyIdentity.open('recovery');
       } finally {
         // on ne relâche pas le lock tout de suite : sinon certains handlers réouvrent le widget
@@ -93,19 +96,19 @@
       }
     }
 
-    // Boutons manuels (utile si tu retombes sur cette page sans hash)
+    // Boutons manuels (utiles si l'on arrive sur cette page sans invitation)
     document.getElementById('retry').addEventListener('click', runInviteFlow);
     document.getElementById('openLogin').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.open('login'));
     document.getElementById('openRecovery').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.open('recovery'));
 
     if (!window.netlifyIdentity) {
-      setStatus("❌ Script Identity non chargé. Désactive temporairement les protections/extension pour tester.", "err");
+      setStatus("Le module de connexion n’a pas pu être chargé. Désactivez temporairement votre bloqueur de contenu, puis rechargez la page.", "err");
     } else {
       // IMPORTANT : on ne fait PAS d’auto-open “login” dans init
       // sinon ça écrase l’écran de création du mot de passe.
       window.netlifyIdentity.on('init', (user) => {
         if (user) {
-          setStatus("✅ Déjà connecté. Redirection vers le back-office…", "ok");
+          setStatus("Vous êtes déjà connecté. Redirection vers le back-office…", "ok");
           window.location.href = "/admin.html";
           return;
         }

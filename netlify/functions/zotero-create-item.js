@@ -122,8 +122,7 @@ exports.handler = async (event) => {
         // jeton fourni par le formulaire : le même jeton ne crée jamais deux notices
         "Zotero-Write-Token": /^[0-9a-f]{32}$/.test(String(p.token || "")) ? p.token : crypto.randomBytes(16).toString("hex"),
       },
-      body: JSON.stringify([item]),
-    });
+      body: JSON.stringify([item]), signal: AbortSignal.timeout(12000) });
     const raw = await r.text();
 
     // Zotero répond souvent 200 même quand une notice est refusée : on lit le détail.

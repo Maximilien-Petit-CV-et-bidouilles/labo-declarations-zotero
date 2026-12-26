@@ -9,7 +9,7 @@ const STOP = new Set(["the", "and", "les", "des", "une", "dans", "pour", "avec",
 const words = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !STOP.has(w));
 
 async function zq(base, headers, params) {
-  const r = await fetch(base + "?" + new URLSearchParams({ format: "json", limit: "15", itemType: "-attachment", ...params }), { headers });
+  const r = await fetch(base + "?" + new URLSearchParams({ format: "json", limit: "15", itemType: "-attachment", ...params }), { headers, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("zotero " + r.status);
   return r.json();
 }

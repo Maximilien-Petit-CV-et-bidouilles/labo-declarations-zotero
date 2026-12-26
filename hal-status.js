@@ -115,6 +115,7 @@
     let finished = 0, next = 0;
     const apply = (chunk, m) => chunk.forEach((it) => {
       const h = m[it.key]; let out;
+      if (h && h.via === "error") { res.set(it.key, { s: "err" }); return; }   // recherche HAL en échec : pas de verdict, rien en cache
       if (!h) out = { s: "todo" };
       else if (h.via === "id" || h.via === "doi") out = { s: h.inColl ? "coll" : "hal", url: h.uri };
       else {

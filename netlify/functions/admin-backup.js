@@ -31,7 +31,7 @@ exports.handler = async (event, context) => {
     let start = 0, libraryVersion = null;
     for (let guard = 0; guard < 300; guard++) {
       const url = `https://api.zotero.org/${type}/${id}/items?format=json&include=data&limit=100&start=${start}&sort=dateAdded&direction=asc`;
-      const r = await fetch(url, { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" } });
+      const r = await fetch(url, { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(20000) });
       const text = await r.text();
       if (!r.ok) throw new Error(`Zotero ${r.status}: ${text.slice(0, 200)}`);
       const page = JSON.parse(text);

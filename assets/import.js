@@ -282,7 +282,7 @@
     await runImport(again, settings);
   });
   $('rep-dl').addEventListener('click', () => {
-    const q = (c) => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"';
+    const q = (c) => { let t = String(c == null ? '' : c).replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t]/.test(t.trimStart())) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };   // neutralise les formules Excel
     const lines = [['resultat', 'type', 'titre', 'source', 'lien_zotero', 'detail'].map(q).join(';')];
     lastList.forEach((x) => { const r = x.result || { ok: false, error: 'Non traitée.' }; lines.push([r.ok ? 'creee' : 'echec', TYPE_LABEL[x.item.pubType], x.item.title, x.src, r.url || '', r.ok ? '' : r.error].map(q).join(';')); });
     download('rapport-import-' + new Date().toISOString().slice(0, 10) + '.csv', '\uFEFF' + lines.join('\r\n') + '\r\n');
@@ -295,15 +295,28 @@
   }
 
   // ───────────── entrées ─────────────
+  // lecture d'un fichier : UTF-8 si valide, sinon Windows-1252 (export Excel français) ; l'utilisateur est prévenu
+  async function readFile(f) {
+    const buf = await f.arrayBuffer();
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), warn: '' }; }
+    catch (e) {
+      return { text: new TextDecoder('windows-1252').decode(buf), warn: ' Attention : ce fichier n\u2019est pas en UTF-8, il a été lu en Windows-1252 (Excel). Vérifiez les accents dans l\u2019aperçu.' };
+    }
+  }
+  async function loadFile(f) {
+    const r = await readFile(f);
+    await analyse(r.text, f.name);
+    if (r.warn) { const el = $('load-status'); el.textContent += r.warn; el.className = 'status warn'; }
+  }
   $('template').addEventListener('click', () => download('modele-import-larequoi.csv', P.templateCSV()));
   $('analyse').addEventListener('click', async () => {
     const f = $('file').files && $('file').files[0];
     const pasted = $('paste').value;
-    if (f) { analyse(await f.text(), f.name); }
+    if (f) { await loadFile(f); }
     else if (pasted.trim()) analyse(pasted, '');
     else say('load-status', 'Choisissez un fichier ou collez son contenu.', 'err');
   });
-  $('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) { $('paste').value = ''; analyse(await f.text(), f.name); } });
+  $('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) { $('paste').value = ''; await loadFile(f); } });
   $('reset').addEventListener('click', () => {
     rows = []; lastList = []; $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));

@@ -8,7 +8,7 @@ const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 
 const API = "https://api.openalex.org/works";
-const MAILTO = process.env.OPENALEX_MAILTO || "maximilien.petit@uvsq.fr";
+const MAILTO = String(process.env.OPENALEX_MAILTO || "").trim();   // adresse de contact facultative (« polite pool » d'OpenAlex), à définir dans Netlify
 const tooMany = limiter(60 * 1000, 60);
 const ORCID_RE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
 const MAX = 200;
@@ -64,15 +64,22 @@ exports.handler = async (event, context) => {
       "per-page": String(MAX),
       sort: "publication_year:desc",
       select: "id,doi,title,display_name,publication_year,type,authorships,primary_location",
-      mailto: MAILTO,
     });
-    const r = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json" } });
-    if (!r.ok) throw new Error("OpenAlex " + r.status);
-    const j = await r.json();
-    const seen = new Set();
-    const docs = ((j && j.results) || []).map(slim).filter((d) => d && !seen.has(d.key) && seen.add(d.key));
-    const total = (j && j.meta && j.meta.count) || docs.length;
-    return json(200, { total, truncated: total > MAX, docs });
+    if (MAILTO) params.set("mailto", MAILTO);
+    // pagination : jusqu'à PAGES pages de MAX résultats ; au-delà, la réponse est marquée « tronquée »
+    const PAGES = 3, seen = new Set(), docs = [];
+    let total = 0;
+    for (let page = 1; page <= PAGES; page++) {
+      params.set("page", String(page));
+      const r = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      if (!r.ok) throw new Error("OpenAlex " + r.status);
+      const j = await r.json();
+      const res = (j && j.results) || [];
+      total = (j && j.meta && j.meta.count) || total || res.length;
+      res.map(slim).filter((d) => d && !seen.has(d.key) && seen.add(d.key)).forEach((d) => docs.push(d));
+      if (page * MAX >= total || !res.length) break;
+    }
+    return json(200, { total, truncated: total > PAGES * MAX, docs });
   } catch (err) {
     console.error("admin-openalex-author :", err && err.message ? err.message : err);
     return json(502, { error: "upstream", message: "OpenAlex ne répond pas pour le moment : réessayez dans quelques instants." });

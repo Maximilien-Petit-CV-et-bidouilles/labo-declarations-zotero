@@ -630,8 +630,9 @@
 
 <body class="layout-wide">
 
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <nav class="topnav" aria-label="Navigation principale">
@@ -646,18 +647,18 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main class="wrapper" id="contenu">
+  <main class="wrapper" id="contenu" tabindex="-1">
 
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Générer un CV</span></p>
       <h1>Générer un <em>CV</em></h1>
-      <p class="page-desc">Choisissez un chercheur : ses publications sont reprises de la base Zotero du laboratoire. Complétez les textes, décochez ce que vous ne voulez pas garder, puis imprimez en PDF ou exportez en Word. Vos textes sont enregistrés automatiquement dans ce navigateur. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc">Choisissez un chercheur : ses publications sont reprises de la base Zotero du laboratoire. Complétez les textes, décochez ce que vous ne voulez pas garder, puis imprimez en PDF ou exportez en Word. Vos textes sont enregistrés automatiquement dans ce navigateur. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
     <section class="card no-print" aria-labelledby="h-who">
       <div class="f-section">
-        <div class="f-section-head"><span class="f-section-num">I.</span><span class="f-section-title" id="h-who">Qui ?</span></div>
+        <div class="f-section-head"><span class="f-section-num">I.</span><span class="f-section-title" id="h-who">Qui ?</span></div>
         <div class="row2">
           <label><span>Chercheur</span>
             <select id="who"><option value="">— Choisir —</option></select>
@@ -677,7 +678,7 @@
     <section class="card no-print" aria-labelledby="h-txt">
       <div class="f-section">
         <div class="f-section-head"><span class="f-section-num">II.</span><span class="f-section-title" id="h-txt">Textes</span></div>
-        <p class="hint">Un paragraphe par bloc de lignes ; une ligne qui commence par « - » devient une puce.</p>
+        <p class="hint">Un paragraphe par bloc de lignes ; une ligne qui commence par « - » devient une puce.</p>
         <label><span>Présentation</span><textarea class="txt" id="t-presentation" data-key="presentation" placeholder="Je suis…"></textarea></label>
         <label><span>Titres et fonctions</span><textarea class="txt" id="t-titles" data-key="titles" placeholder="- Maître de conférences en sciences de gestion"></textarea></label>
         <label><span>Principaux diplômes</span><textarea class="txt" id="t-degrees" data-key="degrees" placeholder="- Doctorat en sciences de gestion (année, établissement)"></textarea></label>
@@ -704,7 +705,7 @@
             <select id="sortMode"><option value="date_desc">Date décroissante</option><option value="date_asc">Date croissante</option><option value="title_asc">Titre A→Z</option></select>
           </label>
           <label><span>Liste d’auteurs</span>
-            <select id="authorLimit"><option value="0">Tous les auteurs</option><option value="6">6 premiers, puis « et al. »</option><option value="10">10 premiers, puis « et al. »</option><option value="20">20 premiers, puis « et al. »</option></select>
+            <select id="authorLimit"><option value="0">Tous les auteurs</option><option value="6">6 premiers, puis « et al. »</option><option value="10">10 premiers, puis « et al. »</option><option value="20">20 premiers, puis « et al. »</option></select>
           </label>
         </div>
         <fieldset class="checks" style="border:none;padding:0">
@@ -732,7 +733,7 @@
           <button type="button" class="btn-secondary strong" id="print">Imprimer / enregistrer en PDF</button>
           <button type="button" class="btn-secondary" id="export-docx">Exporter en Word (.docx)</button>
         </div>
-        <p class="hint">Pour le PDF, choisissez « Enregistrer au format PDF » dans la fenêtre d’impression ; le texte reste sélectionnable.</p>
+        <p class="hint">Pour le PDF, choisissez « Enregistrer au format PDF » dans la fenêtre d’impression ; le texte reste sélectionnable.</p>
         <p id="exp-status" class="status" role="status" aria-live="polite"></p>
       </div>
     </section>

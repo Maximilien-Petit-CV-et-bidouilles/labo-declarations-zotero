@@ -67,8 +67,7 @@ async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit })
     headers: {
       "Zotero-API-Key": apiKey,
       "Zotero-API-Version": "3"
-    }
-  });
+    }, signal: AbortSignal.timeout(15000) });
 
   const text = await r.text();
   if (!r.ok) {

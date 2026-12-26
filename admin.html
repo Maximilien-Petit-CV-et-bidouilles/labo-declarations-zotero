@@ -116,8 +116,9 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <nav class="topnav" aria-label="Navigation principale">
@@ -132,11 +133,11 @@
     <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main>
+  <main id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
       <h1>Back-office — HAL &amp; <em>Communication</em></h1>
-      <p class="sh-desc">Marquez ici les demandes HAL et Communication comme traitées. Les demandes elles-mêmes se déclarent depuis les pages Publication et Conférence. Connexion requise (Netlify Identity) ; la page Suivi affiche un changement environ une minute après.</p>
+      <p class="sh-desc">Marquez ici les demandes HAL et Communication comme traitées. Les demandes elles-mêmes se déclarent depuis les pages Publication et Conférence. Connexion requise (Netlify Identity) ; la page Suivi affiche un changement environ une minute après.</p>
       <div class="sh-rule"></div>
     </div>
 
@@ -184,7 +185,7 @@
             </select></div>
           <div><label class="sr" for="filterDdrs">Thème DDRS</label>
             <select id="filterDdrs" style="width:100%">
-              <option value="all">Thème DDRS : tous</option>
+              <option value="all">Thème DDRS : tous</option>
               <option value="todo">DDRS à valider</option>
               <option value="on">DDRS (confirmé ou suggéré)</option>
               <option value="confirmed">DDRS confirmé</option>

@@ -43,8 +43,9 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body class="layout-wide">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
   <nav class="topnav" aria-label="Navigation principale">
     <a href="/index.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
@@ -58,7 +59,7 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main class="home" id="contenu">
+  <main class="home" id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · <span>Production scientifique</span></p>
       <h1>Déclarer, déposer, <em>suivre</em></h1>
@@ -66,19 +67,19 @@
       <div class="sh-rule"></div>
     </div>
 
-    <p class="note"><strong>Brouillon à faire valider</strong> avant mise en ligne officielle : les passages surlignés sont à compléter ou à confirmer avec la direction du laboratoire.</p>
+    <p class="note"><strong>Brouillon à faire valider</strong> avant mise en ligne officielle : les passages surlignés sont à compléter ou à confirmer avec la direction du laboratoire.</p>
 
     <div class="intro-grid">
       <div>
         <p class="lead">Les chercheur·e·s du laboratoire déclarent ici leurs publications. Chaque déclaration est enregistrée dans une bibliothèque Zotero commune, et l’équipe s’appuie dessus pour les déposer dans HAL et pour les relayer, quand c’est demandé, dans la communication du laboratoire.</p>
         <p>Les pages de suivi permettent ensuite de voir ce qui est déposé et ce qui reste à faire, de visualiser les collaborations entre chercheurs, et de repérer ce qu’il faut corriger avant le dépôt.</p>
-        <p><mark class="todo">[À COMPLÉTER : nom officiel du laboratoire, tutelles, direction, et une phrase sur le contexte (évaluation HCERES, politique de science ouverte…)]</mark></p>
+        <p><mark class="todo">[À COMPLÉTER : nom officiel du laboratoire, tutelles, direction, et une phrase sur le contexte (évaluation HCERES, politique de science ouverte…)]</mark></p>
       </div>
       <aside class="aside" aria-label="L’essentiel">
         <strong>L’essentiel</strong>
         <ul>
           <li>Déclarer une publication ne demande <strong style="display:inline">pas de compte</strong>.</li>
-          <li>Le suivi est <strong style="display:inline">public</strong> et n’affiche pas les adresses e-mail.</li>
+          <li>Le suivi est <strong style="display:inline">public</strong> et n’affiche ni adresse e-mail ni nom de déclarant.</li>
           <li>Les outils d’administration demandent une <strong style="display:inline">connexion</strong>.</li>
         </ul>
       </aside>
@@ -97,7 +98,7 @@
     <p class="section-note">Pour la direction, les responsables d’axe et toute personne qui prépare un bilan ou une évaluation.</p>
     <div class="cards">
       <section class="card"><h3>Suivi</h3><p>État de chaque publication dans HAL et dans la communication, filtres par année, axe, type et rang FNEGE de la revue, export CSV.</p><a class="go" href="/suivi.html">Ouvrir le suivi →</a></section>
-      <section class="card"><h3>Collaborations</h3><p>Réseau des publications cosignées entre membres du laboratoire : plus un lien est épais, plus ils ont publié ensemble.</p><a class="go" href="/collaborations.html">Voir les collaborations →</a></section>
+      <section class="card"><h3>Collaborations</h3><p>Réseau des publications cosignées entre membres du laboratoire : plus un lien est épais, plus ils ont publié ensemble.</p><a class="go" href="/collaborations.html">Voir les collaborations →</a></section>
       <section class="card"><h3>Contrôle qualité</h3><p>Repère ce qui manque ou pose problème dans les notices Zotero avant l’export vers X2HAL, pour les corriger avant le dépôt.</p><a class="go" href="/controle.html">Lancer un contrôle →</a></section>
       <section class="card"><h3>Fiche chercheur</h3><p>Les publications d’un chercheur, leur statut dans HAL et celles qui restent à déposer, sur une seule page.</p><a class="go" href="/chercheur.html">Choisir un chercheur →</a></section>
     </div>
@@ -119,11 +120,11 @@
     </ol>
 
     <h2>Questions fréquentes</h2>
-    <details class="faq"><summary>Faut-il un compte pour déclarer une publication ?</summary><p>Non, les formulaires de déclaration, l’import, le CV et les pages de suivi sont ouverts. Seuls le back-office, les publications à examiner et le journal demandent une connexion.</p></details>
-    <details class="faq"><summary>Que devient ma déclaration ?</summary><p>Elle devient une notice dans la bibliothèque Zotero du laboratoire. Si vous avez demandé un dépôt dans HAL ou un relais dans la communication, l’équipe le traite ; l’état apparaît ensuite dans le Suivi.</p></details>
-    <details class="faq"><summary>Mon adresse e-mail est-elle visible ?</summary><p>Elle est conservée avec la notice pour que l’équipe puisse vous recontacter, mais elle n’apparaît pas sur les pages publiques. Voir la page <a href="/confidentialite.html">Confidentialité</a>.</p></details>
-    <details class="faq"><summary>Que signifie le rang FNEGE affiché dans le Suivi ?</summary><p>C’est le rang de la revue dans le classement FNEGE (édition 2025, ou édition en vigueur à la date de publication selon le choix). Il qualifie la revue, pas la qualité de chaque article.</p></details>
-    <details class="faq"><summary>J’ai trouvé une erreur, ou une publication manque.</summary><p>Corrigez ou complétez-la en la déclarant à nouveau si elle est absente, ou écrivez à <a href="mailto:maximilien.petit@uvsq.fr">l’adresse de contact</a> en indiquant la publication concernée. <mark class="todo">[À COMPLÉTER : procédure de correction, si elle diffère]</mark></p></details>
+    <details class="faq"><summary>Faut-il un compte pour déclarer une publication ?</summary><p>Non, les formulaires de déclaration, l’import, le CV et les pages de suivi sont ouverts. Seuls le back-office, les publications à examiner et le journal demandent une connexion.</p></details>
+    <details class="faq"><summary>Que devient ma déclaration ?</summary><p>Elle devient une notice dans la bibliothèque Zotero du laboratoire. Si vous avez demandé un dépôt dans HAL ou un relais dans la communication, l’équipe le traite ; l’état apparaît ensuite dans le Suivi.</p></details>
+    <details class="faq"><summary>Mon adresse e-mail est-elle visible ?</summary><p>Elle est conservée avec la notice pour que l’équipe puisse vous recontacter, mais elle n’apparaît pas sur les pages publiques. Voir la page <a href="/confidentialite.html">Confidentialité</a>.</p></details>
+    <details class="faq"><summary>Que signifie le rang FNEGE affiché dans le Suivi ?</summary><p>C’est le rang de la revue dans le classement FNEGE (édition 2025, ou édition en vigueur à la date de publication selon le choix). Il qualifie la revue, pas la qualité de chaque article.</p></details>
+    <details class="faq"><summary>J’ai trouvé une erreur, ou une publication manque.</summary><p>Corrigez ou complétez-la en la déclarant à nouveau si elle est absente, ou écrivez à <a href="mailto:maximilien.petit@uvsq.fr">l’adresse de contact</a> en indiquant la publication concernée. <mark class="todo">[À COMPLÉTER : procédure de correction, si elle diffère]</mark></p></details>
   </main>
 
   <footer class="site-footer">

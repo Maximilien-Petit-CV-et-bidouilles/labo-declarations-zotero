@@ -27,13 +27,14 @@ Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 
 | `HAL_COLLECTION` | collection HAL du laboratoire |
 | `OPF_API_KEY` | clé Open Policy Finder (ex-Sherpa) |
 | `ADMIN_EMAILS` | optionnelle : adresses autorisées sur le back-office (séparées par des virgules). Sans elle, tout compte Identity connecté est accepté |
+| `OPENALEX_MAILTO` | optionnelle : adresse de contact transmise à OpenAlex (accès « poli »). Sans elle, la requête est envoyée sans adresse |
 
 Ne jamais enregistrer ces valeurs dans le dépôt.
 
 ## Points d'attention
 
 - Le back-office repose sur Netlify Identity : vérifier « Invite only » (Project configuration → Identity → Registration preferences). Le module `netlify-identity-widget` est déprécié par Netlify ; une migration vers `@netlify/identity` est à prévoir.
-- Le champ Extra de Zotero contient le bloc `[DLAB]…[/DLAB]` (demandes, axes, dates de traitement) et la ligne `Declarant:` (adresse e-mail, jamais exposée publiquement).
+- Le champ Extra de Zotero contient le bloc `[DLAB]…[/DLAB]` (demandes, axes, dates de traitement) et la ligne `Declarant:` (nom du déclarant, choisi dans la liste ou saisi librement ; aucune adresse e-mail n'est enregistrée ; non exposé par la page Suivi).
 - Les écritures Zotero utilisent `If-Unmodified-Since-Version` : un conflit renvoie une erreur 409 et la page recharge la liste.
 - En-têtes de sécurité : voir `_headers`. La politique CSP est en mode « report-only » : vérifier la console du navigateur (page Admin, connexion) avant de passer à `Content-Security-Policy`.
 - La page Admin permet de télécharger une sauvegarde JSON de toute la bibliothèque. À faire régulièrement.

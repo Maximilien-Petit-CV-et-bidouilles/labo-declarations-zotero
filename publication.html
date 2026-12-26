@@ -542,8 +542,9 @@
 <body class="layout-narrow">
 
   <!-- BANDEAU INSTITUTIONNEL -->
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <!-- NAVIGATION -->
@@ -559,13 +560,13 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main class="wrapper" id="contenu">
+  <main class="wrapper" id="contenu" tabindex="-1">
 
     <!-- EN-TÊTE -->
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Déclarations</span></p>
       <h1>Déclarer une <em>publication</em></h1>
-      <p class="page-desc">Renseignez les informations bibliographiques de votre publication. Les données sont transmises automatiquement à la base Zotero du laboratoire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc">Renseignez les informations bibliographiques de votre publication. Les données sont transmises automatiquement à la base Zotero du laboratoire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
@@ -600,7 +601,7 @@
             <option value="bookSection">Chapitre d'ouvrage</option>
             <option value="book">Livre (ouvrage)</option>
           </select>
-          <span class="small-muted" style="display:block;margin-top:5px">Pour une communication (colloque, congrès, journée d’étude), utilisez la page « Conférence ».</span>
+          <span class="small-muted" style="display:block;margin-top:5px">Pour une communication (colloque, congrès, journée d’étude), utilisez la page « Conférence ».</span>
         </label>
 
         <label id="doi-wrap">
@@ -745,7 +746,7 @@
 
         <div class="two-cols">
           <label>
-            <span>Qui déclare cette publication ? *</span>
+            <span>Qui déclare cette publication ? *</span>
             <select name="declarant" id="declarant" aria-required="true">
               <option value="">— Choisir —</option>
             </select>
@@ -759,7 +760,7 @@
 
           <div class="two-cols">
             <label>
-              <span>Souhaitez-vous la création d'une notice sur HAL ? *</span>
+              <span>Souhaitez-vous la création d'une notice sur HAL ? *</span>
               <select name="optHal" aria-required="true">
                 <option value="">— Choisir —</option>
                 <option value="yes">Oui</option>
@@ -767,7 +768,7 @@
               </select>
             </label>
             <label>
-              <span>Souhaitez-vous une communication (newsletter + réseaux sociaux) ? *</span>
+              <span>Souhaitez-vous une communication (newsletter + réseaux sociaux) ? *</span>
               <select name="optComms" aria-required="true">
                 <option value="">— Choisir —</option>
                 <option value="yes">Oui</option>
@@ -777,7 +778,7 @@
           </div>
 
           <label>
-            <span>Déjà déposée sur HAL ? Identifiant ou lien (facultatif)</span>
+            <span>Déjà déposée sur HAL ? Identifiant ou lien (facultatif)</span>
             <input name="halId" placeholder="hal-01234567 ou https://hal.science/hal-01234567" autocomplete="off">
           </label>
 

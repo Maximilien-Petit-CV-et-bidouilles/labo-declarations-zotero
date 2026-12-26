@@ -90,7 +90,7 @@ async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, t
 
   let r, text;
   for (let attempt = 0; attempt < 3; attempt++) {
-    r = await fetch(url.toString(), { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" } });
+    r = await fetch(url.toString(), { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(15000) });
     text = await r.text();
     if (r.ok || (r.status !== 429 && r.status < 500)) break;
     const wait = Math.min(5, parseInt(r.headers.get("Retry-After") || r.headers.get("Backoff") || "1", 10) || 1);

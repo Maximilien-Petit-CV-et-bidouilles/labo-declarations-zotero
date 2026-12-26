@@ -50,7 +50,8 @@ body.tool #name { font-family: 'Playfair Display', Georgia, serif; font-size: 1.
 body.tool .sh-head + .bar, body.tool .sh-head + .toolbar { margin-top: 0; }
 
 /* ── menu : défilement horizontal sur mobile, sans barre, avec indice de suite ── */
-.topnav { scrollbar-width: none; }
+.topnav { scrollbar-width: none; overflow-x: auto; }
+.topnav a { flex: 0 0 auto; }
 .topnav::-webkit-scrollbar { display: none; }
 @media (max-width: 740px) {
   .topnav.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
@@ -75,3 +76,18 @@ body .institution-bar .brand img { height: 48px; width: auto; display: block; }
 .site-footer a:hover { color: var(--sh-accent); }
 @media (max-width: 740px) { .site-footer { padding: 18px 16px 22px; } }
 @media print { .site-footer { display: none; } }
+
+/* ── lien d'évitement : premier arrêt de tabulation, visible au focus seulement ── */
+.skip-link { position: absolute; left: 8px; top: -64px; z-index: 1000; background: #fff; color: var(--sh-accent); padding: 10px 14px; border: 2px solid var(--sh-focus); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }
+
+/* ── contraste des composants (bordures de champs ≥ 3:1) et numéro de section ── */
+.f-section-num { color: #80766a; }
+main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), main select, main textarea { border-color: #7d7364; }
+body.tool select, body.tool input[type=text], body.tool input[type=search] { border-color: #7d7364; }
+body.tool .ghost, body.tool .bar > button, body.tool .toolbar > button, body.tool #x2hal { border-color: #7d7364; }
+
+/* ── état de chargement / erreur annoncé (Suivi) ── */
+.load-error { margin: 14px 0; padding: 12px 16px; border: 1px solid #c94057; background: #f5e8eb; color: #6d1421; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.load-error[hidden] { display: none; }

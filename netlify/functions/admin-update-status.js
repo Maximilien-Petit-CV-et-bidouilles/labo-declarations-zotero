@@ -67,7 +67,7 @@ exports.handler = async (event, context) => {
     const itemUrl = `https://api.zotero.org/${libraryType}/${libraryId}/items/${key}`;
     const headers = { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" };
 
-    const getRes = await fetch(itemUrl, { headers });
+    const getRes = await fetch(itemUrl, { headers, signal: AbortSignal.timeout(12000) });
     const getRaw = await getRes.text();
     if (!getRes.ok) return zoteroError("lecture", getRes.status, getRaw);
 
@@ -90,8 +90,7 @@ exports.handler = async (event, context) => {
     const putRes = await fetch(itemUrl, {
       method: "PUT",
       headers: { ...headers, "Content-Type": "application/json", "If-Unmodified-Since-Version": String(version) },
-      body: JSON.stringify(item.data)
-    });
+      body: JSON.stringify(item.data), signal: AbortSignal.timeout(12000) });
     const putText = await putRes.text();
     if (!putRes.ok) return zoteroError("écriture", putRes.status, putText);
 

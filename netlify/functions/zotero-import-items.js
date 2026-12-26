@@ -45,8 +45,7 @@ exports.handler = async (event) => {
       const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Zotero-API-Key": apiKey, "Zotero-API-Version": "3", "Zotero-Write-Token": token },
-        body: JSON.stringify(toSend),
-      });
+        body: JSON.stringify(toSend), signal: AbortSignal.timeout(20000) });
       const raw = await r.text();
       let body = null; try { body = JSON.parse(raw); } catch (_) {}
       if (r.status === 412) return text(409, "Ce paquet a déjà été envoyé : ses notices existent probablement dans Zotero. Rechargez le fichier pour revérifier les doublons.");

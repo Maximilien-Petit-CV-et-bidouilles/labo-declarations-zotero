@@ -571,7 +571,7 @@
     .t-detail a { color: var(--accent); }
     progress { width: 100%; height: 14px; accent-color: var(--accent); margin: 10px 0; }
     .status { font-size: .88rem; white-space: pre-wrap; margin-top: 10px; }
-    .status.ok { color: #1a6b3c; font-weight: 600; } .status.err { color: var(--accent); font-weight: 600; }
+    .status.ok { color: #1a6b3c; font-weight: 600; } .status.err { color: var(--accent); font-weight: 600; } .status.warn { color: #7a5200; font-weight: 600; }
     .field-error { display: block; color: var(--accent); font-size: .78rem; font-weight: 600; margin-top: 4px; }
     .field-error:empty { display: none; }
     input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--accent); background: #fdf3f4; }
@@ -596,8 +596,9 @@
 
 <body class="layout-wide">
 
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <nav class="topnav" aria-label="Navigation principale">
@@ -612,12 +613,12 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main class="wrapper" id="contenu">
+  <main class="wrapper" id="contenu" tabindex="-1">
 
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Import par lot</span></p>
       <h1>Importer des <em>publications</em></h1>
-      <p class="page-desc">Pour les utilisateurs avertis : chargez un fichier CSV ou BibTeX, vérifiez l'aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n'est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc">Pour les utilisateurs avertis : chargez un fichier CSV ou BibTeX, vérifiez l'aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n'est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
@@ -629,7 +630,7 @@
           <span>Fichier CSV ou BibTeX</span>
           <input type="file" id="file" accept=".csv,.bib,.bibtex,.txt,text/csv,text/plain">
         </label>
-        <p class="or">ou collez le contenu (BibTeX, CSV, ou une liste d'identifiants HAL, un par ligne) :</p>
+        <p class="or">ou collez le contenu (BibTeX, CSV, ou une liste d'identifiants HAL, un par ligne) :</p>
         <label>
           <span class="sr-only">Contenu collé</span>
           <textarea id="paste" class="paste" rows="4" placeholder="@article{cle, title = {…}, author = {Dupont, Marie and …}, …}"></textarea>
@@ -643,9 +644,9 @@
         <details class="help">
           <summary>Formats acceptés</summary>
           <ul>
-            <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
-            <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
-            <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d'identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Seuls articles, ouvrages et chapitres sont repris.</li>
+            <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
+            <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
+            <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d'identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Seuls articles, ouvrages et chapitres sont repris.</li>
             <li>500 lignes au plus par fichier.</li>
           </ul>
         </details>
@@ -658,18 +659,18 @@
         <div class="f-section-head"><span class="f-section-num">II.</span><span class="f-section-title" id="h-set">Réglages communs au lot</span></div>
         <div class="two-cols">
           <label>
-            <span>Qui importe ? *</span>
+            <span>Qui importe ? *</span>
             <select id="declarant" aria-required="true"><option value="">— Choisir —</option></select>
           </label>
           <label id="declarantOtherWrap" hidden><span>Votre nom *</span><input id="declarantOther" autocomplete="name"></label>
         </div>
         <div class="two-cols">
           <label>
-            <span>Création d'une notice sur HAL souhaitée ? *</span>
+            <span>Création d'une notice sur HAL souhaitée ? *</span>
             <select id="optHal" aria-required="true"><option value="">— Choisir —</option><option value="yes">Oui</option><option value="no">Non</option></select>
           </label>
           <label>
-            <span>Communication (newsletter + réseaux sociaux) souhaitée ? *</span>
+            <span>Communication (newsletter + réseaux sociaux) souhaitée ? *</span>
             <select id="optComms" aria-required="true"><option value="">— Choisir —</option><option value="yes">Oui</option><option value="no">Non</option></select>
           </label>
         </div>
@@ -691,7 +692,7 @@
         <div class="f-section-head"><span class="f-section-num">III.</span><span class="f-section-title" id="h-prev">Aperçu et sélection</span></div>
         <div class="chips" id="chips"></div>
         <div id="dup-warn" class="status err" role="alert" hidden>
-          <span>La liste des notices existantes n’a pas pu être lue : les doublons ne sont pas vérifiés.</span>
+          <span>La liste des notices existantes n’a pas pu être lue : les doublons ne sont pas vérifiés.</span>
           <button type="button" class="btn-secondary" id="dup-retry">Relancer la vérification</button>
         </div>
         <div class="tools">

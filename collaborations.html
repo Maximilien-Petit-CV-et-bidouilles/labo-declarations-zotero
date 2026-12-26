@@ -87,8 +87,9 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <nav class="topnav" aria-label="Navigation principale">
@@ -103,11 +104,11 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main>
+  <main id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Collaborations</span></p>
-      <h1>Qui collabore <em>avec qui ?</em></h1>
-      <p class="sh-desc">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. Les coauteurs extérieurs au laboratoire n’apparaissent pas.</p>
+      <h1>Qui collabore <em>avec qui ?</em></h1>
+      <p class="sh-desc">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. Les coauteurs extérieurs au laboratoire n’apparaissent pas.</p>
       <div class="sh-rule"></div>
     </div>
 
@@ -123,7 +124,7 @@
       <h2 id="h-net">Réseau</h2>
       <p class="hint">Faites défiler le schéma horizontalement, ou choisissez un chercheur dans la liste plus bas.</p>
       <div class="netwrap"><svg id="svg" viewBox="0 0 900 900" role="group" aria-label="Réseau de collaborations entre chercheurs du laboratoire"></svg></div>
-      <p class="muted" style="margin-top:6px">Cliquez, touchez ou appuyez sur Entrée sur un nom pour le sélectionner ; Échap retire la sélection.</p>
+      <p class="muted" style="margin-top:6px">Cliquez, touchez ou appuyez sur Entrée sur un nom pour le sélectionner ; Échap retire la sélection.</p>
     </section>
 
     <section aria-labelledby="h-det">

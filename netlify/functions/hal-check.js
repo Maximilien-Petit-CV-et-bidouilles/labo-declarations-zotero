@@ -16,12 +16,17 @@ const json = (status, body, cache) => ({
 });
 
 const first = (v) => (Array.isArray(v) ? v[0] : v) || "";
+// l'adresse d'une notice HAL n'est relayée que si c'est un lien https vers HAL (jamais une chaîne arbitraire)
+const safeUri = (v) => {
+  try { const u = new URL(String(v || "")); return u.protocol === "https:" && /(^|\.)(hal\.science|archives-ouvertes\.fr|ccsd\.cnrs\.fr|hal\.[a-z0-9-]+\.fr|theses\.hal\.science)$/.test(u.hostname) && !/[\s"'<>]/.test(u.href) ? u.href : ""; } catch (_) { return ""; }
+};
+const safeYear = (v) => { const n = Number.parseInt(first(v), 10); return Number.isInteger(n) && n > 1000 && n < 3000 ? n : null; };
 const slim = (d) => ({
   id: d.halId_s || "",
-  uri: d.uri_s || "",
+  uri: safeUri(d.uri_s),
   doi: String(first(d.doiId_s)).toLowerCase(),
   title: first(d.title_s),
-  year: d.producedDateY_i || null,
+  year: safeYear(d.producedDateY_i),
   type: d.docType_s || "",
   authors: [].concat(d.authLastName_s || []).map((x) => String(x)).slice(0, 40),
   inColl: [].concat(d.collCode_s || []).some((c) => String(c).toUpperCase() === COLLECTION.toUpperCase()),
@@ -29,7 +34,7 @@ const slim = (d) => ({
 
 async function query(path, params) {
   const url = API + path + "?" + new URLSearchParams({ wt: "json", fl: FL, ...params });
-  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) });
   if (!r.ok) throw new Error("HAL " + r.status);
   const j = await r.json();
   return { docs: (j.response?.docs || []).map(slim), total: j.response?.numFound || 0 };
@@ -77,7 +82,7 @@ async function lookup(items) {
       try {
         const { docs } = await query("", { q: 'title_t:"' + phrase + '"~2', rows: "3" });
         if (docs.length) out[it.k] = { via: "title", candidates: docs };
-      } catch (e) { /* le client classera en « non vérifié » ou « à déposer » */ }
+      } catch (e) { out[it.k] = { via: "error" }; }   // HAL n'a pas répondu : on le signale (le client affichera « non vérifiée », jamais « à déposer »)
     }));
   }
   return out;

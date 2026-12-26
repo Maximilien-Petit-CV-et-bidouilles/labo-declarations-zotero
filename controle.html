@@ -660,8 +660,9 @@
 </head>
 <body class="layout-wide tool">
   <!-- BANDEAU INSTITUTIONNEL -->
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <!-- NAVIGATION -->
@@ -676,7 +677,7 @@
     <a href="/controle.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
-  <main>
+  <main id="contenu" tabindex="-1">
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Contrôle qualité</span></p>
       <h1>Contrôle qualité <em>avant dépôt</em></h1>
@@ -728,7 +729,7 @@
 
     $('csv').addEventListener('click', () => {
       // une cellule commençant par = + - @ serait exécutée comme une formule par Excel : on la neutralise
-      const q = v => { let t = String(v || '').replace(/\r?\n/g, ' '); if (/^[=+\-@\t]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+      const q = v => { let t = String(v || '').replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t]/.test(t.trimStart())) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
       const rows = [['Gravité', 'Problème', 'Titre', 'Année', 'Auteurs', 'Détail', 'Lien Zotero']];
       RESULT.forEach(r => r.codes.forEach(c => rows.push([SEVLAB[QC.PROBLEMS[c.code].sev], QC.PROBLEMS[c.code].label, r.it.title, QC.yearOf(r.it), r.it.creatorsText,
         c.detail + (c.links && c.links.length ? ' (' + c.links.map(l => l.url).join(' ; ') + ')' : ''), r.it.zoteroUrl])));

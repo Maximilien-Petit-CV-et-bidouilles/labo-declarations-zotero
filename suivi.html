@@ -670,8 +670,9 @@
 <body class="layout-wide tool">
 
   <!-- BANDEAU INSTITUTIONNEL -->
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
 
   <!-- NAVIGATION -->
@@ -687,7 +688,7 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main class="wrap" id="contenu">
+  <main class="wrap" id="contenu" tabindex="-1">
 
     <!-- EN-TÊTE -->
     <div class="page-head">
@@ -715,7 +716,7 @@
 
       <div class="controls-inner">
         <div class="controls">
-          <input id="q" type="search" placeholder="Rechercher (titre, auteur, revue, axes, DOI…)" />
+          <input id="q" type="search" aria-label="Rechercher dans les publications" placeholder="Rechercher (titre, auteur, revue, axes, DOI…)" />
           <select id="filterType" aria-label="Type de publication">
             <option value="all">Tous types</option>
             <option value="book">Livres</option>
@@ -751,8 +752,10 @@
             <option value="all">Toutes années</option>
           </select>
           <select id="filterDdrs" aria-label="Thème DDRS">
-            <option value="all">Thème DDRS : tous</option>
+            <option value="all">Thème DDRS : tous</option>
             <option value="yes">Avec thème DDRS</option>
+            <option value="conf">Thème DDRS confirmé</option>
+            <option value="sugg">Thème DDRS suggéré (à confirmer)</option>
             <option value="no">Sans thème DDRS</option>
           </select>
           <select id="filterFnege" aria-label="Rang FNEGE de la revue (articles)">
@@ -767,12 +770,14 @@
             <option value="AMB">Revue à vérifier</option>
           </select>
           <select id="fnegeEd" aria-label="Édition du classement FNEGE à appliquer">
-            <option value="latest">FNEGE : édition 2025</option>
-            <option value="year">FNEGE : édition à la date de publication</option>
+            <option value="latest">FNEGE : édition 2025</option>
+            <option value="year">FNEGE : édition à la date de publication</option>
           </select>
         </div>
 
         <div class="statusline" id="msg"></div>
+        <div class="load-error" id="loadError" role="alert" hidden><span id="loadErrorText"></span> <button type="button" class="ghost" id="retry">Réessayer</button></div>
+        <div class="visually-hidden" id="liveStatus" role="status" aria-live="polite"></div>
       </div>
 
       <div class="stats-grid">
@@ -813,7 +818,7 @@
             <th style="width:220px">Auteur(s)</th>
             <th style="width:110px">Rang FNEGE</th>
             <th style="width:130px">HAL</th>
-            <th style="width:140px">Sur HAL ?</th>
+            <th style="width:140px">Sur HAL ?</th>
             <th style="width:150px">Communication</th>
             <th style="width:130px">Statut</th>
           </tr>
@@ -876,7 +881,7 @@
 
     <details class="fold" id="foldWords"><summary>Mots-clés des titres</summary>
       <div style="padding:0 24px 18px">
-        <p class="muted" style="font-size:.88rem">Taille : fréquence. Couleur : du plus ancien (gris) au plus récent (bordeaux). Suit les filtres ci-dessus. Cliquez sur un mot pour voir les publications.</p>
+        <p class="muted" style="font-size:.88rem">Taille : fréquence. Couleur : du plus ancien (gris) au plus récent (bordeaux). Suit les filtres ci-dessus. Cliquez sur un mot pour voir les publications.</p>
         <div id="cloud" class="cloud" aria-live="polite"></div>
         <div id="wordList"></div>
       </div>
@@ -892,7 +897,7 @@
           </div>
         </div>
         <div class="researcher-search">
-          <input id="researcherQ" type="search" placeholder="Ex. Aline Lemeur, Szostak, Rouet…" autocomplete="off" />
+          <input id="researcherQ" type="search" aria-label="Rechercher un chercheur" placeholder="Ex. Aline Lemeur, Szostak, Rouet…" autocomplete="off" />
           <button class="ghost" id="researcherClear" type="button">Effacer</button>
         </div>
         <div id="researcherResults" class="researcher-results">
@@ -1065,7 +1070,7 @@
       const h = HAL.get(it.key); if (!h) return '<span class="muted">…</span>';
       const l = HalStatus.LABELS[h.s];
       const tag = `<span class="tag ${l.cls}">${l.txt}</span>`;
-      return /^https:\/\//.test(h.url || '') ? `<a href="${h.url}" target="_blank" rel="noopener">${tag}</a>` : tag;
+      return /^https:\/\//.test(h.url || '') ? `<a href="${escapeHtml(h.url)}" target="_blank" rel="noopener">${tag}</a>` : tag;
     }
     function requestTag(wanted, done){
       if (done === 'yes') return { txt:'Fait', cls:'ok' };
@@ -1258,7 +1263,9 @@
 
         if (fHal !== 'all' && (HAL.get(it.key)?.s || '') !== fHal) return false;
         if (fFn !== 'all' && (it.fnr ? it.fnr.code : '') !== fFn) return false;
-        if (fDd !== 'all' && (it.dd.on ? 'yes' : 'no') !== fDd) return false;
+        if (fDd === 'conf' && !(it.dd.on && it.dd.manual)) return false;
+        if (fDd === 'sugg' && !(it.dd.on && !it.dd.manual)) return false;
+        if ((fDd === 'yes' || fDd === 'no') && (it.dd.on ? 'yes' : 'no') !== fDd) return false;
         const wanted = { needsAction:'À traiter', done:'Traité', none:'Non demandé' }[fNeeds];
         if (wanted && st.txt !== wanted) return false;
         if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
@@ -1293,8 +1300,9 @@
       $('fnegeEdLabel').textContent = fnegeMode() === 'year' ? 'édition en vigueur à la date de publication (2019, 2022 ou 2025)' : 'édition 2025';
       document.querySelectorAll('.fstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.fn === fFn));
 
-      { const nd = base.filter(it => it.dd.on).length, o = $('filterDdrs').options;
-        o[1].textContent = `Avec thème DDRS (${nd})`; o[2].textContent = `Sans thème DDRS (${base.length - nd})`; }
+      { const nd = base.filter(it => it.dd.on).length, nc = base.filter(it => it.dd.on && it.dd.manual).length, o = $('filterDdrs').options;
+        o[1].textContent = `Avec thème DDRS (${nd})`; o[2].textContent = `Thème DDRS confirmé (${nc})`;
+        o[3].textContent = `Thème DDRS suggéré, à confirmer (${nd - nc})`; o[4].textContent = `Sans thème DDRS (${base.length - nd})`; }
 
       drawChartsIfOpen();
       drawWordsIfOpen();
@@ -1308,6 +1316,8 @@
 
       // changement de filtre : retour page 1 ; mise à jour des statuts HAL : on reste sur la page courante
       setPage(opts && opts.keepPage === true ? PAGE : 1);
+      $('rows').removeAttribute('aria-busy');
+      $('liveStatus').textContent = VIEW.length ? `${VIEW.length} publication${VIEW.length > 1 ? 's' : ''} affichée${VIEW.length > 1 ? 's' : ''}.` : 'Aucun résultat avec ces filtres.';
     }
 
     function renderTable(){
@@ -1329,7 +1339,7 @@
 
         const title = it.title || '(sans titre)';
         const titleHtml = it.zoteroUrl
-          ? `<a href="${it.zoteroUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>`
+          ? `<a href="${escapeHtml(it.zoteroUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>`
           : escapeHtml(title);
 
         let extraMini = '';
@@ -1441,8 +1451,18 @@
       fnegeApply();
     }
 
+    // erreur de chargement : annoncée aux lecteurs d'écran, un seul message, avec un bouton pour réessayer
+    function showLoadError(txt){
+      $('loadErrorText').textContent = txt;
+      $('loadError').hidden = false;
+      $('lastUpdate').textContent = 'Données non chargées';
+      $('rows').removeAttribute('aria-busy');
+      $('rows').innerHTML = `<tr><td colspan="9" class="muted">Aucune donnée à afficher.</td></tr>`;
+    }
+    $('retry').addEventListener('click', () => { $('loadError').hidden = true; load(true); });
     async function load(fresh){
       $('msg').textContent = '';
+      $('loadError').hidden = true;
       const saved = fresh ? null : readSaved();
       if (saved) {
         ingest(saved);
@@ -1450,6 +1470,7 @@
         $('lastUpdate').textContent = `Données du ${ts0.toLocaleString('fr-FR')} — mise à jour en cours…`;
         render();
       } else {
+        $('rows').setAttribute('aria-busy', 'true');
         $('rows').innerHTML = `<tr><td colspan="9"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
       }
 
@@ -1459,8 +1480,7 @@
 
         if (!r.ok) {
           if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (erreur serveur)'); startHal(false); return; }
-          $('msg').textContent = 'Erreur de chargement.';
-          $('rows').innerHTML = `<tr><td colspan="9" class="muted">Erreur côté serveur.</td></tr>`;
+          showLoadError('Les données n\'ont pas pu être chargées : le serveur a renvoyé une erreur.');
           return;
         }
 
@@ -1475,8 +1495,7 @@
       } catch(err){
         console.error(err);
         if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (réseau)'); startHal(false); return; }
-        $('msg').textContent = 'Erreur réseau.';
-        $('rows').innerHTML = `<tr><td colspan="9" class="muted">Impossible de charger les données.</td></tr>`;
+        showLoadError('Les données n\'ont pas pu être chargées : vérifiez votre connexion.');
       }
     }
 
@@ -1549,8 +1568,8 @@
     chartsFold.addEventListener('toggle', drawChartsIfOpen);
     // Export CSV de toute la sélection (pas seulement la page affichée). Séparateur « ; » + BOM : s'ouvre directement dans Excel en français.
     function csvCell(v){
-      let t = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
-      if (/^[=+\-@\t]/.test(t)) t = "'" + t;   // neutralise les formules Excel
+      let t = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ');
+      if (/^[=+\-@\t]/.test(t.trimStart()) ) t = "'" + t;   // neutralise les formules Excel (y compris derrière des espaces)
       return /[";]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
     }
     function buildCsv(items){
