@@ -1,554 +1,54 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <title>LAREQUOI — Déclarations</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAREQUOI — Déclaration et suivi des publications</title>
+  <meta name="description" content="Site du laboratoire LAREQUOI pour déclarer ses publications et communications, les déposer dans HAL et suivre la production scientifique.">
   <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/fonts.css">
-
-  <style>
-    :root {
-      --bg:           #f7f5f1;        /* papier ivoire */
-      --page:         #ffffff;
-      --rule:         #d9d2c8;        /* trait sable */
-      --rule-dark:    #b8ae9e;
-      --text:         #1a1814;
-      --muted:        #6b6457;
-      --faint:        #70685d;
-      --accent:       #8b1a2a;        /* rouge bordeaux LAREQUOI */
-      --accent-light: #f5e8eb;
-      --accent-mid:   #c94057;
-      --ink:          #2c2620;
-      --field-bg:     #faf9f7;
-      --field-focus:  #fff;
-      --shadow:       0 2px 12px rgba(26,24,20,.07);
-      --shadow-lg:    0 8px 32px rgba(26,24,20,.1);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: 'Source Sans 3', Georgia, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      font-size: 15px;
-      line-height: 1.55;
-    }
-
-    /* ══════════════════════════════
-       BANDEAU INSTITUTIONNEL
-    ══════════════════════════════ */
-    .institution-bar {
-      background: var(--accent);
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 40px;
-      height: 44px;
-      font-size: .73rem;
-      font-weight: 600;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-    }
-
-    .institution-bar .labo-name {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-size: .78rem;
-      font-weight: 700;
-    }
-
-    .institution-bar .labo-name::before {
-      content: '';
-      display: block;
-      width: 22px;
-      height: 22px;
-      border: 2px solid rgba(255,255,255,.6);
-      border-radius: 3px;
-      background: rgba(255,255,255,.12);
-      flex-shrink: 0;
-    }
-
-    .institution-bar .tagline {
-      color: rgba(255,255,255,.65);
-      font-weight: 400;
-      font-size: .7rem;
-    }
-
-    /* ══════════════════════════════
-       TOPNAV
-    ══════════════════════════════ */
-    .topnav {
-      background: var(--page);
-      border-bottom: 1px solid var(--rule);
-      display: flex;
-      align-items: stretch;
-      padding: 0 40px;
-      gap: 0;
-      box-shadow: var(--shadow);
-    }
-
-    .topnav a {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 0 16px;
-      height: 46px;
-      font-size: .78rem;
-      font-weight: 600;
-      letter-spacing: .04em;
-      color: var(--muted);
-      text-decoration: none;
-      border-bottom: 2px solid transparent;
-      transition: color .15s, border-color .15s;
-      white-space: nowrap;
-    }
-
-    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
-    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
-
-    .topnav a .icon { font-size: .9rem; opacity: .8; }
-
-    /* ══════════════════════════════
-       LAYOUT
-    ══════════════════════════════ */
-    .wrapper {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 48px 32px 80px;
-    }
-
-    /* ══════════════════════════════
-       EN-TÊTE PAGE
-    ══════════════════════════════ */
-    .page-head {
-      margin-bottom: 40px;
-    }
-
-    .breadcrumb {
-      font-size: .72rem;
-      font-weight: 600;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--faint);
-      margin-bottom: 12px;
-    }
-
-    .breadcrumb span {
-      color: var(--accent);
-    }
-
-    h1 {
-      font-family: 'Playfair Display', Georgia, serif;
-      font-size: 2.4rem;
-      font-weight: 400;
-      line-height: 1.15;
-      color: var(--ink);
-      margin-bottom: 10px;
-    }
-
-    h1 em {
-      font-style: italic;
-      color: var(--accent);
-    }
-
-    .page-desc {
-      font-size: .9rem;
-      color: var(--muted);
-      font-weight: 300;
-      max-width: 580px;
-      line-height: 1.6;
-    }
-
-    .page-rule {
-      margin-top: 24px;
-      height: 1px;
-      background: linear-gradient(90deg, var(--accent) 60px, var(--rule) 60px);
-    }
-
-    .hint {
-      font-size: .82rem;
-      color: var(--faint);
-      margin-bottom: 24px;
-      font-style: italic;
-    }
-
-    /* ══════════════════════════════
-       FORMULAIRE PRINCIPAL
-    ══════════════════════════════ */
-    form {
-      background: var(--page);
-      border: 1px solid var(--rule);
-      border-radius: 2px;
-      box-shadow: var(--shadow-lg);
-    }
-
-    /* ── Sections du form ── */
-    .f-section {
-      padding: 28px 32px;
-      border-bottom: 1px solid var(--rule);
-    }
-
-    .f-section:last-of-type { border-bottom: none; }
-
-    .f-section-head {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-
-    .f-section-num {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.6rem;
-      font-weight: 400;
-      color: var(--rule-dark);
-      line-height: 1;
-      min-width: 28px;
-    }
-
-    .f-section-title {
-      font-size: .7rem;
-      font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    /* ── Labels & Inputs ── */
-    label {
-      display: block;
-      margin-bottom: 16px;
-      font-size: .84rem;
-      font-weight: 600;
-      color: var(--ink);
-    }
-
-    label span {
-      display: block;
-      margin-bottom: 5px;
-      letter-spacing: .01em;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      padding: 9px 12px;
-      background: var(--field-bg);
-      border: 1px solid var(--rule);
-      border-radius: 2px;
-      color: var(--text);
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: .9rem;
-      font-weight: 400;
-      transition: border-color .15s, background .15s, box-shadow .15s;
-      appearance: none;
-    }
-
-    input::placeholder, textarea::placeholder {
-      color: var(--faint);
-      font-weight: 300;
-    }
-
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      background: var(--field-focus);
-      border-color: var(--accent-mid);
-      box-shadow: 0 0 0 3px rgba(139,26,42,.08);
-    }
-
-    textarea { resize: vertical; }
-
-    select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23a09890' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 12px center;
-      padding-right: 34px;
-      cursor: pointer;
-    }
-
-    .two-cols {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 0 20px;
-    }
-
-    /* ── Auteurs ── */
-    .authors-label {
-      font-size: .7rem;
-      font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 12px;
-    }
-
-    /* Généré par JS */
-    .author-row {
-      background: var(--field-bg);
-      border: 1px solid var(--rule);
-      border-radius: 2px;
-      padding: 12px;
-      margin-bottom: 8px;
-      transition: border-color .15s;
-    }
-
-    .author-row:hover { border-color: var(--rule-dark); }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 14px;
-      border: 1px solid var(--rule-dark);
-      border-radius: 2px;
-      background: transparent;
-      color: var(--muted);
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: .76rem;
-      font-weight: 600;
-      letter-spacing: .05em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: all .15s;
-    }
-
-    .btn-secondary:hover {
-      background: var(--accent-light);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .small-muted { color: var(--faint); font-size: .78rem; font-style: italic; }
-
-    /* ── Bloc Options ── */
-    .opts-wrap {
-      background: var(--bg);
-      border: 1px solid var(--rule);
-      border-left: 3px solid var(--accent);
-      border-radius: 0 2px 2px 0;
-      padding: 20px 24px;
-      margin: 4px 0;
-    }
-
-    .opts-wrap h3 {
-      font-family: 'Playfair Display', serif;
-      font-size: 1rem;
-      font-weight: 400;
-      color: var(--ink);
-      margin-bottom: 4px;
-    }
-
-    .opts-wrap > p {
-      font-size: .8rem;
-      color: var(--faint);
-      font-style: italic;
-      margin-bottom: 18px;
-    }
-
-    /* ── Axes ── */
-    .checks {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .check {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 14px;
-      border: 1px solid var(--rule-dark);
-      border-radius: 2px;
-      background: var(--page);
-      font-family: 'Source Sans 3', sans-serif;
-      font-weight: 700;
-      font-size: .76rem;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      cursor: pointer;
-      user-select: none;
-      color: var(--muted);
-      transition: all .15s;
-    }
-
-    .check:hover {
-      border-color: var(--accent);
-      background: var(--accent-light);
-      color: var(--accent);
-    }
-
-    .check input {
-      width: 14px;
-      height: 14px;
-      margin: 0;
-      padding: 0;
-      accent-color: var(--accent);
-      background: none;
-      border: none;
-      box-shadow: none;
-    }
-
-    .check input:focus { border-color: transparent; box-shadow: none; }
-
-    /* ── DOI row ── */
-    .doi-row {
-      display: flex;
-      gap: 8px;
-      align-items: stretch;
-    }
-    .doi-row input { flex: 1; }
-
-    /* ── Submit row ── */
-    .submit-section {
-      padding: 24px 32px;
-      background: var(--bg);
-      border-top: 1px solid var(--rule);
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-
-    button[type="submit"] {
-      padding: 11px 28px;
-      background: var(--accent);
-      border: none;
-      border-radius: 2px;
-      color: #fff;
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: .82rem;
-      font-weight: 700;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: background .15s, box-shadow .15s;
-    }
-
-    button[type="submit"]:hover {
-      background: #6d1421;
-      box-shadow: 0 4px 14px rgba(139,26,42,.3);
-    }
-
-    button[type="submit"]:active { opacity: .88; }
-    button[type="submit"][disabled] { opacity: .45; cursor: default; }
-
-    .status {
-      font-size: .84rem;
-      font-style: italic;
-      white-space: pre-wrap;
-      min-height: 1.3em;
-      color: var(--muted);
-    }
-
-    .status.ok  { color: #1a6b3c; }
-    .status.err { color: var(--accent); font-style: normal; font-weight: 600; }
-
-    .form-footer {
-      padding: 14px 32px;
-      font-size: .75rem;
-      color: var(--faint);
-      font-style: italic;
-      border-top: 1px solid var(--rule);
-    }
-
-    /* ── Animations ── */
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    .institution-bar { animation: fadeIn .3s ease both; }
-    .topnav          { animation: fadeIn .3s ease .05s both; }
-    .page-head       { animation: fadeIn .35s ease .1s both; }
-    form             { animation: fadeIn .35s ease .15s both; }
-
-    /* ── Responsive ── */
-    @media (max-width: 680px) {
-      .institution-bar { padding: 0 16px; }
-      .institution-bar .tagline { display: none; }
-      .topnav { padding: 0 12px; overflow-x: auto; }
-      .wrapper { padding: 24px 16px 60px; }
-      h1 { font-size: 1.9rem; }
-      .f-section { padding: 20px 18px; }
-      .submit-section { padding: 18px; }
-    }
-
-    /* ── Accessibilité & ajouts (refonte du formulaire) ── */
-    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-    .hp { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
-    [hidden] { display: none !important; }
-    :focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
-    input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 0; }
-
-    .field-error { display: block; color: var(--accent); font-size: .78rem; font-weight: 600; margin-top: 4px; }
-    .field-error:empty { display: none; }
-    input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--accent); background: #fdf3f4; }
-
-    .author-row { display: flex; gap: 10px; align-items: flex-start; }
-    .author-row .author-fields { flex: 1; margin: 0; }
-    .author-row .row-actions { display: flex; gap: 4px; padding-top: 2px; }
-    .icon-btn { width: 32px; height: 36px; border: 1px solid var(--rule-dark); border-radius: 2px; background: transparent; color: var(--muted); font-size: .9rem; cursor: pointer; }
-    .icon-btn:hover:not(:disabled) { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
-    .icon-btn:disabled { opacity: .35; cursor: default; }
-    .author-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; }
-    .author-tools .inline-select { margin: 0; min-width: 220px; }
-    .author-tools select { font-size: .8rem; padding: 7px 34px 7px 12px; }
-    details.paste { margin-top: 12px; }
-    details.paste summary { cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--muted); padding: 4px 0; }
-    details.paste textarea { margin: 8px 0; }
-
-    .common-fields { margin-top: 8px; padding-top: 16px; border-top: 1px dashed var(--rule); }
-    .kw-hint.warn { color: var(--accent); font-style: normal; font-weight: 600; }
-
-    fieldset.axes-set { border: 0; margin-top: 20px; min-width: 0; }
-    fieldset.axes-set legend { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; padding: 0; }
-
-    .btn-secondary.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-secondary.strong:hover { background: #6d1421; color: #fff; }
-
-    .dup { padding: 0 32px 18px; }
-    .dup-inner { background: #fff8e6; border: 1px solid #e3c776; border-left: 4px solid #c08a00; padding: 14px 18px; border-radius: 2px; font-size: .88rem; }
-    .dup-title { font-weight: 700; margin-bottom: 6px; }
-    .dup-inner ul { margin: 0 0 8px 18px; }
-    .dup-hal { margin-top: 6px; }
-    .dup-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-
-    .done { background: var(--page); border: 1px solid var(--rule); border-left: 4px solid #1a6b3c; padding: 28px 32px; margin: 8px 0 24px; box-shadow: var(--shadow); }
-    .done h2 { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 1.5rem; margin-bottom: 10px; }
-    .done-title { font-weight: 600; font-size: 1.05rem; margin-bottom: 6px; }
-    .done-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-
-    /* Axes thématiques : l'état sélectionné doit se voir */
-    .check.is-checked { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .check.is-checked::before { content: "✓"; font-weight: 700; }
-    .check.is-checked:hover { background: #6d1421; color: #fff; }
-    .check input:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 2px; }
-
-    @media (max-width: 680px) {
-      .author-row { flex-direction: column; }
-      .dup { padding: 0 18px 14px; }
-      .done { padding: 20px 18px; }
-    }
-  </style>
+  <link rel="stylesheet" href="/assets/page.css">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <style>
+    main.home { max-width: 1160px; margin: 0 auto; padding: 48px 32px 40px; }
+    main.home h2 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.55rem; color: var(--ink); margin: 40px 0 6px; }
+    .lead { font-size: 1.08rem; max-width: 72ch; margin-bottom: 8px; }
+    .intro-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: start; margin-top: 8px; }
+    .aside { background: var(--page); border: 1px solid var(--rule); padding: 16px 18px; font-size: .92rem; }
+    .aside strong { display: block; margin-bottom: 4px; }
+    .aside ul { padding-left: 18px; margin: 6px 0 0; }
+    .aside li { margin-bottom: 4px; }
+    .section-note { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-top: 12px; }
+    .card { background: var(--page); border: 1px solid var(--rule); border-top: 3px solid var(--accent); padding: 16px 18px 14px; display: flex; flex-direction: column; }
+    .card h3 { font-size: 1.02rem; margin: 0 0 6px; color: var(--ink); }
+    .card p { font-size: .9rem; margin: 0 0 12px; max-width: none; flex: 1; }
+    .card a.go { font-weight: 600; font-size: .88rem; color: var(--accent); text-decoration: none; }
+    .card a.go:hover, .card a.go:focus-visible { text-decoration: underline; }
+    .card.restricted { border-top-color: var(--muted); }
+    .tagline-lock { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--rule-dark); padding: 1px 7px; margin-bottom: 8px; align-self: flex-start; }
+    ol.flow { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; padding: 0; margin: 14px 0 0; }
+    ol.flow li { counter-increment: step; background: var(--page); border: 1px solid var(--rule); padding: 14px 16px 12px 16px; font-size: .9rem; max-width: none; margin: 0; }
+    ol.flow li::before { content: counter(step); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: .8rem; margin-bottom: 8px; }
+    ol.flow strong { display: block; margin-bottom: 2px; }
+    details.faq { background: var(--page); border: 1px solid var(--rule); padding: 0; margin-bottom: 8px; max-width: 860px; }
+    details.faq summary { cursor: pointer; padding: 12px 16px; font-weight: 600; color: var(--ink); }
+    details.faq summary:focus-visible { outline: 3px solid #1d3c76; outline-offset: 2px; }
+    details.faq p { padding: 0 16px 12px; margin: 0; }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    a:focus-visible { outline: 3px solid #1d3c76; outline-offset: 2px; }
+    @media (max-width: 860px) { .intro-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 740px) { main.home { padding: 24px 16px 30px; } }
+  </style>
   <link rel="stylesheet" href="/assets/site.css">
 </head>
-
-<body class="layout-narrow">
-
-  <!-- BANDEAU INSTITUTIONNEL -->
+<body class="layout-wide">
   <header class="institution-bar">
     <a class="brand" href="/index.html"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></a>
   </header>
-
-  <!-- NAVIGATION -->
   <nav class="topnav" aria-label="Navigation principale">
-    <a href="/index.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/index.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
     <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
     <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
     <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
@@ -558,270 +58,74 @@
     <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
   </nav>
 
-  <main class="wrapper" id="contenu">
-
-    <!-- EN-TÊTE -->
-    <div class="page-head">
-      <p class="breadcrumb">LAREQUOI · Zotero · <span>Déclarations</span></p>
-      <h1>Déclarer une <em>publication</em></h1>
-      <p class="page-desc">Renseignez les informations bibliographiques de votre publication. Les données sont transmises automatiquement à la base Zotero du laboratoire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
-      <div class="page-rule"></div>
+  <main class="home" id="contenu">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Production scientifique</span></p>
+      <h1>Déclarer, déposer, <em>suivre</em></h1>
+      <p class="sh-desc">Le site du laboratoire pour déclarer ses publications et communications, les déposer dans HAL et suivre sa production scientifique.</p>
+      <div class="sh-rule"></div>
     </div>
 
-    <p class="hint">Sélectionnez le type de publication, puis complétez les champs. Les champs marqués d'un <b>*</b> sont obligatoires.</p>
+    <p class="note"><strong>Brouillon à faire valider</strong> avant mise en ligne officielle : les passages surlignés sont à compléter ou à confirmer avec la direction du laboratoire.</p>
 
-    <!-- CONFIRMATION (affichée après un envoi réussi) -->
-    <section id="done" class="done" hidden aria-live="polite">
-      <h2>✅ Publication déclarée</h2>
-      <p id="done-title" class="done-title"></p>
-      <p class="small-muted" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
-      <p><a id="done-link" href="#" target="_blank" rel="noopener" hidden>Voir la notice dans Zotero</a></p>
-      <div class="done-actions">
-        <button type="button" class="btn-secondary strong" id="done-new">Déclarer une autre publication</button>
-        <button type="button" class="btn-secondary" id="done-same">Une autre, avec les mêmes auteurs</button>
+    <div class="intro-grid">
+      <div>
+        <p class="lead">Les chercheur·e·s du laboratoire déclarent ici leurs publications. Chaque déclaration est enregistrée dans une bibliothèque Zotero commune, et l’équipe s’appuie dessus pour les déposer dans HAL et pour les relayer, quand c’est demandé, dans la communication du laboratoire.</p>
+        <p>Les pages de suivi permettent ensuite de voir ce qui est déposé et ce qui reste à faire, de visualiser les collaborations entre chercheurs, et de repérer ce qu’il faut corriger avant le dépôt.</p>
+        <p><mark class="todo">[À COMPLÉTER : nom officiel du laboratoire, tutelles, direction, et une phrase sur le contexte (évaluation HCERES, politique de science ouverte…)]</mark></p>
       </div>
-    </section>
+      <aside class="aside" aria-label="L’essentiel">
+        <strong>L’essentiel</strong>
+        <ul>
+          <li>Déclarer une publication ne demande <strong style="display:inline">pas de compte</strong>.</li>
+          <li>Le suivi est <strong style="display:inline">public</strong> et n’affiche pas les adresses e-mail.</li>
+          <li>Les outils d’administration demandent une <strong style="display:inline">connexion</strong>.</li>
+        </ul>
+      </aside>
+    </div>
 
-    <!-- FORMULAIRE -->
-    <form id="pub-form" novalidate>
+    <h2>Je suis chercheur·e du laboratoire</h2>
+    <p class="section-note">Pour déclarer ce que vous avez publié ou présenté, et obtenir un CV à partir des données du laboratoire.</p>
+    <div class="cards">
+      <section class="card"><h3>Publication</h3><p>Déclarer un livre, un chapitre ou un article. Un DOI suffit à préremplir la plupart des champs, et le formulaire signale les doublons éventuels.</p><a class="go" href="/publication.html">Déclarer une publication →</a></section>
+      <section class="card"><h3>Conférence</h3><p>Déclarer une communication, avec les champs attendus pour un dépôt dans HAL.</p><a class="go" href="/conference.html">Déclarer une communication →</a></section>
+      <section class="card"><h3>Import</h3><p>Déclarer plusieurs publications d’un coup à partir d’un fichier CSV, d’un fichier BibTeX ou d’identifiants HAL. Les doublons sont signalés avant l’envoi.</p><a class="go" href="/import.html">Importer un lot →</a></section>
+      <section class="card"><h3>CV</h3><p>Générer le CV d’un chercheur à partir de ses publications, à compléter avec vos propres textes.</p><a class="go" href="/cv.html">Générer un CV →</a></section>
+    </div>
 
-      <!-- § 1 — TYPE, DOI & TITRE -->
-      <div class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">I.</span>
-          <span class="f-section-title">Identification de la publication</span>
-        </div>
+    <h2>Je veux suivre la production du laboratoire</h2>
+    <p class="section-note">Pour la direction, les responsables d’axe et toute personne qui prépare un bilan ou une évaluation.</p>
+    <div class="cards">
+      <section class="card"><h3>Suivi</h3><p>État de chaque publication dans HAL et dans la communication, filtres par année, axe, type et rang FNEGE de la revue, export CSV.</p><a class="go" href="/suivi.html">Ouvrir le suivi →</a></section>
+      <section class="card"><h3>Collaborations</h3><p>Réseau des publications cosignées entre membres du laboratoire : plus un lien est épais, plus ils ont publié ensemble.</p><a class="go" href="/collaborations.html">Voir les collaborations →</a></section>
+      <section class="card"><h3>Contrôle qualité</h3><p>Repère ce qui manque ou pose problème dans les notices Zotero avant l’export vers X2HAL, pour les corriger avant le dépôt.</p><a class="go" href="/controle.html">Lancer un contrôle →</a></section>
+      <section class="card"><h3>Fiche chercheur</h3><p>Les publications d’un chercheur, leur statut dans HAL et celles qui restent à déposer, sur une seule page.</p><a class="go" href="/chercheur.html">Choisir un chercheur →</a></section>
+    </div>
 
-        <label>
-          <span>Type de publication *</span>
-          <select name="pubType" id="pubType">
-            <option value="journalArticle">Article de revue</option>
-            <option value="bookSection">Chapitre d'ouvrage</option>
-            <option value="book">Livre (ouvrage)</option>
-          </select>
-          <span class="small-muted" style="display:block;margin-top:5px">Pour une communication (colloque, congrès, journée d’étude), utilisez la page « Conférence ».</span>
-        </label>
+    <h2>Administration</h2>
+    <p class="section-note">Réservée aux personnes qui traitent les demandes. Une connexion est demandée.</p>
+    <div class="cards">
+      <section class="card restricted"><span class="tagline-lock">Connexion requise</span><h3>Back-office</h3><p>Marquer les demandes HAL et Communication comme traitées, télécharger une sauvegarde de la bibliothèque.</p><a class="go" href="/admin.html">Ouvrir le back-office →</a></section>
+      <section class="card restricted"><span class="tagline-lock">Connexion requise</span><h3>Publications à examiner</h3><p>Repère, dans HAL ou OpenAlex, des publications des chercheurs qui ne sont pas encore dans Zotero. Rien n’est créé sans votre décision.</p><a class="go" href="/admin-hal.html">Examiner →</a></section>
+      <section class="card restricted"><span class="tagline-lock">Connexion requise</span><h3>Journal des actions</h3><p>Garde la trace de qui a traité, écarté ou sauvegardé quoi, et quand.</p><a class="go" href="/admin-journal.html">Consulter le journal →</a></section>
+    </div>
 
-        <label id="doi-wrap">
-          <span>DOI (facultatif)</span>
-          <div class="doi-row">
-            <input name="doi" id="doi" placeholder="10.xxxx/xxxxx" autocomplete="off" inputmode="url">
-            <button type="button" id="doi-prefill" class="btn-secondary" title="Préremplir le formulaire à partir du DOI">⚡ Préremplir</button>
-          </div>
-          <span class="small-muted" id="doi-hint" style="display:block;margin-top:5px"></span>
-        </label>
+    <h2>Comment ça marche</h2>
+    <ol class="flow">
+      <li><strong>Je déclare</strong>Un formulaire (ou un import) enregistre la publication.</li>
+      <li><strong>Zotero la conserve</strong>La notice est ajoutée à la bibliothèque du laboratoire, avec les demandes HAL ou Communication.</li>
+      <li><strong>L’équipe traite</strong>Le dépôt dans HAL ou la mise en avant est faite, puis marquée comme traitée.</li>
+      <li><strong>Le suivi vérifie</strong>Le site compare avec HAL et montre ce qui reste à faire.</li>
+    </ol>
 
-        <label>
-          <span>Titre complet *</span>
-          <input name="title" id="title" aria-required="true" placeholder="Titre de la publication telle qu'elle apparaît">
-        </label>
-      </div>
+    <h2>Questions fréquentes</h2>
+    <details class="faq"><summary>Faut-il un compte pour déclarer une publication ?</summary><p>Non, les formulaires de déclaration, l’import, le CV et les pages de suivi sont ouverts. Seuls le back-office, les publications à examiner et le journal demandent une connexion.</p></details>
+    <details class="faq"><summary>Que devient ma déclaration ?</summary><p>Elle devient une notice dans la bibliothèque Zotero du laboratoire. Si vous avez demandé un dépôt dans HAL ou un relais dans la communication, l’équipe le traite ; l’état apparaît ensuite dans le Suivi.</p></details>
+    <details class="faq"><summary>Mon adresse e-mail est-elle visible ?</summary><p>Elle est conservée avec la notice pour que l’équipe puisse vous recontacter, mais elle n’apparaît pas sur les pages publiques. Voir la page <a href="/confidentialite.html">Confidentialité</a>.</p></details>
+    <details class="faq"><summary>Que signifie le rang FNEGE affiché dans le Suivi ?</summary><p>C’est le rang de la revue dans le classement FNEGE (édition 2025, ou édition en vigueur à la date de publication selon le choix). Il qualifie la revue, pas la qualité de chaque article.</p></details>
+    <details class="faq"><summary>J’ai trouvé une erreur, ou une publication manque.</summary><p>Corrigez ou complétez-la en la déclarant à nouveau si elle est absente, ou écrivez à <a href="mailto:maximilien.petit@uvsq.fr">l’adresse de contact</a> en indiquant la publication concernée. <mark class="todo">[À COMPLÉTER : procédure de correction, si elle diffère]</mark></p></details>
+  </main>
 
-      <!-- § 2 — AUTEURS -->
-      <div class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">II.</span>
-          <span class="f-section-title">Auteur(s)</span>
-        </div>
-
-        <div id="authors-wrap">
-          <div class="authors-label" id="authors-label">Liste des auteurs * <span class="small-muted" style="text-transform:none;letter-spacing:0">dans l'ordre de la publication</span></div>
-          <div id="authors-list" role="group" aria-labelledby="authors-label"></div>
-          <div class="author-tools">
-            <button type="button" id="add-author-btn" class="btn-secondary">+ Ajouter un auteur</button>
-            <label class="inline-select">
-              <span class="sr-only">Ajouter un membre du laboratoire</span>
-              <select id="lab-author" aria-label="Ajouter un membre du laboratoire">
-                <option value="">Ajouter un membre du labo…</option>
-              </select>
-            </label>
-          </div>
-          <details id="paste-wrap" class="paste">
-            <summary>Coller une liste d'auteurs</summary>
-            <label>
-              <span class="sr-only">Liste d'auteurs</span>
-              <textarea id="paste-authors" rows="3" placeholder="Jean Dupont; Marie Martin; Paul de la Tour&#10;ou : Dupont, Jean; Martin, Marie"></textarea>
-            </label>
-            <button type="button" id="paste-authors-btn" class="btn-secondary">Ajouter ces auteurs</button>
-            <span class="small-muted">Séparez les auteurs par un point-virgule ou un retour à la ligne.</span>
-          </details>
-        </div>
-      </div>
-
-      <!-- § 3 — INFORMATIONS BIBLIOGRAPHIQUES (selon le type) -->
-      <div class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">III.</span>
-          <span class="f-section-title">Informations bibliographiques</span>
-        </div>
-
-        <div id="article-fields">
-          <div class="two-cols">
-            <label><span>Titre de la revue *</span><input name="articlePublication" aria-required="true" placeholder="Nom de la revue"></label>
-            <label><span>Date de publication *</span><input name="articleDate" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Volume</span><input name="articleVolume"></label>
-            <label><span>Numéro (issue)</span><input name="articleIssue"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Pages</span><input name="articlePages" placeholder="123-145"></label>
-            <label><span>ISSN</span><input name="articleIssn" placeholder="1234-5678" autocomplete="off"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Éditeur</span><input name="articlePublisher"></label>
-            <label><span>Lieu</span><input name="articlePlace"></label>
-          </div>
-        </div>
-
-        <div id="section-fields" hidden>
-          <label><span>Titre de l'ouvrage *</span><input name="bookTitle" aria-required="true"></label>
-          <div class="two-cols">
-            <label><span>Pages</span><input name="pages" placeholder="123-145"></label>
-            <label><span>Édition</span><input name="edition"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Série</span><input name="series"></label>
-            <label><span>Numéro de série</span><input name="seriesNumber"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Volume</span><input name="volume"></label>
-            <label><span>Date *</span><input name="sectionDate" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Éditeur *</span><input name="sectionPublisher" aria-required="true"></label>
-            <label><span>Lieu de publication *</span><input name="sectionPlace" aria-required="true"></label>
-          </div>
-          <label><span>ISBN</span><input name="sectionIsbn" placeholder="978-…" autocomplete="off"></label>
-        </div>
-
-        <div id="book-fields" hidden>
-          <div class="two-cols">
-            <label><span>Date de publication *</span><input name="date" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
-            <label><span>ISBN</span><input name="isbn" placeholder="978-…" autocomplete="off"></label>
-          </div>
-          <div class="two-cols">
-            <label><span>Éditeur *</span><input name="publisher" aria-required="true"></label>
-            <label><span>Lieu de publication *</span><input name="place" aria-required="true"></label>
-          </div>
-        </div>
-
-        <div class="common-fields">
-          <div class="two-cols">
-            <label>
-              <span>Langue</span>
-              <select name="language" id="language">
-                <option value="">— Choisir —</option>
-                <option value="fr">Français</option>
-                <option value="en">Anglais</option>
-                <option value="es">Espagnol</option>
-                <option value="de">Allemand</option>
-                <option value="it">Italien</option>
-                <option value="pt">Portugais</option>
-                <option value="other">Autre…</option>
-              </select>
-            </label>
-            <label id="languageOtherWrap" hidden><span>Autre langue</span><input name="languageOther" placeholder="ex. nl"></label>
-          </div>
-          <label>
-            <span>Mots-clés</span>
-            <input name="keywords" placeholder="management, innovation, organisation…" autocomplete="off">
-            <span class="small-muted kw-hint" id="kw-hint" style="display:block;margin-top:5px"></span>
-          </label>
-          <label>
-            <span>Résumé (abstract)</span>
-            <textarea name="abstract" rows="4" placeholder="Résumé de la publication…"></textarea>
-          </label>
-        </div>
-      </div>
-
-      <!-- § 4 — OPTIONS -->
-      <div class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">IV.</span>
-          <span class="f-section-title">Déclarant et options de traitement</span>
-        </div>
-
-        <div class="two-cols">
-          <label>
-            <span>Qui déclare cette publication ? *</span>
-            <select name="declarant" id="declarant" aria-required="true">
-              <option value="">— Choisir —</option>
-            </select>
-          </label>
-          <label id="declarantOtherWrap" hidden><span>Votre nom *</span><input name="declarantOther" autocomplete="name"></label>
-        </div>
-
-        <div class="opts-wrap">
-          <h3>Dépôt HAL &amp; communication</h3>
-          <p>Ces réponses sont enregistrées dans la notice Zotero.</p>
-
-          <div class="two-cols">
-            <label>
-              <span>Souhaitez-vous la création d'une notice sur HAL ? *</span>
-              <select name="optHal" aria-required="true">
-                <option value="">— Choisir —</option>
-                <option value="yes">Oui</option>
-                <option value="no">Non</option>
-              </select>
-            </label>
-            <label>
-              <span>Souhaitez-vous une communication (newsletter + réseaux sociaux) ? *</span>
-              <select name="optComms" aria-required="true">
-                <option value="">— Choisir —</option>
-                <option value="yes">Oui</option>
-                <option value="no">Non</option>
-              </select>
-            </label>
-          </div>
-
-          <label>
-            <span>Déjà déposée sur HAL ? Identifiant ou lien (facultatif)</span>
-            <input name="halId" placeholder="hal-01234567 ou https://hal.science/hal-01234567" autocomplete="off">
-          </label>
-
-          <fieldset class="axes-set">
-            <legend>Rattachement aux axes thématiques</legend>
-            <div class="checks">
-              <label class="check"><input type="checkbox" name="axisPICMAP" value="PICMAP"> PICMAP</label>
-              <label class="check"><input type="checkbox" name="axisMOPTIS" value="MOPTIS"> MOPTIS</label>
-              <label class="check"><input type="checkbox" name="axisOCSO" value="OCSO"> OCSO</label>
-            </div>
-            <div class="small-muted" style="margin-top:8px">Plusieurs axes peuvent être cochés simultanément.</div>
-          </fieldset>
-        </div>
-      </div>
-
-      <!-- § 5 — NOTES -->
-      <div class="f-section">
-        <div class="f-section-head">
-          <span class="f-section-num">V.</span>
-          <span class="f-section-title">Notes internes</span>
-        </div>
-        <label>
-          <span>Informations complémentaires (facultatif)</span>
-          <textarea name="extra" rows="3" placeholder="Notes de traitement, références de projet…"></textarea>
-        </label>
-      </div>
-
-      <!-- champ piège anti-robots : invisible pour les personnes -->
-      <div class="hp" aria-hidden="true">
-        <label>Ne pas remplir <input name="hp_zx7" tabindex="-1" autocomplete="off"></label>
-      </div>
-
-      <!-- DOUBLONS -->
-      <div id="dup" class="dup" hidden></div>
-
-      <!-- SUBMIT -->
-      <div class="submit-section">
-        <button type="submit">Soumettre vers Zotero</button>
-        <p id="pub-status" class="status" role="status" aria-live="polite"></p>
-      </div>
-
-      <div class="form-footer">Avant l'envoi, la page vérifie que la publication n'est pas déjà déclarée ou déposée sur HAL.</div>
-    </form>
-
-  </main><!-- /wrapper -->
   <footer class="site-footer">
     <div class="row">
       <span>LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</span>
@@ -833,20 +137,6 @@
       </nav>
     </div>
   </footer>
-
-  <script src="/chercheurs.js"></script>
-  <script src="/hal-status.js"></script>
-  <script src="/assets/app.js"></script>
-  <script>
-    // Les liens d'invitation / de récupération Netlify Identity arrivent sur cette page : on les envoie vers auth.html
-    (function(){
-      var h = window.location.hash || "";
-      if (h.includes("invite_token=") || h.includes("confirmation_token=") || h.includes("recovery_token=") || h.includes("email_change_token=")) {
-        window.location.replace("/auth.html" + h);
-      }
-    })();
-  </script>
-
   <script src="/assets/site.js" defer></script>
 </body>
 </html>

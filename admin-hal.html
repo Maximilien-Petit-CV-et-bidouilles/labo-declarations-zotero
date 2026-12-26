@@ -133,7 +133,8 @@
   </header>
 
   <nav class="topnav" aria-label="Navigation principale">
-    <a href="/index.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
     <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
     <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
     <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
@@ -418,8 +419,8 @@
       if (g === 'todo' || g === 'probable') {
         if (halOk && d.type !== 'COMM') out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(d.inHal)}">Pré-remplir depuis HAL</a>`);
         else if (d.type === 'COMM') out.push('<a class="btnlink" href="/conference.html">Déclarer (Conférence)</a>');
-        else if (oa && d.type === 'ART' && d.doi) out.push(`<a class="btnlink" href="/index.html?doi=${encodeURIComponent(d.doi)}">Pré-remplir par le DOI</a>`);
-        else if (oa) out.push('<a class="btnlink" href="/index.html">Déclarer à la main</a>');
+        else if (oa && d.type === 'ART' && d.doi) out.push(`<a class="btnlink" href="/publication.html?doi=${encodeURIComponent(d.doi)}">Pré-remplir par le DOI</a>`);
+        else if (oa) out.push('<a class="btnlink" href="/publication.html">Déclarer à la main</a>');
         else out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(d.halId)}">Pré-remplir la déclaration</a>`);
         out.push(`<button type="button" class="ghost rowbtn" data-act="ignore" data-id="${id}"${IGNORED_OK ? '' : ' disabled'}>Écarter</button>`);
       } else if (g === 'ignored') {

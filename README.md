@@ -6,7 +6,8 @@ Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 
 
 | Page | Rôle | Accès |
 |---|---|---|
-| `index.html` | Déclarer une publication (livre, chapitre, article) | libre |
+| `index.html` | Accueil : intention du site, fonctionnalités par profil, fonctionnement, questions fréquentes | libre |
+| `publication.html` | Déclarer une publication (livre, chapitre, article) | libre |
 | `conference.html` | Déclarer une communication (champs X2HAL) | libre |
 | `import.html` | Import par lot CSV / BibTeX / identifiants HAL | libre |
 | `cv.html` | Générer un CV d'un chercheur | libre |

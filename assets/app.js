@@ -1,4 +1,4 @@
-// assets/app.js — page « Déclarer une publication » (index.html)
+// assets/app.js — page « Déclarer une publication » (publication.html)
 (function () {
   'use strict';
 
@@ -538,7 +538,7 @@
   // ───────────── init ─────────────
   resetAuthors();
   updateKw();
-  // pré-remplissage depuis la page « Publications à examiner » : /index.html?doi=10.xxxx/yyyy (article de revue)
+  // pré-remplissage depuis la page « Publications à examiner » : /publication.html?doi=10.xxxx/yyyy (article de revue)
   (function fromQuery() {
     let d = '';
     try { d = normalizeDoi(new URLSearchParams(location.search).get('doi') || ''); } catch (_) { return; }
