@@ -1,0 +1,103 @@
+// netlify/functions/hal-check.js
+// Interroge l'API publique de HAL (sans clé) pour savoir ce qui est déjà déposé.
+//   GET  ?mode=collection          : notices de la collection du laboratoire
+//   GET  ?mode=author&idhal=<slug> : notices HAL d'un chercheur (champ authIdHal_s)
+//   POST {items:[{k,halId,doi,title}]} : recherche de ces publications dans tout HAL
+// Conseils de la documentation HAL : 500 à 1000 lignes par réponse, tri sur docid pour paginer,
+// caractères spéciaux Solr échappés ; la casse après /search/ distingue collection (MAJUSCULES) et portail.
+const API = "https://api.archives-ouvertes.fr/search/";
+const COLLECTION = process.env.HAL_COLLECTION || "LAREQUOI";
+const FL = "halId_s,uri_s,doiId_s,title_s,producedDateY_i,docType_s,collCode_s";
+
+const json = (status, body, cache) => ({
+  statusCode: status,
+  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": cache || "no-store" },
+  body: JSON.stringify(body),
+});
+
+const first = (v) => (Array.isArray(v) ? v[0] : v) || "";
+const slim = (d) => ({
+  id: d.halId_s || "",
+  uri: d.uri_s || "",
+  doi: String(first(d.doiId_s)).toLowerCase(),
+  title: first(d.title_s),
+  year: d.producedDateY_i || null,
+  type: d.docType_s || "",
+  inColl: [].concat(d.collCode_s || []).some((c) => String(c).toUpperCase() === COLLECTION.toUpperCase()),
+});
+
+async function query(path, params) {
+  const url = API + path + "?" + new URLSearchParams({ wt: "json", fl: FL, ...params });
+  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error("HAL " + r.status);
+  const j = await r.json();
+  return { docs: (j.response?.docs || []).map(slim), total: j.response?.numFound || 0 };
+}
+
+async function paged(path, q) {
+  const rows = 500, all = [];
+  for (let start = 0; start < 20000; start += rows) {
+    const { docs, total } = await query(path, { q, rows: String(rows), start: String(start), sort: "docid asc" });
+    all.push(...docs);
+    if (start + rows >= total) break;
+  }
+  return all;
+}
+
+// à l'intérieur de guillemets, seuls " et \ sont à neutraliser
+const esc = (s) => String(s).replace(/[\\"]/g, " ");
+const idN = (s) => String(s || "").trim().replace(/v\d+$/i, "");
+
+async function lookup(items) {
+  const out = {};
+  const set = (it, doc, via) => { out[it.k] = { ...doc, via }; };
+
+  // 1. identifiant HAL déjà connu
+  const withId = items.filter((i) => idN(i.halId));
+  for (let i = 0; i < withId.length; i += 20) {
+    const chunk = withId.slice(i, i + 20);
+    const { docs } = await query("", { q: "halId_s:(" + chunk.map((c) => '"' + esc(idN(c.halId)) + '"').join(" OR ") + ")", rows: "100" });
+    const by = new Map(docs.map((d) => [d.id.toLowerCase(), d]));
+    chunk.forEach((c) => { const d = by.get(idN(c.halId).toLowerCase()); if (d) set(c, d, "id"); });
+  }
+  // 2. DOI
+  const withDoi = items.filter((i) => !out[i.k] && i.doi);
+  for (let i = 0; i < withDoi.length; i += 20) {
+    const chunk = withDoi.slice(i, i + 20);
+    const { docs } = await query("", { q: "doiId_s:(" + chunk.map((c) => '"' + esc(c.doi) + '"').join(" OR ") + ")", rows: "100" });
+    const by = new Map(docs.map((d) => [d.doi, d]));
+    chunk.forEach((c) => { const d = by.get(c.doi); if (d) set(c, d, "doi"); });
+  }
+  // 3. titre : début du titre en phrase, avec une tolérance de proximité (syntaxe "..."~2 de la documentation)
+  const todo = items.filter((i) => !out[i.k] && i.title);
+  for (let i = 0; i < todo.length; i += 5) {
+    await Promise.all(todo.slice(i, i + 5).map(async (it) => {
+      const phrase = esc(it.title).split(/\s+/).slice(0, 10).join(" ");
+      try {
+        const { docs } = await query("", { q: 'title_t:"' + phrase + '"~2', rows: "3" });
+        if (docs.length) out[it.k] = { via: "title", candidates: docs };
+      } catch (e) { /* le client classera en « non vérifié » ou « à déposer » */ }
+    }));
+  }
+  return out;
+}
+
+exports.handler = async (event) => {
+  try {
+    if (event.httpMethod === "POST") {
+      const items = (JSON.parse(event.body || "{}").items || []).slice(0, 60).map((i) => ({
+        k: String(i.k || ""), halId: String(i.halId || ""), doi: String(i.doi || "").toLowerCase().trim(), title: String(i.title || ""),
+      }));
+      return json(200, { matches: await lookup(items) });
+    }
+    const qs = event.queryStringParameters || {};
+    if (qs.mode === "author") {
+      const slug = String(qs.idhal || "");
+      if (!/^[A-Za-z0-9._-]{2,80}$/.test(slug)) return json(400, { error: "idHAL invalide" });
+      return json(200, { docs: await paged("", "authIdHal_s:" + slug) }, "public, max-age=300");
+    }
+    return json(200, { docs: await paged(COLLECTION + "/", "*:*") }, "public, max-age=300");
+  } catch (e) {
+    return json(502, { error: "HAL indisponible" });
+  }
+};
