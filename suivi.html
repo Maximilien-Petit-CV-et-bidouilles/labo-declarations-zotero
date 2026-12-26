@@ -658,23 +658,6 @@
     .cloud .w{cursor:pointer;border:0;background:none;font-family:inherit;padding:2px;color:var(--c);letter-spacing:0}
     .cloud .w:hover,.cloud .w.on{text-decoration:underline}
     #wordList li{margin:0 0 10px 18px}
-  /* carte des communications */
-  #mapWrap svg{width:100%;height:auto;display:block;background:#fbfaf8;border:1px solid var(--rule)}
-  #mapWrap .land{fill:#e9e5de;stroke:#fff;stroke-width:.5}
-  #mapWrap .land.has{fill:var(--accent);stroke:#fff;cursor:pointer}
-  #mapWrap .land.has:hover,#mapWrap .land.on,#mapWrap .land.has:focus{stroke:var(--ink);stroke-width:1.4;outline:none}
-  #mapWrap .dot{fill:var(--accent);stroke:#fff;stroke-width:1;cursor:pointer}
-  #mapWrap .dot.on,#mapWrap .dot:focus{stroke:var(--ink);stroke-width:2;outline:none}
-  #mapWrap .sphere{fill:none;stroke:var(--rule)}
-  #mapRank{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
-  #mapRank button{font:inherit;font-size:.86rem;border:1px solid var(--rule-dark);background:var(--page);padding:3px 10px;cursor:pointer;color:var(--ink)}
-  #mapRank button:hover,#mapRank button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-light)}
-  #mapRank b{color:var(--accent)}
-  .mapH{margin:16px 0 6px}
-  #mapList li,#mapFix li{margin:0 0 10px 18px}
-  .mapLegend{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--muted);margin:8px 0 0}
-  .mapLegend i{display:inline-block;width:70px;height:10px;background:linear-gradient(90deg,#e8c9cf,var(--accent))}
-
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/site.css">
@@ -886,17 +869,6 @@
         <p class="muted" style="font-size:.88rem">Taille : fréquence. Couleur : du plus ancien (gris) au plus récent (bordeaux). Suit les filtres ci-dessus. Cliquez sur un mot pour voir les publications.</p>
         <div id="cloud" class="cloud" aria-live="polite"></div>
         <div id="wordList"></div>
-      </div>
-    </details>
-
-    <details class="fold" id="foldMap"><summary>Carte des communications</summary>
-      <div style="padding:0 24px 18px">
-        <p class="muted" style="font-size:.88rem">Pays où les communications ont été présentées (lieu « Ville, Pays » de la notice ; l'outre-mer est compté avec la France). Suit les filtres ci-dessus. Cliquez sur un pays pour voir les communications.</p>
-        <div id="mapWrap" aria-live="polite"></div>
-        <p class="mapLegend" id="mapLegend" hidden><i aria-hidden="true"></i><span>plus foncé = davantage de communications</span></p>
-        <ul id="mapRank" aria-label="Pays classés par nombre de communications"></ul>
-        <div id="mapList"></div>
-        <div id="mapFix"></div>
       </div>
     </details>
 
@@ -1306,7 +1278,6 @@
 
       drawChartsIfOpen();
       drawWordsIfOpen();
-      drawMapIfOpen();
 
       VIEW.sort((a,b) => {
         const ay = parseInt(a.year || '0', 10);
@@ -1529,96 +1500,6 @@
       $('wordList').innerHTML = cur ? `<h3>« ${escapeHtml(bestForm(cur))} » : ${cur.n} publication(s)</h3><ul>` + cur.items.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
         `<li>${escapeHtml(it.title)}<div class="mini">${escapeHtml(it.year || '')} · ${escapeHtml(it.creatorsText || '')}</div></li>`).join('') + '</ul>' : '';
     }
-    // ─── Carte des communications (fond de carte local, aucune requête externe) ───
-    const mapFold = $('foldMap');
-    let WORLD = null, worldLoad = null, shownCountry = '';
-    const mapNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9']+/g, ' ').trim();
-    const MAP_FIX = { MM:'Myanmar', CD:'République démocratique du Congo', CG:'Congo', PS:'Palestine', HK:'Hong Kong', MO:'Macao', VA:'Vatican', CZ:'Tchéquie', TL:'Timor-Leste' };
-    // territoires comptés avec leur pays de rattachement (outre-mer français inclus)
-    const MAP_PARENT = { GP:'FR', MQ:'FR', GF:'FR', RE:'FR', YT:'FR', NC:'FR', PF:'FR', PM:'FR', WF:'FR', BL:'FR', MF:'FR', VI:'US', AS:'US', MP:'US', BQ:'NL', SX:'NL', AI:'GB', FK:'GB', MS:'GB', PN:'GB', SH:'GB', TC:'GB', VG:'GB', NU:'NZ', CK:'NZ', TK:'NZ', NF:'AU' };
-    const MAP_ALIAS = { 'etats unis':'US', 'usa':'US', 'u s a':'US', 'etats unis d amerique':'US', 'uk':'GB', 'royaume uni':'GB', 'angleterre':'GB', 'ecosse':'GB', 'pays de galles':'GB', 'russie':'RU', 'coree du sud':'KR', 'republique de coree':'KR', 'republique tcheque':'CZ', 'czech republic':'CZ', 'turkiye':'TR', 'cote d ivoire':'CI', 'ivory coast':'CI', 'viet nam':'VN', 'emirats arabes unis':'AE', 'uae':'AE', 'taiwan':'TW', 'palestine':'PS' };
-    let MAP_NAMES = null;
-    function mapNames(){
-      if (MAP_NAMES) return MAP_NAMES;
-      MAP_NAMES = new Map(); const label = {};
-      const dn = [];
-      try { dn.push(new Intl.DisplayNames(['fr'], { type:'region' })); } catch (_) {}
-      try { dn.push(new Intl.DisplayNames(['en'], { type:'region' })); } catch (_) {}
-      const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-      for (const a of A) for (const b of A){
-        const c = a + b;
-        if (MAP_FIX[c]) MAP_NAMES.set(mapNorm(MAP_FIX[c]), c);
-        dn.forEach((d, i) => { let n = ''; try { n = d.of(c); } catch (_) {} if (n && n !== c && !/^(r[ée]gion inconnue|unknown region)/i.test(n)) { const k = mapNorm(n); if (k && !MAP_NAMES.has(k)) MAP_NAMES.set(k, c); } });
-        label[c] = (dn[0] && (MAP_FIX[c] || (() => { try { return dn[0].of(c); } catch (_) { return c; } })())) || c;
-      }
-      Object.entries(MAP_ALIAS).forEach(([k, v]) => MAP_NAMES.set(k, v));
-      MAP_NAMES.label = c => String(MAP_FIX[c] || label[c] || c).replace(/\s*\(.*?\)\s*/g, ' ').trim();
-      return MAP_NAMES;
-    }
-    // « Lyon, France » → FR ; « France » → FR ; inconnu → ''
-    function countryOfPlace(place){
-      const parts = String(place || '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
-      if (!parts.length) return '';
-      const nm = mapNames();
-      for (let i = parts.length - 1; i >= 0 && i >= parts.length - 2; i--){ const c = nm.get(mapNorm(parts[i])); if (c) return c; }
-      return '';
-    }
-    function loadWorld(){
-      if (WORLD) return Promise.resolve(WORLD);
-      if (!worldLoad) worldLoad = fetch('/assets/world-map.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); }).then(j => (WORLD = j), e => { worldLoad = null; throw e; });
-      return worldLoad;
-    }
-    function renderMap(items){
-      const wrap = $('mapWrap');
-      const comms = items.filter(it => it.itemType === 'conferencePaper');
-      const byC = new Map(), fix = [];
-      comms.forEach(it => {
-        const c = countryOfPlace(it.place);
-        if (!c) { fix.push(it); return; }
-        const root = MAP_PARENT[c] || c;
-        if (!byC.has(root)) byC.set(root, []); byC.get(root).push(it);
-      });
-      if (!comms.length){ wrap.textContent = 'Aucune communication dans la sélection.'; $('mapRank').innerHTML = ''; $('mapList').innerHTML = ''; $('mapFix').innerHTML = ''; $('mapLegend').hidden = true; return; }
-      const max = Math.max(1, ...[...byC.values()].map(a => a.length));
-      const shade = n => (0.28 + 0.72 * Math.sqrt(n / max)).toFixed(2);
-      const nameOf = c => MAP_NAMES.label(c);
-      const lab = c => `${nameOf(c)} : ${byC.get(c).length} communication(s)`;
-      let svg = `<svg viewBox="0 0 ${WORLD.w} ${WORLD.h}" role="group" aria-label="Carte du monde : ${byC.size} pays de communication. Le classement en liste est donné sous la carte."><path class="sphere" d="${WORLD.sphere}"/>`;
-      WORLD.c.forEach(x => {
-        const n = byC.get(x.c);
-        if (n) svg += `<path class="land has${x.c === shownCountry ? ' on' : ''}" data-c="${x.c}" d="${x.d}" style="fill-opacity:${shade(n.length)}" tabindex="0" role="button" aria-label="${escapeHtml(lab(x.c))}"><title>${escapeHtml(lab(x.c))}</title></path>`;
-        else svg += `<path class="land" d="${x.d}"/>`;
-      });
-      Object.entries(WORLD.p).forEach(([c, xy]) => {
-        const n = byC.get(c); if (!n || WORLD.c.some(x => x.c === c)) return;
-        svg += `<circle class="dot${c === shownCountry ? ' on' : ''}" data-c="${c}" cx="${xy[0]}" cy="${xy[1]}" r="${(4 + 5 * Math.sqrt(n.length / max)).toFixed(1)}" style="fill-opacity:${shade(n.length)}" tabindex="0" role="button" aria-label="${escapeHtml(lab(c))}"><title>${escapeHtml(lab(c))}</title></circle>`;
-      });
-      wrap.innerHTML = svg + '</svg>';
-      wrap.querySelectorAll('[data-c]').forEach(el => {
-        const go = () => { shownCountry = shownCountry === el.dataset.c ? '' : el.dataset.c; renderMap(items); };
-        el.addEventListener('click', go);
-        el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      });
-      $('mapLegend').hidden = false;
-      const rank = [...byC.entries()].sort((a, b) => b[1].length - a[1].length || nameOf(a[0]).localeCompare(nameOf(b[0]), 'fr'));
-      const rk = $('mapRank'); rk.replaceChildren(...rank.map(([c, a]) => {
-        const li = document.createElement('li'), b = document.createElement('button');
-        b.type = 'button'; b.setAttribute('aria-pressed', c === shownCountry ? 'true' : 'false'); b.dataset.c = c;
-        b.innerHTML = `${escapeHtml(nameOf(c))} <b>${a.length}</b>`;
-        b.addEventListener('click', () => { shownCountry = shownCountry === c ? '' : c; renderMap(items); });
-        li.appendChild(b); return li;
-      }));
-      const cur = byC.get(shownCountry);
-      $('mapList').innerHTML = cur ? `<p class="mapH"><strong>${escapeHtml(nameOf(shownCountry))} : ${cur.length} communication(s)</strong></p><ul>` + cur.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
-        `<li>${escapeHtml(it.title)}<div class="mini">${[it.year, it.conferenceName, it.place, it.creatorsText].filter(Boolean).map(escapeHtml).join(' · ')}</div></li>`).join('') + '</ul>' : '';
-      $('mapFix').innerHTML = fix.length ? `<p class="mapH"><strong>Lieu à corriger : ${fix.length} communication(s)</strong></p><p class="muted" style="font-size:.88rem">Le pays n'a pas pu être lu dans le lieu de la notice (attendu : « Ville, Pays »). Ces communications ne figurent pas sur la carte.</p><ul id="mapFixList">` + fix.map(it =>
-        `<li>${escapeHtml(it.title)}<div class="mini">${escapeHtml(it.year || '')} · lieu saisi : ${it.place ? escapeHtml(it.place) : '<em>vide</em>'}</div></li>`).join('') + '</ul>' : '';
-    }
-    function drawMapIfOpen(){
-      if (!mapFold.open) return;
-      loadWorld().then(() => { if (mapFold.open) renderMap(VIEW); }, () => { $('mapWrap').textContent = 'Le fond de carte n\'a pas pu être chargé. Rechargez la page.'; });
-    }
-    mapFold.addEventListener('toggle', drawMapIfOpen);
     // Chart.js (205 Ko) n'est chargé qu'à la première ouverture des graphiques
     let chartLoad = null;
     function ensureChart(){
