@@ -60,7 +60,7 @@ exports.handler = async (event) => {
       date: s(p.date, 40),
       language: s(p.language, 20),
       abstractNote: s(p.abstract, 5000),
-      extra: sanitizeExtra(s(p.extra, 4000)),
+      extra: sanitizeExtra(s(p.extra, 20000), 4000),
       tags,
     };
 

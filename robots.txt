@@ -2,5 +2,6 @@ User-agent: *
 Disallow: /admin.html
 Disallow: /admin-hal.html
 Disallow: /admin-journal.html
+Disallow: /admin-chercheurs.html
 Disallow: /auth.html
 Disallow: /.netlify/

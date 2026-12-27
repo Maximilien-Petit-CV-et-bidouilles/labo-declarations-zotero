@@ -20,8 +20,10 @@ function parseFlags(extra) {
   const loc = locate(extra);
   if (!loc) return flags;
   loc.s.slice(loc.start + OPEN.length, loc.end).split("\n").forEach((line) => {
-    const m = line.match(/^\s*([^:]+?)\s*:\s*(.*?)\s*$/);
-    if (m && m[1]) flags[m[1].trim()] = m[2].trim();
+    const i = line.indexOf(":");                      // pas de regex : temps linéaire quelle que soit la ligne
+    if (i <= 0) return;
+    const k = line.slice(0, i).trim();
+    if (k) flags[k] = line.slice(i + 1).trim();
   });
   return flags;
 }
@@ -41,9 +43,13 @@ function upsertDLAB(extra, edits) {
   }
   const keyOf = (l) => { const i = l.indexOf(":"); return i === -1 ? null : l.slice(0, i).trim(); };
   for (const [k, v] of Object.entries(edits || {})) {
-    const idx = lines.findIndex((l) => keyOf(l) === k);
-    if (v === null || v === undefined) { if (idx !== -1) lines.splice(idx, 1); continue; }
-    if (idx !== -1) lines[idx] = `${k}: ${v}`; else lines.push(`${k}: ${v}`);
+    let idx = -1;                                      // clé répétée : la dernière ligne l'emporte (comme parseFlags)
+    lines.forEach((l, n) => { if (keyOf(l) === k) idx = n; });
+    if (v === null || v === undefined) { for (let n = lines.length - 1; n >= 0; n--) if (keyOf(lines[n]) === k) lines.splice(n, 1); continue; }
+    if (idx !== -1) {
+      lines[idx] = `${k}: ${v}`;
+      for (let n = idx - 1; n >= 0; n--) if (keyOf(lines[n]) === k) lines.splice(n, 1);   // doublons précédents supprimés
+    } else lines.push(`${k}: ${v}`);
   }
   const parts = [];
   if (before.trim()) parts.push(before.trimEnd());

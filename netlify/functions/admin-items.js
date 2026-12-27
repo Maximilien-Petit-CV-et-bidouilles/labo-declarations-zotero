@@ -27,7 +27,8 @@ exports.handler = async (event, context) => {
       return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
     }
 
-    const all = await fetchAll({ apiKey, libraryType, libraryId });
+    // seuls les 4 types de publications sont utiles ici : on ne lit ni pièces jointes ni notes (lecture plus courte)
+    const all = await fetchAll({ apiKey, libraryType, libraryId }, { itemType: "book || bookSection || journalArticle || conferencePaper" });
     const items = mapItems(all.items, libraryType, libraryId);
 
     return json(200, {

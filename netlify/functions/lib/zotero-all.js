@@ -7,7 +7,9 @@
 const API = "https://api.zotero.org";
 const PAGE = 100;
 
-async function page(cfg, start, timeout) {
+const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+
+async function page(cfg, start, timeout, itemType) {
   const url = new URL(`${API}/${cfg.libraryType}/${cfg.libraryId}/items`);
   url.searchParams.set("format", "json");
   url.searchParams.set("include", "data");
@@ -15,9 +17,25 @@ async function page(cfg, start, timeout) {
   url.searchParams.set("limit", String(PAGE));
   url.searchParams.set("sort", "dateAdded");
   url.searchParams.set("direction", "asc");
-  const r = await fetch(url.toString(), { headers: { "Zotero-API-Key": cfg.apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(timeout) });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`Zotero ${r.status}: ${text.slice(0, 200)}`);
+  if (itemType) url.searchParams.set("itemType", itemType);
+  let r, text;
+  for (let essai = 1; ; essai++) {                 // jusqu'à 3 essais sur 429, 5xx ou coupure réseau
+    try {
+      r = await fetch(url.toString(), { headers: { "Zotero-API-Key": cfg.apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(timeout) });
+      text = await r.text();
+    } catch (e) {
+      if (essai >= 3) throw e;
+      await pause(500 * essai);
+      continue;
+    }
+    if (r.ok) break;
+    if ((r.status === 429 || r.status >= 500) && essai < 3) {
+      const ra = parseInt((r.headers && (r.headers.get("Retry-After") || r.headers.get("Backoff"))) || "", 10);
+      await pause(Math.min(Number.isFinite(ra) ? ra * 1000 : 500 * essai, 4000));
+      continue;
+    }
+    throw new Error(`Zotero ${r.status}: ${text.slice(0, 200)}`);
+  }
   const total = parseInt(r.headers.get("Total-Results") || "", 10);
   return { items: JSON.parse(text), hasMore: (r.headers.get("Link") || "").includes('rel="next"'), total: Number.isFinite(total) ? total : null, version: r.headers.get("Last-Modified-Version") };
 }
@@ -27,7 +45,7 @@ async function once(cfg, opts) {
   const seen = new Map();
   let start = 0, total = null, version = null;
   for (let guard = 0; guard < 500 && start < max; guard++) {
-    const p = await page(cfg, start, timeout);
+    const p = await page(cfg, start, timeout, opts && opts.itemType);
     if (version == null) version = p.version;
     if (total == null) total = p.total;
     if (!p.items.length) break;

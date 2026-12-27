@@ -12,7 +12,7 @@ const s = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u
 // sont acceptées, avec des valeurs contrôlées. Les marqueurs de traitement (hal_done, comms_done, dates, hal_id, ddrs, axes_auto…)
 // ne peuvent être posés que par le back-office. Pour une saisie légitime, le résultat est identique à ce qui a été envoyé.
 const AXES_ORDER = ["PICMAP", "MOPTIS", "OCSO"];
-function sanitizeExtra(extra) {
+function sanitizeExtra(extra, maxLen) {
   const src = String(extra || "").replace(/\r\n?/g, "\n");
   const re = /\[DLAB\]([\s\S]*?)\[\/DLAB\]/g;
   const first = re.exec(src);
@@ -52,7 +52,30 @@ function sanitizeExtra(extra) {
   out = kept.join("\n");
   const blockText = block.length ? `[DLAB]\n${block.join("\n")}\n[/DLAB]` : "";
   out = placed ? out.replace("\u0001", blockText) : out;
-  return out.replace(/\u0001/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  out = out.replace(/\u0001/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  return maxLen ? capExtra(out, maxLen) : out;
+}
+
+// Ramène le champ à maxLen caractères en retirant des lignes de texte libre en partant de la fin ;
+// la ligne « Declarant » et le bloc [DLAB] ne sont jamais coupés.
+function capExtra(text, maxLen) {
+  if (text.length <= maxLen) return text;
+  const lines = text.split("\n");
+  let inBlock = false;
+  const protectedLine = lines.map((l) => {
+    if (l.includes("[DLAB]")) inBlock = true;
+    const p = inBlock || /^Declarant:/.test(l) || /^HAL:/.test(l);
+    if (l.includes("[/DLAB]")) inBlock = false;
+    return p;
+  });
+  let total = text.length;
+  for (let i = lines.length - 1; i >= 0 && total > maxLen; i--) {
+    if (protectedLine[i]) continue;
+    const over = total - maxLen, cut = lines[i].length + 1;
+    if (cut <= over) { total -= cut; lines[i] = null; }
+    else { lines[i] = lines[i].slice(0, lines[i].length - over); total -= over; }
+  }
+  return lines.filter((l) => l !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // p : { pubType, title, authors:[{firstName,lastName}], date, language, abstract, tags[], extra, ... }
@@ -70,7 +93,7 @@ function buildItem(p) {
   const common = {
     title, creators, tags,
     date: s(p.date, 40), language: s(p.language, 20),
-    abstractNote: s(p.abstract, 5000), extra: sanitizeExtra(s(p.extra, 4000)),
+    abstractNote: s(p.abstract, 5000), extra: sanitizeExtra(s(p.extra, 20000), 4000),
   };
   let item;
   if (p.pubType === "book") {

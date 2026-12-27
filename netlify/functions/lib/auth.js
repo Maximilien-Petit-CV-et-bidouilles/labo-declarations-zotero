@@ -34,7 +34,7 @@ async function requireUser(event, context) {
   if (!user) { try { user = await verifyViaSite(token); } catch (_) { user = null; } }
   if (!user) return refuse();
 
-  const email = String(user.email || (user.user_metadata && user.user_metadata.email) || "").trim().toLowerCase();
+  const email = String(user.email || "").trim().toLowerCase();
   const allow = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (!allow.length) {
     console.error("ADMIN_EMAILS n'est pas défini : back-office fermé.");

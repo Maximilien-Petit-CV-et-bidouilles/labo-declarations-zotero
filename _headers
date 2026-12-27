@@ -24,3 +24,7 @@
 /admin-journal.html
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+
+/admin-chercheurs.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

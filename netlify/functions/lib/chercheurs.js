@@ -122,8 +122,9 @@ function validateList(input, now) {
     if (!r.ok) { errors.push(...r.errors.map((m) => (r.entry || (e && e.nom) ? m : "Fiche " + (i + 1) + " : " + m))); return; }
     for (const n of [r.entry.nom].concat(r.entry.variantes)) {
       const k = norm(n);
-      if (seen.has(k) && seen.get(k) !== i) errors.push("Le nom « " + n + " » est déjà utilisé par " + list[seen.get(k)].nom + ".");
-      else seen.set(k, i);
+      const pos = list.length;                      // position de cette fiche dans la liste des fiches valides
+      if (seen.has(k) && seen.get(k) !== pos) errors.push("Le nom « " + n + " » est déjà utilisé par " + list[seen.get(k)].nom + ".");
+      else seen.set(k, pos);
     }
     list.push(r.entry);
   });
@@ -183,6 +184,7 @@ async function publicList(event) {
     if (cur) {
       const v = validateList(cur.list);
       if (v.ok) return { list: v.list, source: "stockage" };
+      console.error("chercheurs : la version enregistrée n'est plus valide, liste de secours servie :", (v.errors || []).slice(0, 3).join(" | "));
     }
   } catch (e) { console.error("chercheurs : lecture impossible, liste de secours servie :", e && e.message ? e.message : e); }
   return { list: SEED, source: "secours" };
