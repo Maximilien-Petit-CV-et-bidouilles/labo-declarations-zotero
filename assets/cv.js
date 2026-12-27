@@ -112,7 +112,7 @@
       const s = bits([it.place, when, it.pages && 'pp. ' + it.pages]); if (s) add(s + '. ');
       else if (it.conferenceName) R[R.length - 1].t = '. ';
     }
-    if (it.doi) { add('DOI : '); add(it.doi, { href: 'https://doi.org/' + it.doi }); add('. '); }
+    if (CollabCore.doiClean(it.doi)) { add('DOI : '); add(CollabCore.doiClean(it.doi), { href: CollabCore.doiUrl(it.doi) }); add('. '); }
     if (it.halId) { add('HAL : '); add(it.halId, { href: 'https://hal.science/' + it.halId }); add('.'); }
     if (R.length) R[R.length - 1].t = R[R.length - 1].t.replace(/\s+$/, '');
     return R;

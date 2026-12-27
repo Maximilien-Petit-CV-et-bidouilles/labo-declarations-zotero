@@ -54,3 +54,22 @@ test("creatorMatcher : renvoie l'index du chercheur, ou -1 si externe ou ambigu"
   assert.equal(m(A("Paul", "Martin")), 1);
   assert.equal(m(A("Ext", "Erne")), -1, "externe");
 });
+
+test("doiClean / doiUrl : URL doi.org, préfixe doi:, ponctuation finale, caractères spéciaux, DOI invalide", () => {
+  assert.equal(CC.doiClean("https://doi.org/10.1234/abc"), "10.1234/abc");
+  assert.equal(CC.doiClean("http://dx.doi.org/10.1234/abc"), "10.1234/abc");
+  assert.equal(CC.doiClean("DOI: 10.1234/abc."), "10.1234/abc");
+  assert.equal(CC.doiClean(" doi:10.1234/abc) "), "10.1234/abc");
+  assert.equal(CC.doiClean("pas un doi"), "");
+  assert.equal(CC.doiClean(null), "");
+  assert.equal(CC.doiUrl("https://doi.org/10.1234/abc"), "https://doi.org/10.1234/abc", "pas de double préfixe");
+  assert.equal(CC.doiUrl("10.1234/a#b?c"), "https://doi.org/10.1234/a%23b%3Fc");
+  assert.equal(CC.doiUrl("javascript:alert(1)"), "");
+});
+
+test("creatorLabel : nom et prénom, nom seul, champ unique (organisation)", () => {
+  assert.equal(CC.creatorLabel({ firstName: "Jean", lastName: "Dupont" }), "Dupont Jean");
+  assert.equal(CC.creatorLabel({ lastName: "Dupont" }), "Dupont");
+  assert.equal(CC.creatorLabel({ name: "Médecins Sans Frontières" }), "Médecins Sans Frontières");
+  assert.equal(CC.creatorLabel(null), "");
+});

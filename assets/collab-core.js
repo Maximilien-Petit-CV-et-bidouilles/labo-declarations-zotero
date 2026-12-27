@@ -318,7 +318,24 @@
     };
   }
 
-  const api = { norm, matchCreator, authorsOf, compute, externals, yearOf, matcher, creatorMatcher, forResearcher };
+  // DOI « propre » (10.xxxx/yyyy) à partir d'une saisie libre : retire l'URL doi.org, le préfixe « doi: » et la ponctuation finale ; '' si invalide
+  function doiClean(raw) {
+    const v = String(raw == null ? '' : raw).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi\s*:\s*/i, '').replace(/[.,;:)\]]+$/, '').trim();
+    return /^10\.\d{4,9}\/\S+$/.test(v) ? v : '';
+  }
+  // adresse https://doi.org/… avec le suffixe encodé (# et ? ne tronquent plus le lien) ; '' si le DOI est invalide
+  function doiUrl(raw) {
+    const v = doiClean(raw);
+    return v ? 'https://doi.org/' + v.split('/').map(encodeURIComponent).join('/') : '';
+  }
+  // « Nom Prénom » d'un créateur Zotero, y compris en champ unique (organisation, auteur collectif)
+  function creatorLabel(c) {
+    if (!c) return '';
+    const fn = String(c.firstName || '').trim(), ln = String(c.lastName || '').trim(), nm = String(c.name || '').trim();
+    return (ln && fn) ? ln + ' ' + fn : (ln || fn || nm);
+  }
+
+  const api = { norm, matchCreator, authorsOf, compute, externals, yearOf, matcher, creatorMatcher, forResearcher, doiClean, doiUrl, creatorLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CollabCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

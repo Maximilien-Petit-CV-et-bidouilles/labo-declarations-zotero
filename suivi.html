@@ -982,6 +982,10 @@
     function norm(s){
       return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     }
+    // texte de recherche : sans ponctuation courante ni espaces multiples
+    function normSearch(s){
+      return norm(s).replace(/[.,;:()\[\]"«»]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
 
 
 
@@ -1059,11 +1063,7 @@
       if (!Array.isArray(creators)) return '';
       const names = creators
         .filter(c => c && (c.creatorType === 'author' || c.creatorType === 'editor' || c.creatorType === 'presenter'))
-        .map(c => {
-          const fn = (c.firstName || '').trim();
-          const ln = (c.lastName || '').trim();
-          return (ln && fn) ? (ln + ' ' + fn) : (ln || fn);
-        })
+        .map(c => CollabCore.creatorLabel(c))
         .filter(Boolean);
       return names.join(', ');
     }
@@ -1084,10 +1084,7 @@
         const auth = clampAuthors(it.creatorsText || '');
         return `<span class="authClamp" title="${escapeHtml(auth.full)}">${escapeHtml(auth.short)}</span>`;
       }
-      const names = list.map(c => {
-        const fn = (c.firstName || '').trim(), ln = (c.lastName || '').trim();
-        return { label: (ln && fn) ? (ln + ' ' + fn) : (ln || fn), idx: CREATOR_MATCH(c) };
-      }).filter(n => n.label);
+      const names = list.map(c => ({ label: CollabCore.creatorLabel(c), idx: CREATOR_MATCH(c) })).filter(n => n.label);
       const html = names.slice(0, maxNames).map(n => {
         if (n.idx < 0) return escapeHtml(n.label);
         const nom = CHERCHEURS[n.idx].nom;
@@ -1096,8 +1093,8 @@
       return `<span class="authClamp" title="${escapeHtml(names.map(n => n.label).join(', '))}">${html}</span>`;
     }
     const doiLink = d => {
-      const v = String(d || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
-      return /^10\.\d{4,9}\/\S+$/.test(v) ? `<a href="https://doi.org/${encodeURI(v)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v)}</a>` : escapeHtml(String(d || ''));
+      const v = CollabCore.doiClean(d);
+      return v ? `<a href="${escapeHtml(CollabCore.doiUrl(v))}" target="_blank" rel="noopener noreferrer">${escapeHtml(v)}</a>` : escapeHtml(String(d || ''));
     };
 
     // ── classement FNEGE des revues ──
@@ -1329,7 +1326,8 @@
     }
 
     function render(opts){
-      const q = norm($('q').value);
+      const q = normSearch($('q').value);
+      const qWords = q ? q.split(' ') : [];
       const fType = $('filterType').value;
       const fNeeds = $('filterNeeds').value;
       const fAxis = $('filterAxis').value;
@@ -1354,9 +1352,9 @@
           if (axisSel !== 'NONE' && !axes.includes(axisSel)) return false;
         }
 
-        if (!q) return true;
+        if (!qWords.length) return true;
 
-        return it.hay.includes(q);
+        return qWords.every(w => it.hay.includes(w));          // tous les mots, dans n'importe quel ordre (« Jean Dupont » = « Dupont Jean »)
       });
 
       VIEW = base.filter(it => {
@@ -1538,9 +1536,11 @@
         it.ddrs = DDRS.forItem(DDRS_M, it);
         it.dd = DDRS.state((it.flags || {}).ddrs, it.ddrs);
         it.axs = AXES.state(it.flags, AX_M.match(it.title));
-        it.hay = norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
+        // auteurs cherchables dans les deux ordres : « Nom Prénom » (affiché) et « Prénom Nom »
+        const authorsBoth = (it.creators || []).map(c => [CollabCore.creatorLabel(c), [c.firstName, c.lastName, c.name].filter(Boolean).join(' ')]).flat();
+        it.hay = normSearch([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
           it.publisher, it.place, it.isbn, it.doi, it.volume, it.issue,
-          it.pages, axes, it.creatorsText].filter(Boolean).join(' | '));
+          it.pages, axes, it.creatorsText, ...authorsBoth].filter(Boolean).join(' | '));
         return it;
       });
       fillYears(ALL);
@@ -1572,7 +1572,8 @@
 
       try{
         const r = await fetch('/.netlify/functions/public-suivi', { cache: 'no-store' });
-        const data = await r.json();
+        let data = null;
+        if (r.ok) data = await r.json();                // une page d'erreur HTML (502…) n'est plus prise pour un problème de connexion
 
         if (!r.ok) {
           if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (erreur serveur)'); startHal(false); return; }

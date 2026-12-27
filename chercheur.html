@@ -728,14 +728,15 @@
 
       const year = it => String(it.date || it.year || '').match(/(19|20)\d\d/)?.[0] || 'Sans date';
       const isMine = CollabCore.forResearcher(CHERCHEURS, ch.nom);
-      const mine = items.filter(it => (it.creators || []).some(isMine))
-        .sort((a,b) => year(b).localeCompare(year(a)));
+      const sortYear = it => { const y = year(it); return y === 'Sans date' ? '' : y; };     // les notices sans date en dernier
+      const mine = items.filter(it => CollabCore.authorsOf(it).some(isMine))                  // même règle que Contrôle et Collaborations
+        .sort((a,b) => sortYear(b).localeCompare(sortYear(a)));
       const paint = (HAL = new Map()) => {
       const tagFor = it => { const h = HAL.get(it.key); if (!h) return ''; const l = HalStatus.LABELS[h.s]; const t = `<span class="tag ${l.cls}">${l.txt}</span>`; return /^https:\/\//.test(h.url || '') ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">${t}</a>` : t; };
       const cnt = k => mine.filter(it => HAL.get(it.key)?.s === k).length;
       const sum = HAL.size ? `<p class="legend">${cnt('coll')} sur HAL (labo) · ${cnt('hal')} hors labo · ${cnt('prob')} à vérifier · <b>${cnt('todo')} à déposer</b> <button type="button" id="x2hal">Exporter pour X2HAL</button></p>` : '<p class="legend">Vérification HAL en cours…</p>';
       $('pubs').innerHTML = sum + `<h2>Publications (${mine.length})</h2>` + (mine.length ? '<ul>' + mine.map(it =>
-        `<li>${it.doi ? link('https://doi.org/' + it.doi, it.title) : esc(it.title)}<div class="mini">${esc(year(it))} · ${esc(it.publicationTitle || it.bookTitle || it.conferenceName || it.publisher)} ${tagFor(it)}</div>${HAL.get(it.key)?.s === 'coll' ? `<div class="aide" data-k="${esc(it.key)}"></div>` : ''}</li>`).join('') + '</ul>'
+        `<li>${CollabCore.doiUrl(it.doi) ? link(CollabCore.doiUrl(it.doi), it.title) : esc(it.title)}<div class="mini">${esc(year(it))} · ${esc(it.publicationTitle || it.bookTitle || it.conferenceName || it.publisher)} ${tagFor(it)}</div>${HAL.get(it.key)?.s === 'coll' ? `<div class="aide" data-k="${esc(it.key)}"></div>` : ''}</li>`).join('') + '</ul>'
         : '<p>Aucune publication trouvée dans la base.</p>');
       if (window.HalAide) HalAide.mount($('pubs'), mine, HAL);
       document.getElementById('x2hal')?.addEventListener('click', () => HalBib.open(mine, HAL, norm(ch.nom).replace(/ /g, '-')));
