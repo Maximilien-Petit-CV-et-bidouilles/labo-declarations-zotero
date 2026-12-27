@@ -286,6 +286,16 @@
     };
   }
 
+  // Pour l'affichage : creator Zotero -> indice du chercheur reconnu, ou -1 (aucun, ou signature ambiguë)
+  function creatorMatcher(researchers) {
+    const { TT, own: OWN } = namesOf(researchers), memo = new Map();
+    return (c) => {
+      const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
+      let m = memo.get(k); if (!m) { m = matchCreator(c || {}, TT, OWN); memo.set(k, m); }
+      return m.ids.length === 1 ? m.ids[0] : -1;
+    };
+  }
+
   // Un seul algorithme de reconnaissance pour tout le site (CV, fiche chercheur, collaborations, contrôle).
   // Prédicat « cet auteur Zotero est-il la personne <fullName> ? » : la signature est comparée à TOUS les chercheurs du laboratoire,
   // si bien qu'une signature qui pourrait désigner deux personnes (K. Said : Karim Saïd ou Khalil Ait Said) n'est attribuée à aucune.
@@ -308,7 +318,7 @@
     };
   }
 
-  const api = { norm, matchCreator, authorsOf, compute, externals, yearOf, matcher, forResearcher };
+  const api = { norm, matchCreator, authorsOf, compute, externals, yearOf, matcher, creatorMatcher, forResearcher };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CollabCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

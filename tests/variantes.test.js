@@ -45,3 +45,12 @@ test("collaborations : les membres archivés restent des membres, un ancien nom 
   const c = CC.compute(items, R, {});
   assert.ok(JSON.stringify(c).includes("Paul Martin"), "archivé encore reconnu dans le réseau");
 });
+
+test("creatorMatcher : renvoie l'index du chercheur, ou -1 si externe ou ambigu", () => {
+  const R = [{ nom: "Marie Dupont", variantes: ["Marie Durand"] }, { nom: "Paul Martin" }, { nom: "Marie Martin" }];
+  const m = CC.creatorMatcher(R);
+  assert.equal(m(A("Marie", "Dupont")), 0);
+  assert.equal(m(A("Marie", "Durand")), 0, "ancien nom reconnu");
+  assert.equal(m(A("Paul", "Martin")), 1);
+  assert.equal(m(A("Ext", "Erne")), -1, "externe");
+});

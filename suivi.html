@@ -640,6 +640,19 @@
     button.stat[aria-pressed="true"] { background: var(--accent-light); box-shadow: inset 0 -3px var(--accent); }
     button.stat b, button.stat span { display: block; }
     .table-wrap + .pager-bar { border: 1px solid var(--rule); border-top: 0; }
+    /* tri des colonnes */
+    th button.thsort { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; letter-spacing: inherit; white-space: nowrap; }
+    th button.thsort:hover { color: var(--ink); }
+    th button.thsort::after { content: ' ↕'; opacity: .35; }
+    th[aria-sort="ascending"] button.thsort::after { content: ' ▲'; opacity: 1; color: var(--accent); }
+    th[aria-sort="descending"] button.thsort::after { content: ' ▼'; opacity: 1; color: var(--accent); }
+    th button.thsort:focus-visible { outline: 3px solid var(--focus, #1d3c76); outline-offset: 2px; }
+    .sort-mobile, .filters-toggle { display: none; }
+    a.lab-author { font-weight: 600; color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+    a.lab-author:hover { color: var(--accent); text-decoration-style: solid; }
+    .mini a { color: var(--accent); }
+    .jumps { margin-top: 8px; font-size: .84rem; color: var(--muted); }
+    .jumps a { color: var(--accent); font-weight: 600; margin-right: 4px; }
     .fold { margin-top: 20px; background: var(--page); border: 1px solid var(--rule); }
     .fold summary { padding: 14px 24px; cursor: pointer; font-weight: 600; }
 
@@ -651,6 +664,9 @@
     .tag.fn { min-width: 2.2em; text-align: center; }
     .hal-stats button.stat b { font-size: 1.5rem; }
     @media (max-width: 740px) {
+      .sort-mobile { display: block; }
+      .filters-toggle { display: block; width: 100%; margin-bottom: 10px; text-align: left; }
+      .controls.collapsed > select:not(.sort-mobile) { display: none; }
       .stats-grid, .hal-stats { grid-template-columns: 1fr 1fr; }
       .fnege-stats { grid-template-columns: repeat(4, 1fr); }
       thead { display: none; }
@@ -699,6 +715,7 @@
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — HAL &amp; <em>Communication</em></h1>
         <p class="sub">Ce tableau présente les demandes issues des déclarations et l'état de traitement par le laboratoire. Les demandes HAL et communication sont traitées dans l'ordre de réception, par priorité aux échéances.</p>
+        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques et revues</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
         <div class="page-rule"></div>
       </div>
       <div id="lastUpdate">Chargement…</div>
@@ -718,7 +735,8 @@
       </div>
 
       <div class="controls-inner">
-        <div class="controls">
+        <button type="button" class="ghost filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="controls">Filtres</button>
+        <div class="controls" id="controls">
           <input id="q" type="search" aria-label="Rechercher dans les publications" placeholder="Rechercher (titre, auteur, revue, axes, DOI…)" />
           <select id="filterType" aria-label="Type de publication">
             <option value="all">Tous types</option>
@@ -772,6 +790,13 @@
             <option value="NC">Revue non classée</option>
             <option value="AMB">Revue à vérifier</option>
           </select>
+          <select id="sortSel" class="sort-mobile" aria-label="Trier les publications par">
+            <option value="year:desc">Tri : année, récentes d’abord</option>
+            <option value="year:asc">Tri : année, anciennes d’abord</option>
+            <option value="title:asc">Tri : titre (A → Z)</option>
+            <option value="authors:asc">Tri : auteurs (A → Z)</option>
+            <option value="rank:asc">Tri : rang FNEGE</option>
+          </select>
           <select id="fnegeEd" aria-label="Édition du classement FNEGE à appliquer">
             <option value="latest">FNEGE : édition 2025</option>
             <option value="year">FNEGE : édition à la date de publication</option>
@@ -815,11 +840,11 @@
       <table>
         <thead>
           <tr>
-            <th style="width:62px">Année</th>
+            <th style="width:62px" data-sortcol="year" aria-sort="descending"><button type="button" class="thsort" data-sort="year">Année</button></th>
             <th style="width:112px">Type</th>
-            <th style="min-width:260px">Titre</th>
-            <th style="width:170px">Auteur(s)</th>
-            <th style="width:92px">Rang FNEGE</th>
+            <th style="min-width:260px" data-sortcol="title" aria-sort="none"><button type="button" class="thsort" data-sort="title">Titre</button></th>
+            <th style="width:170px" data-sortcol="authors" aria-sort="none"><button type="button" class="thsort" data-sort="authors">Auteur(s)</button></th>
+            <th style="width:92px" data-sortcol="rank" aria-sort="none"><button type="button" class="thsort" data-sort="rank">Rang FNEGE</button></th>
             <th style="width:104px">Demande HAL</th>
             <th style="width:112px">Dans HAL ?</th>
             <th style="width:116px">Communication</th>
@@ -845,6 +870,7 @@
           <div class="pager_side">
             <span class="muted" style="font-size:.83rem">Par page</span>
             <select id="pageSize" aria-label="Lignes par page">
+              <option value="20">20</option>
               <option value="25">25</option>
               <option value="50" selected>50</option>
               <option value="100">100</option>
@@ -854,7 +880,7 @@
         </div>
       </div>
 
-    <details class="fold"><summary>Graphiques, revues et éditeurs</summary>
+    <details class="fold" id="foldCharts"><summary>Graphiques, revues et éditeurs</summary>
       <!-- GRAPHIQUES ET LISTES -->
       <div class="charts">
         <div class="chartCard">
@@ -886,7 +912,7 @@
       </div>
     </details>
 
-    <details class="fold"><summary>Identifiants des chercheurs</summary>
+    <details class="fold" id="foldIds"><summary>Identifiants des chercheurs</summary>
       <!-- RECHERCHE IDENTIFIANTS CHERCHEURS -->
       <div class="researcher-block">
         <div class="researcher-head">
@@ -921,6 +947,7 @@
 
 
   <script src="/chercheurs.js"></script>
+  <script src="/assets/collab-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/fnege-core.js"></script>
@@ -932,7 +959,9 @@
     let CHARTS = { year:null, type:null };
 
     let PAGE = 1;
-    let PAGE_SIZE = 50;
+    const IS_MOBILE = window.matchMedia('(max-width: 740px)').matches;
+    let PAGE_SIZE = IS_MOBILE ? 20 : 50;
+    document.getElementById('pageSize').value = String(PAGE_SIZE);
 
     const $ = (id) => document.getElementById(id);
 
@@ -1035,6 +1064,30 @@
       if (parts.length <= maxNames) return { short:s, full:s };
       return { short: parts.slice(0,maxNames).join(', ') + `, … (+${parts.length-maxNames})`, full:s };
     }
+
+    // Auteurs : les membres du laboratoire reconnus (même algorithme que partout, sans confusion d'homonymes) renvoient à leur fiche
+    const CREATOR_MATCH = (typeof CollabCore !== 'undefined' && typeof CHERCHEURS !== 'undefined') ? CollabCore.creatorMatcher(CHERCHEURS) : null;
+    function authorsCell(it, maxNames = 6){
+      const list = (it.creators || []).filter(c => c && (c.creatorType === 'author' || c.creatorType === 'editor' || c.creatorType === 'presenter'));
+      if (!CREATOR_MATCH || !list.length) {
+        const auth = clampAuthors(it.creatorsText || '');
+        return `<span class="authClamp" title="${escapeHtml(auth.full)}">${escapeHtml(auth.short)}</span>`;
+      }
+      const names = list.map(c => {
+        const fn = (c.firstName || '').trim(), ln = (c.lastName || '').trim();
+        return { label: (ln && fn) ? (ln + ' ' + fn) : (ln || fn), idx: CREATOR_MATCH(c) };
+      }).filter(n => n.label);
+      const html = names.slice(0, maxNames).map(n => {
+        if (n.idx < 0) return escapeHtml(n.label);
+        const nom = CHERCHEURS[n.idx].nom;
+        return `<a class="lab-author" href="/chercheur.html?nom=${encodeURIComponent(nom)}" title="Fiche de ${escapeHtml(nom)}">${escapeHtml(n.label)}</a>`;
+      }).join(', ') + (names.length > maxNames ? `, … (+${names.length - maxNames})` : '');
+      return `<span class="authClamp" title="${escapeHtml(names.map(n => n.label).join(', '))}">${html}</span>`;
+    }
+    const doiLink = d => {
+      const v = String(d || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+      return /^10\.\d{4,9}\/\S+$/.test(v) ? `<a href="https://doi.org/${encodeURI(v)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v)}</a>` : escapeHtml(String(d || ''));
+    };
 
     // ── classement FNEGE des revues ──
     let FN = null;                       // index FnegeCore, une fois fnege.json chargé
@@ -1208,6 +1261,45 @@
       renderSourceList($('publisherList'), publishers, 'Aucun éditeur d’ouvrage ou de chapitre dans la sélection.');
     }
 
+    // ── tri ──
+    const SORT = { key: 'year', dir: 'desc' };
+    const RANKV = { '1*': 0, '1': 1, '2': 2, '3': 3, '4': 4, 'EM': 5, 'NC': 6, 'AMB': 7 };
+    const rankOf = it => { const c = it.fnr ? it.fnr.code : ''; return c in RANKV ? RANKV[c] : 99; };
+    const yearDesc = (a, b) => {
+      const ay = parseInt(a.year || '0', 10), by = parseInt(b.year || '0', 10);
+      return by !== ay ? by - ay : (b.date || '').localeCompare(a.date || '');
+    };
+    const txt = (a, b) => String(a || '').localeCompare(String(b || ''), 'fr', { sensitivity: 'base' });
+    function sortView(){
+      const m = SORT.dir === 'asc' ? 1 : -1;
+      VIEW.sort((a, b) => {
+        let r = 0;
+        if (SORT.key === 'year') r = yearDesc(a, b) * (SORT.dir === 'desc' ? 1 : -1);
+        else if (SORT.key === 'title') r = txt(a.title, b.title) * m;
+        else if (SORT.key === 'authors') r = txt(a.creatorsText, b.creatorsText) * m;
+        else if (SORT.key === 'rank') {
+          const ra = rankOf(a), rb = rankOf(b);
+          if (ra === 99 || rb === 99) r = ra === rb ? 0 : (ra === 99 ? 1 : -1);   // sans rang : toujours à la fin
+          else r = (ra - rb) * m;
+        }
+        return r || yearDesc(a, b) || txt(a.title, b.title);
+      });
+    }
+    function updateSortUi(){
+      document.querySelectorAll('th[data-sortcol]').forEach(th => th.setAttribute('aria-sort', th.dataset.sortcol === SORT.key ? (SORT.dir === 'asc' ? 'ascending' : 'descending') : 'none'));
+      const v = SORT.key + ':' + SORT.dir, sel = $('sortSel');
+      if ([...sel.options].some(o => o.value === v)) sel.value = v;
+    }
+    function applySort(key, dir){
+      SORT.key = key; SORT.dir = dir; sortView(); updateSortUi(); setPage(1);
+      $('liveStatus').textContent = 'Tri appliqué.';
+    }
+    document.querySelectorAll('button.thsort').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.sort;
+      applySort(k, SORT.key === k ? (SORT.dir === 'asc' ? 'desc' : 'asc') : (k === 'year' ? 'desc' : 'asc'));
+    }));
+    $('sortSel').addEventListener('change', e => { const [k, d] = e.target.value.split(':'); applySort(k, d); });
+
     function setPage(n){
       const totalPages = Math.max(1, Math.ceil(VIEW.length / PAGE_SIZE));
       PAGE = Math.min(Math.max(1, n), totalPages);
@@ -1306,12 +1398,7 @@
       drawChartsIfOpen();
       drawWordsIfOpen();
 
-      VIEW.sort((a,b) => {
-        const ay = parseInt(a.year || '0', 10);
-        const by = parseInt(b.year || '0', 10);
-        if (by !== ay) return by - ay;
-        return (b.date || '').localeCompare(a.date || '');
-      });
+      sortView();
 
       // changement de filtre : retour page 1 ; mise à jour des statuts HAL : on reste sur la page courante
       setPage(opts && opts.keepPage === true ? PAGE : 1);
@@ -1349,7 +1436,7 @@
         } else if (it.itemType === 'conferencePaper' && it.conferenceName) {
           extraMini += `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
         }
-        if (it.doi) extraMini += `<div class="mini">DOI : ${escapeHtml(it.doi)}</div>`;
+        if (it.doi) extraMini += `<div class="mini">DOI : ${doiLink(it.doi)}</div>`;
 
         const ddrsHtml = !it.dd.on ? ''
           : it.dd.manual
@@ -1363,8 +1450,7 @@
             ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique d'après le titre, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) d'après le titre : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
             : '';
 
-        const auth = clampAuthors(it.creatorsText || '');
-        const authorsHtml = `<span class="authClamp" title="${escapeHtml(auth.full)}">${escapeHtml(auth.short)}</span>`;
+        const authorsHtml = authorsCell(it);
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -1509,7 +1595,7 @@
       f.value = f.value === el.dataset.hal ? 'all' : el.dataset.hal;
       render();
     }));
-    const chartsFold = document.querySelector('details.fold');
+    const chartsFold = $('foldCharts');
     const wordsFold = $('foldWords');
     wordsFold.addEventListener('toggle', () => drawWordsIfOpen());
     function drawWordsIfOpen(){ if (wordsFold.open) renderWords(VIEW); }
@@ -1604,6 +1690,28 @@
       render();
     }));
 
+    // mobile : filtres repliés par défaut, avec le nombre de filtres actifs
+    const controlsEl = $('controls'), fToggle = $('filtersToggle');
+    if (IS_MOBILE) controlsEl.classList.add('collapsed');
+    function updateFiltersLabel(){
+      const n = ['filterType','filterNeeds','filterAxis','filterHal','filterYear','filterFnege','filterDdrs'].filter(id => $(id).value !== 'all').length;
+      fToggle.textContent = n ? `Filtres (${n} actif${n > 1 ? 's' : ''})` : 'Filtres';
+    }
+    fToggle.addEventListener('click', () => {
+      const open = controlsEl.classList.toggle('collapsed') === false;
+      fToggle.setAttribute('aria-expanded', String(open));
+    });
+    ['filterType','filterNeeds','filterAxis','filterHal','filterYear','filterFnege','filterDdrs'].forEach(id => $(id).addEventListener('change', updateFiltersLabel));
+    document.querySelectorAll('.stat').forEach(el => el.addEventListener('click', () => setTimeout(updateFiltersLabel, 0)));
+    // liens « Plus bas » : ouvrent le bloc puis y vont
+    document.querySelectorAll('.jumps a[data-open]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      const d = $(a.dataset.open); if (!d) return;
+      d.open = true;
+      d.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      const sm = d.querySelector('summary'); if (sm) sm.focus({ preventScroll: true });
+    }));
+
     $('reset').addEventListener('click', () => {
       $('q').value = '';
       $('filterType').value = 'all';
@@ -1613,6 +1721,7 @@
       $('filterYear').value = 'all';
       $('filterFnege').value = 'all';
       $('filterDdrs').value = 'all';
+      updateFiltersLabel();
       render();
     });
 
