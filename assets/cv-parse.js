@@ -56,8 +56,12 @@
   const trimP = (v) => String(v || '').replace(/^[\s,.;:–-]+/, '').replace(/[\s,;:–-]+$/, '').replace(/(^|[^.])\.$/, '$1').trim();
   const NOTE = /\s*[([]([^()[\]]*)[)\]]\s*\.?\s*$/, RANK = /FNEGE|HC[ÉE]RES|CNRS|\bABS\b|\bAJG\b|\brang\b|\bprix\b|\baward\b|\béd\.|\bclass[ée]/i;
   const RANK2 = /[\s,;–-]*(?:revue\s+)?(?:class[ée]e?\s+)?(?:(?:FNEGE|HC[ÉE]RES|CNRS|ABS|AJG|rang)\s*[:=]?\s*(?:[A-D]|[1-4]\*?|EM)\b[\s;,/]*)+\.?\s*$/;
+  // Mots d'un lien laissés au bout de la référence (« [lien] », « HAL », « Disponible en ligne ») : retirés seulement si la ligne porte un lien
+  const LINKED = /https?:|\b10\.\d{4,9}\/|\bhal(?:shs)?-\d/i;
+  const LINKWORD = /(?<=[.,;:)\]\d»”])\s*[([⟨<]?\s*(?:(?:lire|voir|consulter|accéder|accès|disponible|accessible|read|available)\s+)?(?:(?:le|au|the|sur|à|on)\s+)?(?:liens?|links?|hal(?:-?shs)?|pdf|doi|url|cairn(?:\.info)?|en ligne|online|ici|here|texte intégral|full text|en libre accès|libre accès|open access|voir|lire|at|from|à l['’]adresse)\s*[)\]⟩>]?\s*[:.]?$/iu;
   function clean(l) {
-    let t = l.replace(/(?:https?:\/\/|www\.)\S+/gi, ' ').replace(/\b(?:doi|hal)\s*:?\s*(?:10\.\d{4,9}\/|hal-)\S+/gi, ' ').replace(/\b10\.\d{4,9}\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
+    let t = l.replace(/[⟨<([]\s*(?:10\.\d{4,9}\/[^\s⟩>]+|hal(?:shs)?-\d+(?:v\d+)?)\s*[⟩>)\]]\.?/gi, ' ').replace(/\bhal(?:shs)?-\d{5,}(?:v\d+)?/gi, ' ').replace(/(?:https?:\/\/|www\.)\S+/gi, ' ').replace(/\b(?:doi|hal)\s*:?\s*(?:10\.\d{4,9}\/|hal-)\S+/gi, ' ').replace(/\b10\.\d{4,9}\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (LINKED.test(l)) for (let n = 0; n < 3 && LINKWORD.test(t); n++) t = t.replace(LINKWORD, '').trim();
     for (let k, n = 0; n < 4; n++) {
       if ((k = t.match(NOTE)) && RANK.test(k[1])) { t = t.slice(0, k.index).trim(); continue; }
       if ((k = t.match(RANK2))) { t = t.slice(0, k.index).trim(); continue; }
@@ -190,11 +194,12 @@
     const line = line0.slice(0, 2000);
     const raw = line.replace(/^\s*(?:[•●▪◦‣*–—-]|\[\d{1,3}\]|\d{1,3}[.)])\s+/, '').trim(), t = clean(raw);
     const no = (why) => ({ ok: false, text: raw, why });
-    const good = (h, need) => h.authors.length && onlyAuthors(h) && (!h.weak || need || hint || (known && h.authors.some((a) => known(P.norm(a.lastName)))));
+    const sure = /\b10\.\d{4,9}\/|\bhal(?:shs)?-\d{5}/i.test(line);      // un DOI ou un identifiant HAL : c'est une publication, même avec « Prénom Nom » (citation copiée depuis HAL)
+    const good = (h, need) => h.authors.length && onlyAuthors(h) && (!h.weak || need || hint || sure || (known && h.authors.some((a) => known(P.norm(a.lastName)))));
     const make = (h, year, rest) => {
       if (OTHER.test(rest)) return no('Thèse, HDR, rapport ou document de travail : type non géré');
       const b = withHint(body(rest.trim(), year), rest.trim(), year, hint); if (!b.title || b.title.length < 4) return no('Titre introuvable');
-      const doi = ((line.match(/10\.\d{4,9}\/[^\s"<>]+/) || [''])[0]).replace(/[.,;)\]]+$/, '');
+      const doi = ((line.match(/10\.\d{4,9}\/[^\s"<>⟨⟩]+/) || [''])[0]).replace(/[.,;)\]]+$/, '');
       const it = Object.assign({ pubType: 'journalArticle', title: '', authors: h.authors, date: year, language: '', abstract: '', tags: [], doi, halId: P.parseHalId(line), publisher: '', place: '', pages: '', isbn: '', issn: '',
         publication: '', articleVolume: '', articleIssue: '', articlePages: '', bookTitle: '', series: '', volume: '', edition: '', conferenceName: '', conf: null, _badDates: [], _others: h.others, _raw: raw }, b);
       if (it.pubType === 'journalArticle') { it.articleVolume = b.volume || ''; it.articleIssue = b.issue || ''; it.articlePages = b.pages || ''; }
@@ -220,7 +225,7 @@
     if (m) { const h = readAuthors(m[1]); if (good(h, false)) return make(h, m[2], m[3]); }
     // 4. Auteurs. Titre. Revue, 2018, 30(4)… ou Auteurs, Titre, Éditeur, 2025 : la dernière année isolée
     const h4 = readAuthors(t);
-    if (h4.authors.length && !h4.weak && /^\s*[,.:]?\s*(?:\p{Lu}|\d)/u.test(h4.rest)) {
+    if (h4.authors.length && (!h4.weak || sure) && /^\s*[,.:]?\s*(?:\p{Lu}|\d)/u.test(h4.rest)) {
       const y = [...h4.rest.matchAll(new RegExp(`(?<![\\d–/-])${YEAR}(?![\\d–/-])`, 'g'))].pop();
       if (y && y.index > 12) return make(h4, y[0], trimP(h4.rest.slice(0, y.index).replace(/[\s,;(]+$/, '')) + h4.rest.slice(y.index + 4).replace(/^\s*\)/, '').replace(/^\s*[;:]\s*/, ', '));
     }

@@ -580,6 +580,7 @@
     .cv-skipped { margin: 12px 0; font-size: .85rem; } .cv-skipped ul { margin: 6px 0 6px 18px; } .cv-skipped li { margin-bottom: 4px; overflow-wrap: anywhere; }
     .cv-skipped summary { cursor: pointer; font-weight: 600; }
     .cv-draft { border: 1px solid var(--rule-dark); background: #faf9f7; padding: 14px 16px; margin-bottom: 18px; } .cv-draft .row { margin-top: 10px; }
+    #card-load.is-drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
     .cv-search { margin-top: 12px; font-size: .9rem; } .cv-search progress { width: 100%; margin: 8px 0; } .cv-search.is-done progress, .cv-search.is-done button { display: none; }
     .cv-more { border-top: 1px solid var(--rule); margin-top: 18px; padding-top: 14px; font-size: .88rem; } .cv-more button { margin-top: 10px; }
     .bilan { list-style: none; } .bilan li { padding: 5px 0; border-bottom: 1px solid var(--rule); font-size: .92rem; } .bilan b { display: inline-block; min-width: 34px; font-size: 1.05rem; }
@@ -644,12 +645,12 @@
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Import par lot</span></p>
       <h1>Importer des <em>publications</em></h1>
-      <p class="page-desc">Collez la liste de publications de votre CV, ou chargez un fichier CSV ou BibTeX. Vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc">Collez la liste de publications de votre CV, ou chargez votre CV Word, un fichier CSV ou BibTeX. Vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
     <!-- 1. CHARGER -->
-    <section class="card" aria-labelledby="h-load">
+    <section class="card" id="card-load" aria-labelledby="h-load">
       <div class="f-section">
         <div class="f-section-head"><span class="f-section-num">I.</span><h2 class="f-section-title" id="h-load">Coller un CV ou charger un fichier</h2></div>
         <div id="cv-draft" class="cv-draft" role="group" aria-labelledby="cv-draft-text" hidden>
@@ -663,9 +664,10 @@
         <p id="paste-status" class="status" role="status" aria-live="polite"></p>
         <p class="hint" id="paste-hint">Vous pouvez coller une page entière sans la nettoyer : seules les publications sont gardées. Pour les retrouver, leur titre, leur année et leur premier auteur sont envoyés à HAL, Crossref, OpenAlex, la BnF et le Sudoc. Ce champ accepte aussi du BibTeX, du CSV, ou des identifiants HAL (un par ligne). La relecture en cours est gardée 30 jours dans ce navigateur, sauf si vous touchez « Réinitialiser ».</p>
         <label style="margin-top:14px">
-          <span>Ou charger un fichier CSV ou BibTeX</span>
-          <input type="file" id="file" accept=".csv,.bib,.bibtex,.txt,text/csv,text/plain">
+          <span>Ou charger un fichier : CV Word (.docx), CSV ou BibTeX</span>
+          <input type="file" id="file" aria-describedby="file-hint" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.csv,.bib,.bibtex,.txt,text/csv,text/plain">
         </label>
+        <p class="hint" id="file-hint">Vous pouvez aussi le faire glisser sur cette page. Un CV Word est lu dans votre navigateur : le fichier n’est ni envoyé, ni conservé.</p>
         <div class="row">
           <button type="button" class="btn-primary" id="analyse">Analyser</button>
           <button type="button" class="btn-secondary" id="template">Télécharger le modèle CSV</button>
@@ -675,7 +677,7 @@
         <details class="help">
           <summary>Formats acceptés</summary>
           <ul>
-            <li><b>Liste de publications d’un CV</b> (Word, PDF, page web) : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Le tableau s’affiche tout de suite, puis se remplit pendant la recherche.</li>
+            <li><b>CV</b>, en fichier Word (.docx) ou collé depuis Word, un PDF ou une page web : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Le tableau s’affiche tout de suite, puis se remplit pendant la recherche.</li>
             <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
             <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
             <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d’identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Seuls articles, ouvrages et chapitres sont repris.</li>
@@ -827,6 +829,7 @@
   <script src="/assets/corrections-core.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/cv-parse.js"></script>
+  <script src="/assets/docx-read.js"></script>
   <script src="/assets/import.js"></script>
 
   <script src="/assets/site.js" defer></script>

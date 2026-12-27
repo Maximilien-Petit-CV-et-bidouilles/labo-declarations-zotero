@@ -60,24 +60,26 @@
     return 'csv';
   }
 
-  async function analyse(text, filename) {
+  // force : 'cv' pour un document Word, qui n'est jamais un tableau CSV
+  async function analyse(text, filename, force) {
     if (busy) return;
     busy = true; $('analyse').disabled = true;
     say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
     rows = []; skipped = []; editing = -1; owner = null; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', '');
     try {
-      const kind = detect(text);
+      const kind = force || detect(text);
       if (kind === 'empty') { say('load-status', 'Le contenu est vide.', 'err'); return; }
       let built;
       if (kind === 'bibtex') { sourceLabel = 'BibTeX'; built = readBib(text); }
       else if (kind === 'halids') { sourceLabel = 'HAL'; built = await fromHal(text.split(/\r?\n/).map((l) => P.parseHalId(l)).filter(Boolean)); }
       else {
-        const csv = P.parseCSV(text);
+        const csv = force ? { headers: [], rows: [] } : P.parseCSV(text);
         if (csv.headers.includes('halid_s')) { sourceLabel = 'CSV HAL'; built = await fromHal(csv.rows.map((r) => P.parseHalId(r.halid_s)).filter(Boolean)); }
         else if (csv.headers.includes('titre') || csv.headers.includes('title')) { sourceLabel = 'CSV'; built = csv.rows.map((r) => P.fromTemplateRow(r)); }
         else if ((built = await fromCv(text))) sourceLabel = 'CV';
-        else { say('load-status', 'Contenu non reconnu : il faut une liste de publications (auteurs, année, titre), un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
+        else if (force) { say('load-status', `Aucune publication trouvée${filename ? ' dans ' + filename : ''}. Chaque paragraphe doit commencer par les auteurs, suivis de l’année et du titre.`, 'err'); return; }
+        else { say('load-status', 'Contenu non reconnu : il faut une liste de publications (auteurs, année, titre), un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
       }
       if (sourceLabel === 'CV' && !built.length) { say('load-status', 'Aucune publication sûre dans ce texte. Chaque ligne doit commencer par les auteurs, suivis de l’année et du titre.', 'err'); return; }
       if (!built || !built.length) { say('load-status', 'Aucune notice trouvée dans ce contenu.', 'err'); return; }
@@ -88,7 +90,7 @@
         say('load-status', `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
         ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); await searchCv();
       } else { $('cv-search').hidden = true; libReady = true; say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe(); }
-      say('load-status', sourceLabel === 'CV' ? `${rows.length} publication(s) lue(s), ${skipped.length} ligne(s) écartée(s).` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
+      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
       renderPreview(); if (sourceLabel === 'CV') saveDraft();
       ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); renderBilan();
       if (sourceLabel !== 'CV') $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -742,16 +744,28 @@
 
   // ───────────── entrées ─────────────
   // lecture d'un fichier : UTF-8 si valide, sinon Windows-1252 (export Excel français) ; l'utilisateur est prévenu
+  const WORD_ERR = { navigateur: 'Votre navigateur est trop ancien pour lire un fichier Word. Ouvrez-le, copiez tout son texte et collez-le ci-dessus.', taille: 'Ce fichier Word est trop volumineux. Copiez la partie « publications » et collez-la ci-dessus.' };
+  const NOT_READ = { doc: 'Ancien format Word (.doc) ou fichier protégé par un mot de passe. Enregistrez-le au format .docx, sans mot de passe, ou copiez son texte et collez-le ci-dessus.',
+    pdf: 'Les PDF ne sont pas encore lus. Ouvrez-le, sélectionnez tout, copiez, puis collez ci-dessus.', zip: 'Ce fichier n’est pas un document Word. Formats lus : Word (.docx), CSV et BibTeX.' };
   async function readFile(f) {
-    const buf = await f.arrayBuffer();
+    if (f.size > 25e6) return { error: 'Fichier trop volumineux (25 Mo au plus). Copiez la partie « publications » et collez-la ci-dessus.' };
+    const buf = await f.arrayBuffer(), kind = DocxRead.kind(new Uint8Array(buf));
+    if (NOT_READ[kind]) return { error: NOT_READ[kind] };
+    if (kind === 'docx') {
+      // le texte est lu ici, dans le navigateur ; une ligne vide sépare deux paragraphes, qui ne sont donc jamais recollés
+      try { const l = await DocxRead.read(buf), marked = l.filter(Boolean); return { text: CvParse.addLinks(l.map((x) => (x ? x.text : '')).join('\n'), marked).text, force: 'cv', warn: '' }; }
+      catch (e) { console.error(e); return { error: WORD_ERR[e && e.code] || 'Ce fichier Word n’a pas pu être lu : il est peut-être abîmé. Copiez son texte et collez-le ci-dessus.' }; }
+    }
     try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), warn: '' }; }
     catch (e) {
       return { text: new TextDecoder('windows-1252').decode(buf), warn: ' Attention : ce fichier n\u2019est pas en UTF-8, il a été lu en Windows-1252 (Excel). Vérifiez les accents dans l\u2019aperçu.' };
     }
   }
   async function loadFile(f) {
+    if (busy) return;
     const r = await readFile(f);
-    await analyse(r.text, f.name);
+    if (r.error) { say('load-status', r.error, 'err'); $('file').value = ''; return; }
+    await analyse(r.text, f.name, r.force);
     if (r.warn) { const el = $('load-status'); el.textContent += r.warn; el.className = 'status warn'; }
   }
   $('template').addEventListener('click', () => download('modele-import-larequoi.csv', P.templateCSV()));
@@ -761,6 +775,15 @@
     if (f) { await loadFile(f); }
     else if (pasted.trim()) analyse(pasted, '');
     else say('load-status', 'Choisissez un fichier ou collez son contenu.', 'err');
+  });
+  $('paste').addEventListener('input', () => { if ($('paste').value) $('file').value = ''; });      // le dernier contenu donné est celui qui compte
+  // Fichier déposé n'importe où sur la page (sans cela, le navigateur l'ouvrirait à la place du site)
+  const hasFile = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files'), zone = $('card-load'); let leave = 0;
+  document.addEventListener('dragover', (e) => { if (!hasFile(e)) return; e.preventDefault(); clearTimeout(leave); zone.classList.add('is-drop'); leave = setTimeout(() => zone.classList.remove('is-drop'), 300); });
+  document.addEventListener('drop', async (e) => {
+    if (!hasFile(e)) return; e.preventDefault(); zone.classList.remove('is-drop'); if (busy) return;
+    const f = e.dataTransfer.files; if (f.length !== 1) { say('load-status', 'Déposez un seul fichier à la fois.', 'err'); return; }
+    $('paste').value = ''; $('file').value = ''; zone.scrollIntoView({ block: 'start' }); await loadFile(f[0]);
   });
   $('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) { $('paste').value = ''; await loadFile(f); } });
   $('reset').addEventListener('click', () => {
