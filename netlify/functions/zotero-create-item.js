@@ -12,10 +12,9 @@
 // sinon un code d'erreur et un message en français (texte simple, lu tel quel par les pages).
 const crypto = require("crypto");
 const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
-const { s, sanitizeExtra } = require("./lib/zotero-item");
+const { s, TYPES, buildItem } = require("./lib/zotero-item");
 const { spend } = require("./lib/budget");
 
-const TYPES = ["book", "bookSection", "journalArticle", "conferencePaper"];
 const MAX_BODY = 60 * 1024;
 const tooMany = limiter(10 * 60 * 1000, 30); // tout un labo derrière la même IP universitaire doit pouvoir déclarer
 const MAX_PER_HOUR = 100; // disjoncteur global : au plus 100 notices créées par heure, toutes adresses confondues
@@ -44,45 +43,10 @@ exports.handler = async (event) => {
 
     if (!TYPES.includes(p.pubType)) return text(400, "Type de publication inconnu.");
 
-    const title = s(p.title, 500);
-    if (!title) return text(400, "Le titre est obligatoire.");
-
-    const rawAuthors = Array.isArray(p.authors) ? p.authors.slice(0, 100) : [];
-    const creators = rawAuthors
-      .map((a) => ({ creatorType: "author", firstName: s(a && a.firstName, 100), lastName: s(a && a.lastName, 100) }))
-      .filter((a) => a.firstName || a.lastName);
-    if (!creators.some((a) => a.lastName)) return text(400, "Au moins un auteur avec un nom est obligatoire.");
-
-    const tags = (Array.isArray(p.tags) ? p.tags : []).slice(0, 30).map((t) => s(t, 100)).filter(Boolean).map((tag) => ({ tag }));
-    const common = {
-      title,
-      creators,
-      date: s(p.date, 40),
-      language: s(p.language, 20),
-      abstractNote: s(p.abstract, 5000),
-      extra: sanitizeExtra(s(p.extra, 20000), 4000),
-      tags,
-    };
-
-    let item;
-    if (p.pubType === "book") {
-      item = { itemType: "book", ...common, publisher: s(p.publisher, 200), place: s(p.place, 200), ISBN: s(p.isbn, 40) };
-    } else if (p.pubType === "bookSection") {
-      item = {
-        itemType: "bookSection", ...common,
-        bookTitle: s(p.bookTitle, 500), series: s(p.series, 200), seriesNumber: s(p.seriesNumber, 40),
-        volume: s(p.volume, 40), edition: s(p.edition, 100), publisher: s(p.publisher, 200), place: s(p.place, 200),
-        pages: s(p.pages, 60), ISBN: s(p.isbn, 40),
-      };
-    } else if (p.pubType === "journalArticle") {
-      item = {
-        itemType: "journalArticle", ...common,
-        publicationTitle: s(p.publication, 300), volume: s(p.articleVolume, 40), issue: s(p.articleIssue, 40),
-        pages: s(p.articlePages, 60), DOI: s(p.doi, 200), ISSN: s(p.issn, 20), publisher: s(p.publisher, 200), place: s(p.place, 200),
-      };
-    } else {
-      item = { itemType: "conferencePaper", ...common, conferenceName: s(p.conferenceName, 300), proceedingsTitle: s(p.proceedingsTitle, 300), publisher: s(p.publisher, 200), place: s(p.place, 200), pages: s(p.pages, 60) };
-    }
+    // même construction que l'import (lib/zotero-item.js) : longueurs, dates, auteurs et champ Extra y sont contrôlés
+    const built = buildItem(p);
+    if (!built.ok) return text(400, built.error);
+    const item = built.item;
 
     if (!(await spend(event, "create", 1, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel de déclarations en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
 
@@ -113,6 +77,7 @@ exports.handler = async (event) => {
       return text(422, "Zotero a refusé la notice : " + s(body.failed["0"].message || "motif inconnu", 200));
     }
     console.error("Réponse Zotero inattendue", r.status, raw.slice(0, 300));
+    if (r.status === 412) return text(409, "Cette déclaration a déjà été envoyée : vérifiez qu'elle figure dans le Suivi avant de recommencer.");
     if (r.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
     if (r.status === 429 || r.status >= 500) return text(503, "Zotero est momentanément indisponible. Réessayez dans un instant.");
     return text(502, "Réponse inattendue de Zotero (code " + r.status + ").");

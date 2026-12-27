@@ -133,7 +133,11 @@
     rows.forEach((x) => {
       if (!x.ok) { x.status = 'err'; x.detail = x.reason; return; }
       const it = x.item, ck = it._check;
-      if (ck.fatal.length) { x.status = 'err'; x.detail = 'Impossible à importer : ' + ck.fatal.join(', ') + ' manquant.'; return; }
+      if (ck.fatal.length || ck.blocked.length) {
+        x.status = 'err';
+        x.detail = 'Impossible à importer : ' + [ck.fatal.length ? ck.fatal.join(', ') + ' manquant' : '', ...ck.blocked].filter(Boolean).join(' ; ') + '.';
+        return;
+      }
       let dup = null, sure = false;
       const doi = String(it.doi || '').toLowerCase();
       if (doi && byDoi.has(doi)) { dup = byDoi.get(doi); sure = true; }

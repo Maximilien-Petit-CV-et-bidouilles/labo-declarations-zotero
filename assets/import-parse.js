@@ -3,7 +3,8 @@
 (function (root) {
   'use strict';
 
-  const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const FOLD = { 'ł': 'l', 'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ı': 'i' };   // mêmes règles que assets/collab-core.js
+  const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[łøßæœđðþı]/g, (c) => FOLD[c]).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const PARTICLES = new Set(['de', 'du', 'des', 'del', 'della', 'di', 'da', 'dos', 'van', 'von', 'der', 'den', 'la', 'le', 'el', 'al', 'bin', 'ben', "d'", 'ter', 'ten']);
 
   // ───────────── noms ─────────────
@@ -19,7 +20,8 @@
     const t = String(text || '').trim();
     if (!t) return [];
     const parts = (sep === 'and' ? t.split(/\s+and\s+/i) : t.split(/\s*;\s*|\n/)).map((p) => p.trim()).filter(Boolean);
-    return parts.map((p) => {
+    // « and others » / « et al. » : liste abrégée, pas un auteur
+    return parts.filter((p) => !/^(others|et\s+al\.?)$/i.test(p)).map((p) => {
       if (p.includes(',')) { const [ln, ...fn] = p.split(','); return { firstName: fn.join(',').trim(), lastName: ln.trim() }; }
       return splitName(p);
     }).filter((a) => a.lastName || a.firstName);
@@ -70,6 +72,8 @@
     const p = (n) => String(n).padStart(2, '0');
     return String(y) + (m ? '-' + p(m) + (d ? '-' + p(d) : '') : '');
   }
+  // date chiffrée (2025-02-30, 31/04/2024, 2024-13…) qui ne correspond à aucun jour ou mois réel
+  const impossibleDate = (raw) => { const v = String(raw || '').trim(); return /^(\d{4}-\d{1,2}(-\d{1,2})?|\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\/\d{4})$/.test(v) && !isoDate(v, false); };
   const YN = { yes: 'Yes', oui: 'Yes', y: 'Yes', o: 'Yes', true: 'Yes', 1: 'Yes', vrai: 'Yes', no: 'No', non: 'No', n: 'No', false: 'No', 0: 'No', faux: 'No' };
   const yn = (v) => YN[norm(v)] || '';
   const AUD = { international: 'International', internationale: 'International', national: 'National', nationale: 'National', 'not set': 'Not set', 'non specifiee': 'Not set', 'non specifie': 'Not set' };
@@ -176,6 +180,7 @@
     const mo = MONTHS[String(f.month || '').toLowerCase().slice(0, 3)] || (/^\d{1,2}$/.test(f.month || '') ? +f.month : 0);
     if (date && mo >= 1 && mo <= 12) { date += '-' + String(mo).padStart(2, '0'); if (/^\d{1,2}$/.test(f.day || '')) date += '-' + String(+f.day).padStart(2, '0'); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) date = f.date;
+    const badDates = [date, f['x-conferencestartdate'], f['x-conferenceenddate']].filter(impossibleDate);
     const kw = (f.keywords || '').split(/[;,]/).map((k) => k.trim()).filter(Boolean);
     const it = {
       pubType, title: f.title || '', authors: parseAuthors(e.fields.author || e.fields.editor || '', 'and').map((a) => ({ firstName: latex(a.firstName), lastName: latex(a.lastName) })),
@@ -183,7 +188,7 @@
       doi: String(f.doi || '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, ''), halId: parseHalId(f['hal_id'] || f.halid || f.url || ''),
       publisher: f.publisher || '', place: '', pages: (f.pages || '').replace(/\s*[-–—]+\s*/g, '-'), isbn: f.isbn || '', issn: f.issn || '',
       publication: '', articleVolume: '', articleIssue: '', articlePages: '', bookTitle: '', series: f.series || '', volume: f.volume || '', edition: f.edition || '',
-      conferenceName: '', conf: null, _src: 'Entrée ' + (e.key || '?') + ' (ligne ' + e.line + ')',
+      conferenceName: '', conf: null, _badDates: badDates, _others: /\band\s+others\s*$/i.test(e.fields.author || e.fields.editor || ''), _src: 'Entrée ' + (e.key || '?') + ' (ligne ' + e.line + ')',
     };
     if (pubType === 'journalArticle') { it.publication = f.journal || f.journaltitle || ''; it.articleVolume = f.volume || ''; it.articleIssue = f.number || f.issue || ''; it.articlePages = it.pages; it.place = f.address || ''; }
     else if (pubType === 'bookSection') { it.bookTitle = f.booktitle || ''; it.place = f.address || ''; }
@@ -226,7 +231,7 @@
       language: lang(r.langue), abstract: r.resume || '', tags: [...new Set(kw)].slice(0, 30), doi: String(r.doi || '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, ''), halId: parseHalId(r.hal_id || ''),
       publisher: r.editeur || '', place: r.lieu || '', pages: (r.pages || '').replace(/\s*[-–—]+\s*/g, '-'), isbn: r.isbn || '', issn: r.issn || '',
       publication: '', articleVolume: '', articleIssue: '', articlePages: '', bookTitle: '', series: '', volume: r.volume || '', edition: '',
-      conferenceName: '', conf: null, _src: 'Ligne ' + r._line,
+      conferenceName: '', conf: null, _badDates: [r.date, r.date_debut, r.date_fin].filter(impossibleDate), _src: 'Ligne ' + r._line,
     };
     if (pubType === 'journalArticle') { it.publication = venue; it.articleVolume = r.volume || ''; it.articleIssue = r.numero || ''; it.articlePages = it.pages; }
     else if (pubType === 'bookSection') it.bookTitle = venue;
@@ -245,11 +250,19 @@
   }
 
   // ───────────── contrôle des champs ─────────────
-  // Renvoie { fatal:[…], missing:[…] } : fatal = notice impossible à créer ; missing = à compléter (import possible)
+  // Renvoie { fatal, missing, blocked } : fatal = champ obligatoire absent ; blocked = valeur refusée ; missing = à compléter (import possible)
+  // Mêmes limites que le serveur (netlify/functions/lib/zotero-item.js)
+  const LIMITS = { title: 500, abstract: 10000, authors: 200 };
   function check(it) {
     const fatal = [], missing = [];
     if (!String(it.title || '').trim()) fatal.push('titre');
     if (!(it.authors || []).some((a) => a.lastName)) fatal.push('auteur');
+    // une valeur trop longue ou une date impossible n'est jamais coupée ni corrigée en silence
+    const blocked = (it._badDates || []).map((d) => 'date impossible (« ' + d + ' »)');
+    if (String(it.title || '').length > LIMITS.title) blocked.push('titre trop long (' + LIMITS.title + ' caractères au plus)');
+    if ((it.authors || []).length > LIMITS.authors) blocked.push('trop d’auteurs (' + LIMITS.authors + ' au plus)');
+    if (String(it.abstract || '').length > LIMITS.abstract) missing.push('résumé trop long (il sera coupé à ' + LIMITS.abstract.toLocaleString('fr-FR') + ' caractères)');
+    if (it._others) missing.push('liste d’auteurs (le fichier indique « and others »)');
     if (!it.date) missing.push('date');
     if (it.pubType === 'journalArticle' && !it.publication) missing.push('revue');
     if (it.pubType === 'bookSection' && !it.bookTitle) missing.push('titre de l’ouvrage');
@@ -266,7 +279,7 @@
       if (!c.invited) missing.push('communication invitée');
       if (!c.proceedings) missing.push('actes');
     }
-    return { fatal, missing };
+    return { fatal, missing, blocked };
   }
   function finish(it) { it._check = check(it); return it; }
 
@@ -298,6 +311,6 @@
     return p;
   }
 
-  const api = { norm, splitName, parseAuthors, country, isoDate, parseCSV, latex, readBibtex, fromBibtex, fromTemplateRow, templateCSV, TEMPLATE_HEADERS, parseHalId, check, finish, toPayload };
+  const api = { LIMITS, norm, splitName, parseAuthors, country, isoDate, parseCSV, latex, readBibtex, fromBibtex, fromTemplateRow, templateCSV, TEMPLATE_HEADERS, parseHalId, check, finish, toPayload };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ImportParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

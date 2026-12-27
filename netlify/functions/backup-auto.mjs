@@ -23,7 +23,7 @@ export default async function handler() {
     const json = JSON.stringify({ exportedAt: new Date().toISOString(), library: { type, id, version: r.version }, count: r.items.length, complete: r.complete, items: r.items });
     const gz = zlib.gzipSync(Buffer.from(json), { level: 9 });
     const store = blob.openStore(null, "backups");
-    await store.set(name, gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength));
+    await store.set(name, gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength), { metadata: { complete: !!r.complete, count: r.items.length } });
 
     // conservation : les KEEP plus récentes
     const { blobs } = await store.list();

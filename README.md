@@ -152,7 +152,9 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `syntaxe` (scripts, liens internes, listes de secours).
+
+GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
 Pour essayer le site en local, servir le dossier avec n'importe quel serveur statique ; les fonctions demandent l'environnement Netlify (CLI Netlify, `netlify dev`) et des variables d'environnement. En pratique, tester avec des données simulées et ne vérifier avec les vrais services qu'après déploiement.
 
@@ -162,7 +164,9 @@ Pour essayer le site en local, servir le dossier avec n'importe quel serveur sta
 
 ### Reconnaissance des signatures (`assets/collab-core.js`)
 
-Un seul algorithme pour tout le site. Une signature Zotero est comparée à **tous** les chercheurs : nom de famille complet (éventuellement composé) et prénom (complet = sûr, initiale = faible). Une signature qui pourrait désigner deux personnes (par exemple « K. Said ») n'est attribuée à personne et est signalée sur la page Collaborations. Les anciens noms (`variantes`) d'un chercheur lui sont rattachés.
+Un seul algorithme pour tout le site. Une signature Zotero est comparée à **tous** les chercheurs : nom de famille complet (éventuellement composé) et prénom (complet = sûr, initiale = faible). Une signature qui pourrait désigner deux personnes (par exemple « K. Said ») n'est attribuée à personne et est signalée sur la page Collaborations. Les anciens noms (`variantes`) d'un chercheur lui sont rattachés. Les initiales collées en majuscules (« JP Martin ») et les lettres ł, ø, ß, æ, œ, đ sont reconnues.
+
+Deux notices de même titre comptent pour un seul travail si leurs années se suivent (3 ans d'écart au plus) ; au-delà, elles sont comptées séparément.
 
 ### Collaborations
 
@@ -171,7 +175,7 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 ### Liste des chercheurs (gestion depuis le back-office)
 
 - **Fonctionnement** : les pages chargent `/chercheurs.js` (variable globale `CHERCHEURS`). Une règle de `_redirects` (`/chercheurs.js  /.netlify/functions/chercheurs-js  200!`, le `!` forçant la règle au-dessus du fichier statique) sert la liste enregistrée depuis `admin-chercheurs.html`, avec un cache d'environ 60 s.
-- **Stockage** : magasin Blobs `chercheurs`, une clé par version (`v/<horodatage>-<id>`), 30 versions conservées, dont les 20 plus récentes sont affichées et restaurables depuis la page. Chaque enregistrement, initialisation ou restauration est écrit dans le journal. Si une version plus récente existe, l'enregistrement est refusé (conflit). Limite : deux enregistrements à moins d'une minute d'écart peuvent échapper à ce contrôle ; la version remplacée reste dans l'historique.
+- **Stockage** : magasin Blobs `chercheurs`, une clé par version (`v/<horodatage>-<id>`), 30 versions conservées, toutes affichées et restaurables depuis la page. Chaque enregistrement, initialisation ou restauration est écrit dans le journal. Si une version plus récente existe, l'enregistrement est refusé (conflit). Limite : deux enregistrements à moins d'une minute d'écart peuvent échapper à ce contrôle ; la version remplacée reste dans l'historique.
 - **Liste de secours** : `chercheurs.js` (racine) et `netlify/functions/lib/chercheurs-seed.json` servent de point de départ et de repli si le stockage est indisponible. Après des changements importants, exporter la liste en JSON depuis la page et reporter le contenu dans ces deux fichiers.
 - **Fiche** : nom complet, IdRef, ORCID (clé de contrôle vérifiée), IdHAL, page HAL, Google Scholar, Cairn, actif / archivé avec année de départ, jusqu'à 5 anciens noms. Seuls des liens `https` vers les domaines attendus sont acceptés.
 - **Membres archivés** : toujours reconnus comme membres dans les calculs, mais absents des menus de saisie (publication, conférence, import) et des recherches HAL / OpenAlex ; signalés « (ancien membre) » dans CV et fiche chercheur.
@@ -186,7 +190,7 @@ Estimation indicative et facultative, calculée dans le navigateur (`assets/carb
 
 ### Sauvegarde automatique
 
-`netlify/functions/backup-auto.mjs` est une tâche planifiée (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Blobs (fichier compressé), garde les 30 plus récentes et écrit une ligne dans le journal (réussie ou en échec). Les administrateurs téléchargent les fichiers depuis `admin.html` ; un export manuel complet y est aussi disponible. La lecture de Zotero est retentée jusqu'à 3 fois en cas d'erreur passagère. **Il n'existe pas encore de procédure de restauration vers Zotero**, et les sauvegardes sont dans le même compte Netlify que le site.
+`netlify/functions/backup-auto.mjs` est une tâche planifiée (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Blobs (fichier compressé), garde les 30 plus récentes et écrit une ligne dans le journal (réussie ou en échec). Les administrateurs téléchargent les fichiers depuis `admin.html` ; un export manuel complet y est aussi disponible. La lecture de Zotero est retentée jusqu'à 3 fois en cas d'erreur passagère. L'Admin affiche une alerte si la sauvegarde de la nuit manque ou est incomplète. **Il n'existe pas encore de procédure de restauration vers Zotero**, et les sauvegardes sont dans le même compte Netlify que le site.
 
 ### Thème DDRS et axes de recherche
 
@@ -208,9 +212,9 @@ Le repérage du thème « développement durable et responsabilité sociétale �
 - **Chaque année** : revérifier les facteurs d'émission carbone ; mettre à jour `assets/fnege.json` si le classement évolue ; relire les pages légales.
 - **Après des changements importants de la liste des chercheurs** : réexporter le JSON et mettre à jour `chercheurs.js` et `chercheurs-seed.json`.
 - **Changement de personnel** : donner à une deuxième personne l'accès au dépôt GitHub et au projet Netlify ; mettre à jour `ADMIN_EMAILS` et les invitations Identity.
-- **Surveillance** : le journal des actions affiche chaque nuit une ligne « sauvegarde » ; son absence ou un échec signale un problème. Les journaux de fonctions sont consultables dans Netlify.
+- **Surveillance** : le journal des actions affiche chaque nuit une ligne « sauvegarde » ; son absence ou un échec signale un problème (l'Admin l'affiche aussi en alerte). Les journaux de fonctions sont consultables dans Netlify.
 
-Points connus, mis de côté volontairement : limiteur de débit réparti entre instances, factorisation du CSS / JS entre pages, retrait de `'unsafe-inline'` dans la CSP, sortie de Netlify Identity. À prévoir aussi : restauration des sauvegardes, alerte en cas d'échec, tests automatiques à chaque publication.
+Points connus, mis de côté volontairement : limiteur de débit réparti entre instances, factorisation du CSS / JS entre pages, retrait de `'unsafe-inline'` dans la CSP, sortie de Netlify Identity. À prévoir aussi : restauration des sauvegardes, séparation entre test et production, protection renforcée de l'écriture sans connexion.
 
 ## Crédits et licences
 

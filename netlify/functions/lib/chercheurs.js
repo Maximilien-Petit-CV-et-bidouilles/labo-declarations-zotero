@@ -16,7 +16,8 @@ const TOP = 9999999999999;
 const KEY_RE = /^v\/\d{13}-[0-9a-f]{4}$/;
 
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
-const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+const FOLD = { "ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "þ": "th", "ı": "i" };   // mêmes règles que assets/collab-core.js
+const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[łøßæœđðþı]/g, (c) => FOLD[c]).replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
 
 // ── validation des champs ─────────────────────────────────────────────────────────────────────────────────────────────
 function orcidChecksumOk(id) {
@@ -233,4 +234,4 @@ async function getVersion(event, key) {
   return v && Array.isArray(v.list) ? Object.assign({ key }, v) : null;
 }
 
-module.exports = { SEED, FIELDS, norm, orcidChecksumOk, normalizeEntry, validateList, summarize, getCurrent, publicList, history, saveVersion, getVersion, KEY_RE };
+module.exports = { SEED, KEEP_VERSIONS, FIELDS, norm, orcidChecksumOk, normalizeEntry, validateList, summarize, getCurrent, publicList, history, saveVersion, getVersion, KEY_RE };

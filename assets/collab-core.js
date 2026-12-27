@@ -8,9 +8,12 @@
 (function (root) {
   'use strict';
 
-  const norm = (v) => String(v || '')
+  // lettres que la normalisation Unicode ne décompose pas : Łukasz = Lukasz, Søren = Soren, Strauß = Strauss, cœur = coeur
+  const FOLD = { 'ł': 'l', 'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ı': 'i' };
+  const fold = (v) => v.replace(/[łøßæœđðþı]/g, (ch) => FOLD[ch]);
+  const norm = (v) => fold(String(v || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+    .toLowerCase())
     .replace(/[^\p{L}\p{N} ]/gu, ' ')
     .replace(/\s+/g, ' ').trim();
 
@@ -40,7 +43,17 @@
     return best;
   }
 
+  // « JP » → « J P » : initiales collées en majuscules, essayées seulement si la lecture normale ne donne rien
+  const splitInitials = (v) => String(v || '').replace(/(^|\s)(\p{Lu}{2,3})(?=\s|$)/gu, (m, a, b) => a + [...b].join(' '));
   function creatorScore(T, c) {
+    const base = scoreAsWritten(T, c);
+    if (base) return base;
+    const alt = (c.lastName && c.firstName) ? { lastName: c.lastName, firstName: splitInitials(c.firstName) }
+      : { name: /\p{Ll}/u.test(sigName(c)) ? splitInitials(sigName(c)) : '' };     // nom tout en majuscules : on ne devine pas
+    if ((alt.firstName || alt.name || '') === (c.lastName && c.firstName ? c.firstName : sigName(c))) return 0;
+    return scoreAsWritten(T, alt);
+  }
+  function scoreAsWritten(T, c) {
     const last = words(c.lastName), first = words(c.firstName);
     if (last.length && first.length) return partsScore(T, first, last);
     // nom en un seul champ (name, ou tout dans lastName) : on essaie les deux ordres
@@ -89,10 +102,24 @@
     return (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim();
   }
 
-  // titre long = identifiant fiable d'un même travail ; titre court/générique : il faut aussi la même année
-  function groupKey(it, n) {
-    const tk = titleKey(it.title), y = yearOf(it);
-    return tk.length >= 20 ? tk : (tk || 'k' + n) + '|' + y;
+  // Clé de regroupement de chaque notice (un même travail = une clé).
+  // Titre long : même travail si les années se suivent (écart de 3 ans au plus : une communication devient souvent un article) ;
+  // au-delà, ce sont deux travaux différents (« Introduction au numéro spécial » 2018 et 2024). Titre court ou générique : même année exigée.
+  const MAX_GAP = 3;
+  function groupKeys(items) {
+    const keys = new Map(), long = new Map();
+    items.forEach((it, n) => {
+      const tk = titleKey(it.title), y = yearOf(it);
+      if (tk.length < 20) { keys.set(it, (tk || 'k' + n) + '|' + y); return; }
+      if (!long.has(tk)) long.set(tk, []);
+      long.get(tk).push({ it, y: +y || 0 });
+    });
+    long.forEach((arr, tk) => {
+      arr.sort((a, b) => a.y - b.y);                          // les notices sans année (0) viennent d'abord et rejoignent le premier groupe
+      let part = 0, prev = 0;
+      arr.forEach((x) => { if (prev && x.y - prev > MAX_GAP) part++; if (x.y) prev = x.y; keys.set(x.it, tk + '#' + part); });
+    });
+    return keys;
   }
 
   const MEMO = new WeakMap(); // reconnaissance des signatures conservée d'un calcul à l'autre (changement d'année)
@@ -108,10 +135,10 @@
       let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT, OWN); memo.byCreator.set(k, m); }
       return m;
     };
-    const groups = new Map();
+    const groups = new Map(), KEYS = groupKeys(items || []);
     const ambiguous = new Map();
 
-    (items || []).forEach((it, n) => {
+    (items || []).forEach((it) => {
       const ids = new Set();
       authorsOf(it).forEach((c) => {
         const m = matchMemo(c);
@@ -122,7 +149,7 @@
         }
       });
       if (!ids.size) return;
-      const y = yearOf(it), key = groupKey(it, n);
+      const y = yearOf(it), key = KEYS.get(it);
       let g = groups.get(key);
       if (!g) { g = { title: it.title || '(sans titre)', year: y, ids: new Set(), n: 0 }; groups.set(key, g); }
       ids.forEach((i) => g.ids.add(i));
@@ -194,8 +221,8 @@
     const excluded = new Set((opts.exclude || []).map((n) => words(n).join(' ')));
 
     // 1) un « travail » (article + communication de même titre comptés une fois) : ses membres du labo et ses signatures externes
-    const groups = new Map();
-    (items || []).forEach((it, n) => {
+    const groups = new Map(), KEYS = groupKeys(items || []);
+    (items || []).forEach((it) => {
       const lab = new Set(), ext = new Map();
       authorsOf(it).forEach((c) => {
         const m = matchMemo(c);
@@ -206,7 +233,7 @@
         ext.set(sg.given.join(' ') + '|' + sg.last.join(' '), sg);
       });
       if (!lab.size) return;                                  // pas une publication du laboratoire
-      const y = yearOf(it), key = groupKey(it, n);
+      const y = yearOf(it), key = KEYS.get(it);
       let g = groups.get(key);
       if (!g) { g = { title: it.title || '(sans titre)', year: y, lab: new Set(), ext: new Map() }; groups.set(key, g); }
       lab.forEach((i) => g.lab.add(i));
@@ -335,7 +362,7 @@
     return (ln && fn) ? ln + ' ' + fn : (ln || fn || nm);
   }
 
-  const api = { norm, matchCreator, authorsOf, compute, externals, yearOf, matcher, creatorMatcher, forResearcher, doiClean, doiUrl, creatorLabel };
+  const api = { norm, fold, matchCreator, authorsOf, compute, externals, yearOf, matcher, creatorMatcher, forResearcher, doiClean, doiUrl, creatorLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CollabCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

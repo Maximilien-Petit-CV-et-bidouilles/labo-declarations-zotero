@@ -11,7 +11,7 @@ const { spend } = require("./lib/budget");
 const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
 
 const MAX_ITEMS = 20;
-const MAX_BODY = 250 * 1024;
+const MAX_BODY = 400 * 1024;
 const MAX_PER_HOUR = 600; // disjoncteur global : au plus 600 notices importées par heure, toutes adresses confondues
 const tooMany = limiter(10 * 60 * 1000, 60); // 60 envois de 20 notices au plus par 10 min et par IP (un fichier de 500 notices = 25 envois)
 
@@ -37,7 +37,7 @@ exports.handler = async (event) => {
     const results = new Array(list.length);
     const toSend = [], map = [];
     list.forEach((raw, i) => {
-      const b = buildItem(raw);
+      const b = buildItem(raw, { clipAbstract: true });
       if (!b.ok) { results[i] = { ok: false, error: b.error }; return; }
       map.push(i); toSend.push(b.item);
     });

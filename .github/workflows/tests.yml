@@ -1,0 +1,21 @@
+# Lance « npm test » à chaque envoi sur GitHub. Données simulées : aucun accès à Zotero, HAL ou Netlify, aucun secret nécessaire.
+# Ce contrôle signale un problème (croix rouge et e-mail de GitHub) ; il n'empêche pas Netlify de publier.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test

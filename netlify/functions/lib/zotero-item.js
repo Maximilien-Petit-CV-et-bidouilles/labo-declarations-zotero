@@ -78,22 +78,45 @@ function capExtra(text, maxLen) {
   return lines.filter((l) => l !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+// Limites communes au formulaire et à l'import. Une valeur trop longue est refusée avec un message, jamais coupée en silence
+// (seule exception : le résumé d'un import, que la page d'import annonce avant l'envoi).
+const LIMITS = { title: 500, abstract: 10000, authors: 200 };
+
+// AAAA-MM ou AAAA-MM-JJ : le mois et le jour doivent exister ; les autres écritures (« juin 2024 ») sont laissées telles quelles
+function impossibleDate(v) {
+  const m = String(v || "").trim().match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
+  if (!m) return false;
+  const mo = +m[2], d = m[3] === undefined ? 1 : +m[3];
+  return mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(+m[1], mo, 0)).getUTCDate();
+}
+
+// → message d'erreur, ou "" si tout va bien
+function limitError(p, o) {
+  if (s(p.title, 1e6).length > LIMITS.title) return `Titre trop long : ${LIMITS.title} caractères au plus.`;
+  if (Array.isArray(p.authors) && p.authors.length > LIMITS.authors) return `Trop d'auteurs : ${LIMITS.authors} au plus.`;
+  if (!(o && o.clipAbstract) && s(p.abstract, 1e6).length > LIMITS.abstract) return `Résumé trop long : ${LIMITS.abstract} caractères au plus.`;
+  if (impossibleDate(p.date)) return `Date impossible : « ${s(p.date, 40)} ».`;
+  return "";
+}
+
 // p : { pubType, title, authors:[{firstName,lastName}], date, language, abstract, tags[], extra, ... }
 // Retourne { ok:true, item } ou { ok:false, error }
-function buildItem(p) {
+function buildItem(p, o) {
   if (!p || typeof p !== "object") return { ok: false, error: "Notice illisible." };
   if (!TYPES.includes(p.pubType)) return { ok: false, error: "Type de publication non géré." };
-  const title = s(p.title, 500);
-  if (!title) return { ok: false, error: "Titre manquant." };
-  const creators = (Array.isArray(p.authors) ? p.authors.slice(0, 100) : [])
+  const title = s(p.title, LIMITS.title);
+  if (!title) return { ok: false, error: "Le titre est obligatoire." };
+  const tooLong = limitError(p, o);
+  if (tooLong) return { ok: false, error: tooLong };
+  const creators = (Array.isArray(p.authors) ? p.authors : [])
     .map((a) => ({ creatorType: "author", firstName: s(a && a.firstName, 100), lastName: s(a && a.lastName, 100) }))
     .filter((a) => a.firstName || a.lastName);
-  if (!creators.some((a) => a.lastName)) return { ok: false, error: "Aucun auteur avec un nom." };
+  if (!creators.some((a) => a.lastName)) return { ok: false, error: "Au moins un auteur avec un nom est obligatoire." };
   const tags = (Array.isArray(p.tags) ? p.tags : []).slice(0, 30).map((t) => s(t, 100)).filter(Boolean).map((tag) => ({ tag }));
   const common = {
     title, creators, tags,
     date: s(p.date, 40), language: s(p.language, 20),
-    abstractNote: s(p.abstract, 5000), extra: sanitizeExtra(s(p.extra, 20000), 4000),
+    abstractNote: s(p.abstract, LIMITS.abstract), extra: sanitizeExtra(s(p.extra, 20000), 4000),
   };
   let item;
   if (p.pubType === "book") {
@@ -117,4 +140,4 @@ function buildItem(p) {
   return { ok: true, item };
 }
 
-module.exports = { TYPES, s, buildItem, sanitizeExtra };
+module.exports = { TYPES, LIMITS, s, impossibleDate, buildItem, sanitizeExtra };

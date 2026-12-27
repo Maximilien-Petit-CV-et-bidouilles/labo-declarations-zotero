@@ -1,6 +1,8 @@
 // Contrôle qualité des notices Zotero avant dépôt dans HAL (X2HAL) : repère ce qui manque ou pose problème
 (function () {
-  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // lettres non décomposées par Unicode (mêmes règles que assets/collab-core.js) ; les alphabets non latins sont conservés
+  const FOLD = { "ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "þ": "th", "ı": "i" };
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[łøßæœđðþı]/g, (c) => FOLD[c]).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const doiN = (d) => String(d || "").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "");
   const yearOf = (it) => (String(it.date || it.year || "").match(/(19|20)\d\d/) || [""])[0];
   const LANGS = new Set(["francais", "french", "anglais", "english", "espagnol", "spanish", "allemand", "german", "italien", "italian", "portugais", "portuguese"]);
@@ -40,7 +42,7 @@
     const t = String(raw || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     let y, m, d, x;
     const ok = () => { const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(); return m >= 1 && m <= 12 && d >= 1 && d <= dim; };
-    const mon = (w) => (w.startsWith("juil") || w === "jul") ? 7 : (w.startsWith("juin") || w === "jun") ? 6 : MOIS[w.slice(0, 3)] || 0;
+    const mon = (w) => (w.startsWith("jul") || w.startsWith("juil")) ? 7 : (w.startsWith("jun") || w.startsWith("juin")) ? 6 : MOIS[w.slice(0, 3)] || 0;
     if ((x = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[t ].*)?$/)) || (x = t.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
     else if ((x = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) {
       y = +x[3]; const a = +x[1], b = +x[2];

@@ -295,6 +295,12 @@
     if (val('language') === 'other' && !/^[a-z]{2}$/i.test(val('languageOther')) ) errors.push({ name: 'languageOther', msg: 'Indiquez le code de la langue sur 2 lettres (ex. nl).' });
     if (decl.value === '__other' && !val('declarantOther')) errors.push({ name: 'declarantOther', msg: 'Indiquez votre nom.' });
     if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
+    // jamais de coupure silencieuse : on prévient avant l'envoi (mêmes limites que le serveur)
+    const n = (x) => x.toLocaleString('fr-FR');
+    if (val('title').length > 500) errors.push({ name: 'title', msg: `Titre trop long : ${n(val('title').length)} caractères, 500 au plus.` });
+    if (val('abstract').length > 10000) errors.push({ name: 'abstract', msg: `Résumé trop long : ${n(val('abstract').length)} caractères, ${n(10000)} au plus.` });
+    if (getAuthors().length > 200) errors.push({ name: 'authors', msg: `Trop d’auteurs : ${getAuthors().length}, 200 au plus.` });
+    if (val('extra').length > 3000) errors.push({ name: 'extra', msg: `Notes trop longues : ${n(val('extra').length)} caractères, ${n(3000)} au plus.` });
     const sd = fullDate(val('startDate')), ed = fullDate(val('endDate'));
     if (val('startDate') && !errors.some((e) => e.name === 'startDate') && !sd) errors.push({ name: 'startDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
     if (val('endDate') && !ed) errors.push({ name: 'endDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });

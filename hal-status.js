@@ -1,7 +1,9 @@
 // Statut HAL de chaque publication : coll (dans la collection du labo) / hal (hors collection) / prob / todo / err
 // Rapprochement : identifiant HAL ou DOI (certain), sinon titre + année + type de document + auteurs.
 (function () {
-  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // lettres non décomposées par Unicode (mêmes règles que assets/collab-core.js) ; les alphabets non latins sont conservés
+  const FOLD = { "ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "þ": "th", "ı": "i" };
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[łøßæœđðþı]/g, (c) => FOLD[c]).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const doiN = (d) => String(d || "").toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").trim();
   const idN = (s) => String(s || "").trim().toLowerCase().replace(/v\d+$/, "");
   // mots de plus de 2 lettres, et nombres (« partie 1 » et « partie 2 » sont deux publications différentes)

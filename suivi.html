@@ -984,7 +984,7 @@
 
 
     function norm(s){
-      return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      return CollabCore.fold((s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''));
     }
     // texte de recherche : sans ponctuation courante ni espaces multiples
     function normSearch(s){

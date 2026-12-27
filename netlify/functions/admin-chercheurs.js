@@ -21,7 +21,7 @@ exports.handler = async (event, context) => {
     if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
 
     if (event.httpMethod === "GET") {
-      const [cur, hist] = await Promise.all([C.getCurrent(event), C.history(event, 20)]);
+      const [cur, hist] = await Promise.all([C.getCurrent(event), C.history(event, C.KEEP_VERSIONS)]);
       return json(200, {
         current: cur ? { key: cur.key, at: cur.at, by: cur.by, note: cur.note, summary: cur.summary } : null,
         list: cur ? cur.list : C.SEED,

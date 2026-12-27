@@ -11,6 +11,19 @@ const { openStore } = require("./lib/blobstore");
 const AUTO_RE = /^zotero-\d{4}-\d{2}-\d{2}\.json\.gz$/;
 const tooMany = limiter(60000, 5);
 
+// État de la sauvegarde nocturne (02 h 30 UTC), affiché dans l'Admin : « none » (aucune), « late » (celle de la nuit manque), « incomplete », sinon « ok ».
+// Avec 5 h de recul, la sauvegarde du jour (heure de Paris) doit être là, été comme hiver.
+const parisDay = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(ms));
+async function backupHealth(store, names, now) {
+  const latest = names[0] || "";
+  if (!latest) return { state: "none", latest: "" };
+  const day = latest.slice(7, 17);
+  if (day < parisDay(now - 5 * 3600 * 1000)) return { state: "late", latest: day };
+  let meta = null;
+  try { const m = await store.getMetadata(latest); meta = m && m.metadata; } catch (_) { /* information facultative */ }
+  return { state: meta && meta.complete === false ? "incomplete" : "ok", latest: day };
+}
+
 const MAX_BYTES = 5500000; // les réponses d'une fonction Netlify sont limitées à ~6 Mo
 
 const json = (statusCode, body) => ({
@@ -39,7 +52,7 @@ exports.handler = async (event, context) => {
       if (qs.list) {
         const { blobs } = await store.list();
         const names = (blobs || []).map((b) => b.key).filter((k) => AUTO_RE.test(k)).sort().reverse();
-        return json(200, { backups: names });
+        return json(200, { backups: names, health: await backupHealth(store, names, Date.now()) });
       }
       const name = String(qs.get);
       if (!AUTO_RE.test(name)) return json(400, { error: "bad_request", message: "Nom de sauvegarde invalide." });
@@ -86,3 +99,5 @@ exports.handler = async (event, context) => {
     return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };
+
+exports.__test = { backupHealth };

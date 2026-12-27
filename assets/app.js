@@ -245,6 +245,12 @@
     need.forEach(([n, msg]) => { if (!val(n)) errors.push({ name: n, msg }); });
     if (decl.value === '__other' && !val('declarantOther')) errors.push({ name: 'declarantOther', msg: 'Indiquez votre nom.' });
     if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
+    // jamais de coupure silencieuse : on prévient avant l'envoi (mêmes limites que le serveur)
+    const n = (x) => x.toLocaleString('fr-FR');
+    if (val('title').length > 500) errors.push({ name: 'title', msg: `Titre trop long : ${n(val('title').length)} caractères, 500 au plus.` });
+    if (val('abstract').length > 10000) errors.push({ name: 'abstract', msg: `Résumé trop long : ${n(val('abstract').length)} caractères, ${n(10000)} au plus.` });
+    if (getAuthors().length > 200) errors.push({ name: 'authors', msg: `Trop d’auteurs : ${getAuthors().length}, 200 au plus.` });
+    if (val('extra').length > 3000) errors.push({ name: 'extra', msg: `Notes trop longues : ${n(val('extra').length)} caractères, ${n(3000)} au plus.` });
     DATE_FIELDS.forEach((n) => {
       const v = val(n);
       if (v && !errors.some((e) => e.name === n) && !normalizeDate(v).ok) errors.push({ name: n, msg: 'Format attendu : 2024, 2024-06 ou 2024-06-15 (ou 15/06/2024).' });

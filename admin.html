@@ -41,6 +41,7 @@
     .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
     #autoBackupBox:not([hidden]) { display: inline-flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
     #autoBackups { max-width: 100%; }
+    #backupAlert { margin: 0 0 14px; padding: 12px 16px; border: 1px solid #c94057; border-left-width: 4px; background: #f5e8eb; color: #6d1421; }
     .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
     .who { color: var(--muted); }
     #lastUpdate { color: var(--muted); font-size: .85rem; }
@@ -160,6 +161,8 @@
     </div>
 
     <div id="msg" role="status" aria-live="polite" class="info"></div>
+
+    <div id="backupAlert" role="alert" hidden></div>
 
     <div id="gate" class="panel">🔒 Connectez-vous pour afficher et modifier les demandes.</div>
 
@@ -323,6 +326,7 @@
       $('logoutBtn').hidden = !logged;
       $('backupBtn').hidden = !logged;
       $('autoBackupBox').hidden = !logged;
+      if (!logged) $('backupAlert').hidden = true;
       $('gate').hidden = logged;
       $('app').hidden = !logged;
     }
@@ -625,6 +629,16 @@
     }
 
     // sauvegardes automatiques (une par nuit, 30 conservées) : liste puis téléchargement
+    function showBackupHealth(h){
+      const box = $('backupAlert'), day = frDate(h && h.latest);
+      const txt = !h ? '' : {
+        none: 'Aucune sauvegarde automatique n’est enregistrée.',
+        late: `La sauvegarde de la nuit n’a pas été faite. La dernière date du ${day}.`,
+        incomplete: `La dernière sauvegarde (${day}) est incomplète : il manque des notices.`,
+      }[h.state] || '';
+      box.hidden = !txt;
+      if (txt) box.innerHTML = `<strong>Attention, sauvegarde :</strong> ${escapeHtml(txt)} Téléchargez une sauvegarde maintenant, puis consultez la cause dans le <a href="/admin-journal.html">journal des actions</a>.`;
+    }
     async function loadAutoBackups(){
       const sel = $('autoBackups'), dl = $('autoBackupDl');
       try {
@@ -632,6 +646,7 @@
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error('liste');
         const names = d.backups || [];
+        showBackupHealth(d.health);
         sel.innerHTML = names.length
           ? names.map(n => { const day = (n.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]; return `<option value="${escapeHtml(n)}">Sauvegarde automatique du ${escapeHtml(day.split('-').reverse().join('/'))}</option>`; }).join('')
           : '<option value="">Aucune sauvegarde automatique pour l’instant</option>';
