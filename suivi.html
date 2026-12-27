@@ -918,8 +918,8 @@
       <div class="rev-body">
         <p class="muted" id="revIntro"></p>
         <table class="rev-table">
-          <caption class="visually-hidden">Revues des articles affichés, avec le nombre d’articles, le rang FNEGE, l’éditeur, l’évaluation par les pairs et l’accès au texte intégral</caption>
-          <thead><tr><th scope="col">Revue</th><th scope="col">Articles</th><th scope="col">Rang FNEGE</th><th scope="col">Éditeur</th><th scope="col">Évaluation par les pairs</th><th scope="col">Accès au texte</th></tr></thead>
+          <caption class="visually-hidden">Revues des articles affichés, avec le nombre d’articles, le rang FNEGE, l’éditeur et l’accès au texte intégral</caption>
+          <thead><tr><th scope="col">Revue</th><th scope="col">Articles</th><th scope="col">Rang FNEGE</th><th scope="col">Éditeur</th><th scope="col">Accès au texte</th></tr></thead>
           <tbody id="revRows"></tbody>
         </table>
         <button type="button" class="ghost" id="revMore" hidden></button>
@@ -1290,7 +1290,6 @@
       if (!FN && !$('fnegeErr').textContent) return;           // la liste FNEGE arrive : elle fournit des ISSN manquants
       loadRevues(); renderRevues();
     }
-    const PEER = { double:'Oui, double aveugle', simple:'Oui, simple aveugle', oui:'Oui', non:'Non' };
     const quiet = t => `<span class="muted">${escapeHtml(t)}</span>`;
     function renderRevues(){
       const seen = new Set(VIEW);
@@ -1300,7 +1299,8 @@
       $('revRows').innerHTML = list.length ? list.map(({ g, its }) => {
         const j = g.mirabel, none = quiet(wait ? '…' : j ? 'Non renseigné' : 'Non disponible');
         const names = [...g.names.keys()].filter(n => n !== g.name);
-        const ranked = its.find(it => it.fnr);
+        // meilleur rang trouvé : une écriture inhabituelle du nom ne masque pas le classement de la revue
+        const ranked = its.filter(it => it.fnr).sort((a, b) => rankOf(a) - rankOf(b))[0];
         const ac = j ? RevuesCore.accessSummary(j) : null;
         const free = j ? its.filter(it => RevuesCore.accessFor(j, parseInt(it.year, 10)) === 'libre').length : 0;
         const known = j ? its.filter(it => RevuesCore.accessFor(j, parseInt(it.year, 10))).length : 0;
@@ -1309,15 +1309,15 @@
           <td data-label="Articles"><div class="rc">${its.length}</div></td>
           <td data-label="Rang FNEGE"><div class="rc">${ranked ? fnegeCell(ranked) : none}</div></td>
           <td data-label="Éditeur"><div class="rc">${j && j.publishers.length ? escapeHtml(j.publishers.join(', ')) : none}</div></td>
-          <td data-label="Évaluation"><div class="rc">${j && PEER[j.peer] ? escapeHtml(PEER[j.peer]) : none}</div></td>
           <td data-label="Accès"><div class="rc">${ac && ac.code ? `<span class="tag ${ac.code === 'free' || ac.code === 'delay' ? 'ok' : ''}">${escapeHtml(ac.text)}</span>${known ? `<div class="mini">${free} sur ${its.length} en libre accès</div>` : ''}` : none}</div></td></tr>`;
-      }).join('') : `<tr><td colspan="6">${quiet('Aucun article de revue dans la sélection.')}</td></tr>`;
+      }).join('') : `<tr><td colspan="5">${quiet('Aucun article de revue dans la sélection.')}</td></tr>`;
       const n = rows.reduce((a, r) => a + r.its.length, 0);
-      $('revIntro').textContent = `${n} article(s) dans ${rows.length} revue(s), selon les filtres ci-dessus. Les différentes écritures d’une même revue sont réunies.`;
+      const open = rows.reduce((a, r) => a + (r.g.mirabel ? r.its.filter(it => RevuesCore.accessFor(r.g.mirabel, parseInt(it.year, 10)) === 'libre').length : 0), 0);
+      $('revIntro').textContent = `${n} article(s) dans ${rows.length} revue(s), selon les filtres ci-dessus.${open ? ` Au moins ${open} en libre accès chez l’éditeur ou sur une plateforme de revues.` : ''} Les différentes écritures d’une même revue sont réunies.`;
       const more = $('revMore'); more.hidden = rows.length <= REV_TOP;
       more.textContent = REV_ALL ? 'Afficher moins de revues' : `Afficher les ${rows.length} revues`; more.setAttribute('aria-expanded', String(REV_ALL));
       $('revSource').innerHTML = (REV_STATE === 'err' ? 'Mir@bel ne répond pas pour le moment : certaines informations manquent. ' : '')
-        + 'Éditeur, évaluation et accès : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a>, Licence Ouverte. L’accès est estimé d’après l’année de parution. « Non disponible » : revue absente de Mir@bel, ce qui est fréquent pour les revues anglophones.';
+        + 'Éditeur et accès : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a>, Licence Ouverte. L’accès est estimé d’après l’année de parution. « Non disponible » : revue absente de Mir@bel, ce qui est fréquent pour les revues anglophones.';
       renderSourceList($('publisherList'), countValues(VIEW.filter(it => it.itemType === 'book' || it.itemType === 'bookSection').map(it => it.publisher)), 'Aucun éditeur d’ouvrage ou de chapitre dans la sélection.');
     }
     $('revMore').addEventListener('click', () => { REV_ALL = !REV_ALL; renderRevues(); });

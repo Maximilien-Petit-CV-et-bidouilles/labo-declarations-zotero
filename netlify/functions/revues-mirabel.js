@@ -66,7 +66,8 @@ exports.handler = async (event) => {
       const got = await Promise.all(titres.slice(i, i + 5).map(async (t) => {
         const exact = ((await get("/titres", { titre: t })) || []).filter((x) => sameName(t, x.titre, x.sigle));
         if (exact.length) return exact;
-        const wide = t.length >= 8 ? ((await get("/titres", { titre: "%" + t + "%" })) || []).filter((x) => sameName(t, x.titre, x.sigle)) : [];
+        // la ponctuation varie d'une base à l'autre (« Hermès, La Revue » / « Hermès. La Revue ») : remplacée par un joker
+        const wide = t.length >= 8 ? ((await get("/titres", { titre: "%" + t.replace(/[^\p{L}\p{N}]+/gu, "%") + "%" })) || []).filter((x) => sameName(t, x.titre, x.sigle)) : [];
         return new Set(wide.map((x) => x.revueid)).size === 1 ? wide : [];   // plusieurs revues possibles : on ne devine pas
       }));
       titles = titles.concat(got.flat());

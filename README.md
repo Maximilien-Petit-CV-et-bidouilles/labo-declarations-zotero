@@ -88,7 +88,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `zotero-import-items` | libre, garde-fous | Import par lot (20 notices au plus) |
 | `check-doublon` | libre | Cherche des notices ressemblantes avant création |
 | `public-suivi` | libre | Notices en JSON pour Suivi, Collaborations, CV, Contrôle (sans exposer la clé Zotero) |
-| `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, évaluation, accès), gardées 7 jours |
+| `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, accès), gardées 7 jours |
 | `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
 | `sherpa-check` | libre | Politique de l'éditeur (Open Policy Finder) |
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |

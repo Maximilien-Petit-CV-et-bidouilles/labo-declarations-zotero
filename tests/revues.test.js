@@ -11,7 +11,7 @@ const au = (n) => n.split(";").map((x) => { const [l, f] = x.split(","); return 
 const art = (publicationTitle, issn, year, o) => ({ itemType: "journalArticle", title: "T", publicationTitle, issn: issn || "", date: String(year || 2024), creators: au("Dupont, Jean"), language: "fr", ...o });
 
 // Mir@bel simulé
-const calls = [];
+const calls = [], HERMES = [{ id: 9001, revueid: 9001, titre: "Hermès. La revue", datedebut: "1988", issns: [] }];   // titre fictif : ponctuation différente
 function mirabel(o) {
   calls.length = 0;
   global.fetch = async (url) => {
@@ -21,7 +21,7 @@ function mirabel(o) {
     if (o && o.refuse && list.includes(o.refuse)) return res(400, { code: 400 });
     if (u.pathname.endsWith("/acces/titres")) { if (o && o.noAccess) throw new Error("accès"); return res(200, D.acces.filter((a) => a.issn.some((i) => list.includes(i)))); }
     if (p.get("id")) return res(200, [{ id: 30514, titre: "Management & prospective", issns: [{ issn: "3000-0009" }] }].filter((x) => p.get("id").split(",").includes(String(x.id))));
-    if (p.get("titre")) { const t = p.get("titre"), n = (s) => s.toLowerCase(); return res(200, D.titres.filter((x) => t.startsWith("%") ? n(x.titre).includes(n(t.replace(/%/g, ""))) : n(x.titre) === n(t))); }
+    if (p.get("titre")) { const t = p.get("titre"), n = (s) => s.toLowerCase(); const rx = new RegExp("^" + n(t).split("%").map((w) => w.replace(/[^\p{L}\p{N}\s]/gu, "\\$&")).join(".*") + "$"); return res(200, D.titres.concat(HERMES).filter((x) => rx.test(n(x.titre)))); }
     return res(200, D.titres.filter((x) => x.issns.some((i) => list.includes(i.issn))));
   };
 }
@@ -62,6 +62,7 @@ test("fonction : entrées filtrées, joker retiré, panne signalée, réponse pa
   mirabel(); assert.equal((await call({ issn: "0152-7402,abc,<x>" })).statusCode, 400); assert.equal(calls.length, 0);
   assert.deepEqual((await journals({ titres: "Vie & sciences de l'entreprise|%%%%" })).map((x) => x.sigle), ["VSE"]);
   assert.deepEqual((await journals({ titres: "management & avenir" })).map((x) => x.title), ["Revue management & avenir"], "trouvée par recherche élargie");
+  assert.deepEqual((await journals({ titres: "Hermès, La Revue" })).map((x) => x.id), [9001], "ponctuation différente");
   const ok = await call({ issn: "0152-7401" }); assert.match(ok.headers["Netlify-CDN-Cache-Control"], /604800/);
   mirabel({ noAccess: true }); const p = await call({ issn: "0152-7401" }); assert.equal(p.statusCode, 200); assert.equal(p.headers["Cache-Control"], "no-store");
   mirabel({ down: true }); const d = await call({ issn: "0152-7401" }); assert.equal(d.statusCode, 502); assert.equal(d.headers["Cache-Control"], "no-store");
