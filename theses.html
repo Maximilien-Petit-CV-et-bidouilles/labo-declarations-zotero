@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAREQUOI — Thèses</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb;
+      --ink: #2c2620; --focus: #1d3c76; --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+
+    /* bandeau et navigation (identiques aux autres pages) */
+    .institution-bar { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 44px; font-size: .73rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .institution-bar .labo-name { display: flex; align-items: center; gap: 14px; font-size: .78rem; font-weight: 700; }
+    .institution-bar .labo-name::before { content: ''; display: block; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.6); border-radius: 3px; background: rgba(255,255,255,.12); flex-shrink: 0; }
+    .institution-bar .tagline { color: rgba(255,255,255,.8); font-weight: 400; font-size: .7rem; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    main { max-width: 960px; margin: auto; padding: 32px 16px 64px; }
+    h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 8px; }
+    h2 { font-size: 1.05rem; margin-bottom: 10px; }
+    h3 { font-size: 1rem; margin-bottom: 6px; }
+    .legend { color: var(--muted); max-width: 70ch; margin-bottom: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+    .toolbar label { font-weight: 600; }
+    select { padding: 9px 10px; border: 1px solid var(--rule-dark); background: var(--page); font: inherit; min-width: 190px; }
+    button { font: inherit; cursor: pointer; }
+    .ghost { border: 1px solid var(--rule-dark); background: var(--page); color: var(--ink); padding: 8px 14px; border-radius: 4px; }
+    .ghost:hover { background: var(--accent-light); }
+    #status { color: var(--muted); min-height: 1.5em; margin-bottom: 6px; }
+    #warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); padding: 10px 14px; margin-bottom: 8px; }
+    section { background: var(--page); border: 1px solid var(--rule); padding: 18px; margin-top: 18px; }
+    .hint { display: none; color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
+
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 14px; align-items: end; }
+    .filters label { font-size: .82rem; color: var(--muted); }
+    .filters select, .filters input { display: block; width: 100%; margin-top: 3px; color: var(--text); }
+    .bar2 { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; list-style: none; }
+    .figs b { display: block; font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.8rem; line-height: 1.1; }
+    .figs span { color: var(--muted); font-size: .85rem; }
+    .chartWrap { position: relative; height: 240px; margin-top: 16px; }
+    table.t { width: 100%; border-collapse: collapse; }
+    table.t th { text-align: left; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+    table.t td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    a.tt { font-weight: 600; color: var(--accent); text-underline-offset: 2px; }
+    #status:empty { display: none; }
+    .mini { color: var(--muted); font-size: .85rem; }
+    .tag { display: inline-block; padding: 1px 8px; border: 1px solid var(--rule-dark); border-radius: 2px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+    .tag.done { color: #1a6b3c; background: rgba(26,107,60,.08); border-color: rgba(26,107,60,.3); }
+    .muted { color: var(--muted); }
+    @media (max-width: 740px) {
+      .institution-bar { padding: 0 16px; }
+      .institution-bar .tagline { display: none; }
+      .topnav { padding: 0 12px; overflow-x: auto; }
+      h1 { font-size: 1.7rem; }
+      .figs { gap: 6px; } .figs b { font-size: 1.4rem; }
+      table.t thead { display: none; }
+      table.t, table.t tbody, table.t tr, table.t td { display: block; width: 100%; }
+      table.t tr { border-bottom: 3px solid var(--rule); padding: 8px 0; }
+      table.t td { border: 0; padding: 3px 0; }
+      table.t td[data-label]::before { content: attr(data-label) "\00a0: "; color: var(--muted); font-size: .82rem; }
+    }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+  </header>
+
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/theses.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🎓</span> Thèses</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · theses.fr · <span>Thèses</span></p>
+      <h1>Les thèses <em>du laboratoire</em></h1>
+      <p class="sh-desc">Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI, d’après <a href="https://theses.fr/" target="_blank" rel="noopener noreferrer">theses.fr</a>. Les deux dernières années peuvent être incomplètes : chaque établissement transmet ses thèses à son rythme.</p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div id="status" role="status" aria-live="polite">Chargement des thèses…</div>
+    <div id="warn" hidden></div>
+
+    <div id="app" hidden>
+      <section aria-labelledby="h-f">
+        <h2 id="h-f">Filtres</h2>
+        <div class="filters">
+          <label>Rechercher<input type="search" id="q" placeholder="Titre, doctorant, directeur" autocomplete="off"></label>
+          <label>Statut<select id="status-f"><option value="">Tous</option><option value="soutenue">Soutenues</option><option value="enCours">En cours</option></select></label>
+          <label>Directeur ou directrice<select id="who"><option value="">Tous</option></select></label>
+          <label>Laboratoire<select id="lab"><option value="">Tous</option><option value="oui">LAREQUOI</option><option value="autre">Autre laboratoire</option><option value="inconnu">Non précisé</option></select></label>
+          <label>Établissement<select id="etab"><option value="">Tous</option></select></label>
+          <label>De l’année<select id="from"><option value="">—</option></select></label>
+          <label>À l’année<select id="to"><option value="">—</option></select></label>
+        </div>
+        <p class="mini" style="margin-top:8px">Année de soutenance, ou de première inscription pour une thèse en cours.</p>
+        <div class="bar2"><button type="button" class="ghost" id="reset">Effacer les filtres</button><button type="button" class="ghost" id="csv">Exporter en CSV</button></div>
+      </section>
+
+      <section aria-labelledby="h-c">
+        <h2 id="h-c">Chiffres de la sélection</h2>
+        <ul class="figs">
+          <li><b id="n-done">0</b><span>soutenues</span></li>
+          <li><b id="n-open">0</b><span>en cours</span></li>
+          <li><b id="n-joint">0</b><span>codirigées par plusieurs membres</span></li>
+        </ul>
+        <div id="chartBox"><div class="chartWrap"><canvas id="chart"></canvas></div></div>
+      </section>
+
+      <section aria-labelledby="h-l">
+        <h2 id="h-l">Liste</h2>
+        <div id="count" class="muted" role="status" aria-live="polite" style="margin-bottom:6px"></div>
+        <div id="list"></div>
+      </section>
+      <p class="mini" style="margin-top:14px">Source : <a href="https://theses.fr/" target="_blank" rel="noopener noreferrer">theses.fr</a> (Abes), Licence Ouverte. Mise à jour une fois par jour. <span id="known"></span></p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/chercheurs.js"></script>
+  <script src="/assets/collab-core.js"></script>
+  <script src="/assets/theses-core.js"></script>
+  <script src="/assets/vendor/chart-4.4.1.umd.min.js"></script>
+  <script src="/assets/chart-alt.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const plural = (n, s, p) => n + ' ' + (n > 1 ? p : s);
+    const T = ThesesCore, FIRST = 50;
+    let ALL = [], VIEW = [], OPEN = false, chart = null;
+    const former = c => c.actif === false ? ' (ancien membre)' : '';
+    const F = { q: 'q', status: 'status-f', who: 'who', lab: 'lab', etab: 'etab', from: 'from', to: 'to' };
+    const values = () => Object.fromEntries(Object.entries(F).map(([k, id]) => [k, $(id).value]));
+
+    const director = d => { const c = CHERCHEURS[d.who], n = esc(T.label(d)); return c ? `<a href="/chercheur.html?nom=${encodeURIComponent(c.nom)}">${n}</a>${former(c)}` : n; };
+    const labText = t => t.lab === 'oui' ? 'LAREQUOI' : t.labName;
+    function renderList(){
+      const rows = OPEN ? VIEW : VIEW.slice(0, FIRST);
+      $('count').textContent = plural(VIEW.length, 'thèse', 'thèses') + (VIEW.length < ALL.length ? ' sur ' + ALL.length : '') + '.';
+      $('list').innerHTML = !VIEW.length ? '<p>Aucune thèse ne correspond à ces filtres.</p>'
+        : `<table class="t"><caption class="visually-hidden">Thèses de la sélection, les plus récentes d’abord</caption><thead><tr><th scope="col">Année</th><th scope="col">Thèse</th><th scope="col" style="width:26%">Direction</th><th scope="col" style="width:24%">Établissement</th></tr></thead><tbody>`
+        + rows.map(t => `<tr><td>${T.yearOf(t) || '—'} <span class="tag${t.status === 'soutenue' ? ' done' : ''}">${t.status === 'soutenue' ? 'Soutenue' : 'En cours'}</span></td>
+          <td><a class="tt" href="https://theses.fr/${esc(t.id)}" target="_blank" rel="noopener noreferrer">${esc(t.title || '(sans titre)')}</a><div class="mini">${esc(T.label(t.author))}</div></td>
+          <td data-label="Direction">${t.directors.map(director).join(', ') || '—'}</td>
+          <td data-label="Établissement">${esc(cap(t.etab)) || '—'}${labText(t) ? `<div class="mini">${esc(labText(t))}</div>` : ''}${t.school ? `<div class="mini">${esc(t.school)}</div>` : ''}</td></tr>`).join('') + '</tbody></table>'
+        + (VIEW.length > FIRST ? `<p style="margin-top:12px"><button type="button" class="ghost" id="more" aria-expanded="${OPEN}">${OPEN ? 'Réduire aux ' + FIRST + ' premières' : 'Afficher les ' + VIEW.length + ' thèses'}</button></p>` : '');
+    }
+    const cap = v => v ? v[0].toUpperCase() + v.slice(1) : '';
+    function renderFigures(){
+      const s = T.stats(VIEW), rows = s.perYear.map(([y, n]) => [String(y), n]);
+      $('n-done').textContent = s.done; $('n-open').textContent = s.open; $('n-joint').textContent = s.joint;
+      $('chartBox').hidden = !rows.length;
+      if (!rows.length || typeof Chart === 'undefined') { $('chartBox').hidden = true; return; }
+      const data = { labels: rows.map(r => r[0]), datasets: [{ label: 'Thèses soutenues', data: rows.map(r => r[1]), backgroundColor: '#8b1a2a', maxBarThickness: 34 }] };
+      if (chart) { chart.data = data; chart.update(); }
+      else chart = new Chart($('chart'), { type: 'bar', data, options: { maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, title: { display: true, text: 'Thèses soutenues par année' } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+      ChartAlt.set($('chart'), 'Thèses soutenues par année', ['Année', 'Thèses soutenues'], rows);
+    }
+    function apply(){
+      const f = values();
+      if (f.from && f.to && +f.from > +f.to) [f.from, f.to] = [f.to, f.from];       // bornes saisies à l'envers
+      VIEW = T.filter(ALL, f); OPEN = false; renderFigures(); renderList();
+      $('csv').disabled = !VIEW.length;
+    }
+    function fill(){
+      const used = [...new Set(ALL.flatMap(T.members))].map(i => [i, CHERCHEURS[i]]).sort((a, b) => a[1].nom.localeCompare(b[1].nom, 'fr'));
+      $('who').append(...used.map(([i, c]) => new Option(c.nom + former(c), i)));
+      $('etab').append(...[...new Set(ALL.map(t => t.etab).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(e => new Option(cap(e), e)));
+      const ys = [...new Set(ALL.map(T.yearOf).filter(Boolean))].sort((a, b) => b - a);
+      ['from', 'to'].forEach(id => $(id).append(...ys.map(y => new Option(y, y))));
+    }
+    function csvCell(v){
+      let t = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ');
+      if (/^[=+\-@\t]/.test(t.trimStart())) t = "'" + t;   // neutralise les formules Excel
+      return /[";]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    }
+    $('csv').addEventListener('click', () => {
+      const LAB = { oui: 'LAREQUOI', autre: 'Autre', '': 'Non précisé' };
+      const rows = [['Statut', 'Année de soutenance', 'Première inscription', 'Doctorant', 'Titre', 'Direction', 'Membres du laboratoire', 'Établissement', 'École doctorale', 'Laboratoire', 'Lien']].concat(VIEW.map(t =>
+        [t.status === 'soutenue' ? 'Soutenue' : 'En cours', t.year || '', t.start || '', T.label(t.author), t.title, t.directors.map(T.label).join(', '), T.members(t).map(i => CHERCHEURS[i].nom).join(', '), cap(t.etab), t.school, t.lab === 'autre' ? t.labName : LAB[t.lab], 'https://theses.fr/' + t.id]));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'theses-larequoi-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    Object.values(F).forEach(id => $(id).addEventListener(id === 'q' ? 'input' : 'change', apply));
+    $('reset').addEventListener('click', () => { Object.values(F).forEach(id => { $(id).value = ''; }); apply(); });
+    $('list').addEventListener('click', e => { if (e.target.id === 'more') { OPEN = !OPEN; renderList(); $('more').focus(); } });
+
+    async function load(){
+      $('status').textContent = 'Chargement des thèses…';
+      let d;
+      try { const r = await fetch('/.netlify/functions/theses'); if (!r.ok) throw new Error('http ' + r.status); d = await r.json(); }
+      catch (e) {
+        $('status').innerHTML = 'theses.fr ne répond pas pour le moment. <button type="button" class="ghost" id="retry">Réessayer</button>';
+        $('retry').addEventListener('click', load); return;
+      }
+      ALL = T.attach(d.theses || [], CHERCHEURS);
+      $('status').textContent = ALL.length ? '' : 'Aucune thèse trouvée.'; $('app').hidden = !ALL.length;
+      $('warn').hidden = d.complete !== false; $('warn').textContent = d.complete === false ? 'La liste est peut-être incomplète : theses.fr n’a pas répondu à toutes les demandes. Rechargez la page plus tard.' : '';
+      $('known').textContent = d.known < d.total ? `Recherche faite pour ${d.known} chercheurs sur ${d.total} : les autres n’ont pas d’IdRef renseigné.` : '';
+      if (ALL.length) { fill(); apply(); }
+    }
+    load();
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

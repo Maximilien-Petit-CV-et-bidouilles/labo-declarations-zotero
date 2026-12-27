@@ -39,6 +39,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `cv.html` | Générer le CV d'un chercheur (export Word) | libre |
 | `suivi.html`, `chercheur.html` | Suivi HAL et Communication, classement FNEGE, carte des communications, fiche par chercheur | libre (données publiques) |
 | `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
+| `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |
 | `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
@@ -92,6 +93,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, accès), gardées 7 jours |
 | `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
 | `sherpa-check` | libre | Politique de l'éditeur (Open Policy Finder) |
+| `theses` | libre | Thèses du laboratoire d'après theses.fr (par IdRef des directeurs, et par rattachement au LAREQUOI), gardées un jour en cache |
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
@@ -156,7 +158,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -239,6 +241,7 @@ Points connus, mis de côté volontairement : limiteur de débit réparti entre 
 - Coordonnées des villes : [GeoNames](https://www.geonames.org/), licence CC BY 4.0.
 - Facteurs d'émission : GES 1point5, Labos 1point5, ADEME (Base Empreinte).
 - Données bibliographiques : API Zotero, HAL, OpenAlex, Crossref, Open Policy Finder (Jisc).
+- Thèses : [theses.fr](https://theses.fr/) (Abes), Licence Ouverte 2.0.
 - Revues : [Mir@bel](https://reseau-mirabel.info/), Licence Ouverte.
 - Bibliothèques hébergées dans `assets/vendor/` : Chart.js 4.4.1, docx 8.5.0 ; polices Source Sans 3 et Playfair Display (licence OFL).
 - Logo : LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ.

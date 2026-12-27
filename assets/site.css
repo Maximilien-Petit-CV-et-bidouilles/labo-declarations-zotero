@@ -53,9 +53,7 @@ body.tool .sh-head + .bar, body.tool .sh-head + .toolbar { margin-top: 0; }
 .topnav { scrollbar-width: none; overflow-x: auto; }
 .topnav a { flex: 0 0 auto; }
 .topnav::-webkit-scrollbar { display: none; }
-@media (max-width: 740px) {
-  .topnav.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
-}
+.topnav.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
 body.tool #name:empty { display: none; }
 
 /* ── bandeau : logo institutionnel du laboratoire ── */
