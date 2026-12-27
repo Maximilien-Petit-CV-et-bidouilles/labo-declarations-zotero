@@ -6,9 +6,13 @@
 // - chaque exécution, réussie ou non, laisse une ligne dans le journal des actions (page « Journal »).
 // Téléchargement : back-office → bouton « Télécharger » à côté de « Sauvegardes automatiques » (admin-backup.js).
 import zlib from "node:zlib";
+// Import direct indispensable : pour une fonction .mjs, Netlify n'embarque pas un module demandé seulement par require() dans lib/blobstore.js.
+import * as netlifyBlobs from "@netlify/blobs";
 import all from "./lib/zotero-all.js";
 import blob from "./lib/blobstore.js";
 import journal from "./lib/journal.js";
+
+blob.useBlobs(netlifyBlobs);
 
 const KEEP = 30;
 const WHO = { email: "sauvegarde automatique" };

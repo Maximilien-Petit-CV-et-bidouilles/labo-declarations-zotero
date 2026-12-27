@@ -22,6 +22,13 @@ require.cache[require.resolve("@netlify/blobs")] = { id: "x", filename: "x", loa
     };
   } } };
 
+// la tâche fournit le vrai module de stockage à lib/blobstore.js : on remet la version simulée
+async function loadAuto() {
+  const mod = await import(F("backup-auto.mjs"));
+  require(F("lib/blobstore.js")).useBlobs(require("@netlify/blobs"));
+  return mod;
+}
+
 // bibliothèque simulée de N notices ; « onPage » permet de la modifier pendant la lecture
 function library(n, hooks) {
   const items = Array.from({ length: n }, (_, i) => ({ key: "K" + String(i).padStart(4, "0"), data: { key: "K" + String(i).padStart(4, "0"), itemType: "journalArticle", title: "T" + i, dateAdded: i } }));
@@ -65,7 +72,7 @@ test("sauvegarde automatique : fichier compressé, conservation de 30, journal",
   library(120);
   stores.backups = {};
   for (let d = 1; d <= 32; d++) stores.backups[`zotero-2026-01-${String(d).padStart(2, "0")}.json.gz`] = Buffer.from("vieux");
-  const mod = await import(F("backup-auto.mjs"));
+  const mod = await loadAuto();
   const res = await mod.default();
   assert.equal(res.status, 200);
   assert.equal(mod.config.schedule, "30 2 * * *");
@@ -82,11 +89,19 @@ test("sauvegarde automatique : fichier compressé, conservation de 30, journal",
 
 test("sauvegarde automatique : un échec est écrit dans le journal", async () => {
   global.fetch = async () => ({ ok: false, status: 500, text: async () => "boom", headers: { get: () => null } });
-  const mod = await import(F("backup-auto.mjs"));
+  const mod = await loadAuto();
   const res = await mod.default();
   assert.equal(res.status, 500);
   const ev = Object.values(stores.journal).map((v) => JSON.parse(v));
   assert.ok(ev.some((e) => /ÉCHEC/.test(e.detail)));
+});
+
+test("fonctions .mjs : le module de stockage est importé directement (sinon Netlify ne l'embarque pas)", () => {
+  const fs = require("fs"), dir = path.join(__dirname, "..", "netlify", "functions");
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".mjs"))) {
+    const src = fs.readFileSync(path.join(dir, f), "utf8");
+    if (/lib\/(blobstore|journal)/.test(src)) assert.match(src, /^import .* from "@netlify\/blobs";$/m, f);
+  }
 });
 
 const ctx = { clientContext: { user: { email: "a@b.fr" } } };
