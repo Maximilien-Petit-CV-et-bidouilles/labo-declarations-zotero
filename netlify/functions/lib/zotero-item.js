@@ -25,6 +25,18 @@ function sanitizeExtra(extra) {
     const ok = AXES_ORDER.filter((a) => wanted.includes(a));
     block.push("axes: " + (ok.length ? ok.join(",") : "none"));
   }
+  // estimation carbone du déplacement (facultative, informative) : valeurs numériques bornées ou mode connu, jamais de texte libre
+  const CARBON_MODES = ["avion", "train", "voiture", "commun", "aucun", "inconnu"];
+  const intIn = (v, lo, hi) => (/^\d{1,7}$/.test(String(v == null ? "" : v)) && +v >= lo && +v <= hi ? String(+v) : null);
+  if (CARBON_MODES.includes(String(flags.carbon_mode || ""))) {
+    const km = intIn(flags.carbon_km, 0, 20100), pe = intIn(flags.carbon_persons, 1, 50), kg = intIn(flags.carbon_kg, 0, 1000000);
+    if (km !== null && pe !== null && kg !== null) {
+      block.push(`carbon_mode: ${flags.carbon_mode}`, `carbon_km: ${km}`, `carbon_persons: ${pe}`, `carbon_kg: ${kg}`);
+      const kgMax = intIn(flags.carbon_kg_max, 0, 1000000);
+      if (kgMax !== null && +kgMax >= +kg) block.push(`carbon_kg_max: ${kgMax}`);
+      if (String(flags.carbon_approx || "").toLowerCase() === "yes") block.push("carbon_approx: yes");
+    }
+  }
   // texte hors bloc : tous les blocs et marqueurs isolés sont retirés ; le premier bloc est remplacé à sa place
   let placed = false;
   let out = src.replace(re, () => { if (placed) return ""; placed = true; return "\u0001"; }).replace(/\[\/?DLAB\]/g, "");

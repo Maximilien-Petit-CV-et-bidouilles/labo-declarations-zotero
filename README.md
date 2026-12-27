@@ -50,4 +50,12 @@ Ne jamais enregistrer ces valeurs dans le dépôt.
 
 `netlify/functions/backup-auto.mjs` est une tâche planifiée Netlify (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Netlify Blobs (magasin `backups`, fichier compressé `zotero-AAAA-MM-JJ.json.gz`), garde les 30 plus récentes et écrit une ligne dans le journal des actions (action « backup », réussie ou en échec). Les administrateurs téléchargent les fichiers depuis le back-office (liste « Sauvegardes automatiques »).
 
+## Estimation carbone du déplacement (formulaire Conférence)
+
+Le formulaire propose, à titre indicatif et facultatif, un ordre de grandeur des émissions du déplacement. Le calcul se fait dans le navigateur (`assets/carbon-core.js`), sans appel externe : distance à vol d'oiseau entre Guyancourt et la ville de la manifestation (coordonnées dans `assets/carbon-villes.json`, extrait de GeoNames, licence CC BY 4.0, villes de 30 000 habitants et plus, 10 000 pour la France ; ville inconnue = capitale du pays, signalée), majorée selon le mode (avion +5 %, train +20 %, voiture et autocar +30 %), aller-retour, fois un facteur d'émission par passager-kilomètre. Si le mode est « Je ne sais pas encore », une fourchette est affichée entre les modes plausibles.
+
+- **Facteurs** (`FACTORS` dans `assets/carbon-core.js`, g CO2e par passager.km) : avion avec traînées 258 (moins de 1 000 km), 187 (jusqu'à 3 500 km), 152 (au-delà) ; voiture 233 par véhicule, un véhicule par voyageur ; train 5,92 ; autocar 33. Sources : Base Empreinte de l'ADEME telle que reprise par Labos 1point5 (GES 1point5), valeurs 2019-2023. **À revérifier une fois par an** et à mettre à jour avec la source et l'année.
+- **Enregistrement** : lignes `carbon_mode`, `carbon_km`, `carbon_persons`, `carbon_kg` (et `carbon_kg_max`, `carbon_approx`) dans le bloc `[DLAB]` du champ Extra, validées côté serveur (`sanitizeExtra` : entiers bornés, modes connus). Le lieu de départ n'est pas stocké.
+- **Régénérer le fichier de villes** : `npm i all-the-cities countries-list` dans un dossier temporaire, puis un script qui garde les villes de 30 000 habitants ou plus (clé : nom normalisé sans accents, latitude, longitude à 2 décimales) et la capitale de chaque pays.
+
 Tests : `npm test`.

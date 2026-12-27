@@ -203,6 +203,46 @@
   $('language').addEventListener('change', () => { $('languageOtherWrap').hidden = $('language').value !== 'other'; });
   form.elements.proceedings.addEventListener('change', () => { $('proc-fields').hidden = val('proceedings') !== 'Yes'; });
 
+  // ───────────── estimation carbone du déplacement (facultative, informative) ─────────────
+  const carbonOut = $('carbon-out');
+  let carbonData = null, carbonLoading = null, lastCarbon = null;
+  function loadCarbonData() {
+    if (carbonData) return Promise.resolve(carbonData);
+    if (!carbonLoading) {
+      carbonLoading = fetch('/assets/carbon-villes.json').then((r) => { if (!r.ok) throw new Error('http'); return r.json(); })
+        .then((d) => (carbonData = d)).catch(() => { carbonLoading = null; return null; });
+    }
+    return carbonLoading;
+  }
+  function currentCarbon() {
+    if (!carbonData || !val('city') || !val('country')) return null;
+    return CarbonCore.estimate({ data: carbonData, country: val('country'), city: val('city'), mode: val('travelMode'), persons: val('travelPersons') });
+  }
+  const modeLabel = (m) => (CarbonCore.MODES[m] || m).toLowerCase();
+  async function renderCarbon() {
+    if (!val('city') || !val('country')) { lastCarbon = null; carbonOut.textContent = 'Renseignez la ville et le pays pour obtenir une estimation.'; return; }
+    if (!carbonData) { carbonOut.textContent = 'Calcul en cours…'; await loadCarbonData(); }
+    if (!carbonData) { lastCarbon = null; carbonOut.textContent = 'Estimation indisponible pour le moment.'; return; }
+    const e = lastCarbon = currentCarbon();
+    if (!e) { carbonOut.textContent = 'Lieu non reconnu : pas d’estimation.'; return; }
+    const F = CarbonCore.format, who = e.persons > 1 ? e.persons + ' personnes' : '1 personne';
+    let t;
+    if (e.mode === 'aucun') t = 'Participation à distance : aucune émission de déplacement.';
+    else {
+      const trip = 'Trajet Guyancourt → ' + (e.approx ? e.place.replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : val('city')) + ' : environ ' + e.km.toLocaleString('fr-FR') + '\u202fkm à vol d’oiseau. ';
+      if (e.range) t = trip + 'Estimation aller-retour pour ' + who + ' : entre ' + F(e.kg) + ' (' + modeLabel(e.minMode) + ') et ' + F(e.kgMax) + ' (' + modeLabel(e.maxMode) + '). Choisissez le mode de transport pour affiner.';
+      else t = trip + 'Estimation aller-retour pour ' + who + ' (' + modeLabel(e.mode === 'inconnu' ? e.suggested : e.mode) + ') : ' + F(e.kg) + '.';
+      if (e.approx) t += ' Ville non trouvée : position approchée (capitale du pays).';
+    }
+    carbonOut.textContent = t;
+  }
+  let carbonTimer = null;
+  const queueCarbon = () => { clearTimeout(carbonTimer); carbonTimer = setTimeout(renderCarbon, 250); };
+  ['city', 'country', 'travelMode', 'travelPersons'].forEach((n) => {
+    form.elements[n].addEventListener('input', queueCarbon);
+    form.elements[n].addEventListener('change', queueCarbon);
+  });
+
   // ───────────── validation en ligne ─────────────
   const REQUIRED = [
     ['title', 'Le titre est obligatoire.'],
@@ -342,7 +382,8 @@
     if (c.notes) lines.push(c.notes);
     if (c.halId) lines.push('HAL: ' + c.halId);
     lines.push('Declarant: ' + c.declarant);
-    const block = `[DLAB]\nhal_create: ${c.optHal}\ncomms_publish: ${c.optComms}\naxes: ${c.axes.length ? c.axes.join(',') : 'none'}\n[/DLAB]`;
+    const carbon = CarbonCore.dlabLines(c.carbon).map((l) => '\n' + l).join('');
+    const block = `[DLAB]\nhal_create: ${c.optHal}\ncomms_publish: ${c.optComms}\naxes: ${c.axes.length ? c.axes.join(',') : 'none'}${carbon}\n[/DLAB]`;
     const tex = [
       ['tex.x-conferencestartdate', c.startDate],
       ['tex.x-conferenceenddate', c.endDate],
@@ -376,7 +417,7 @@
       extra: buildExtra({
         notes: val('extra'), halId: parseHalId(val('halId')), declarant,
         optHal: val('optHal'), optComms: val('optComms'), axes: axesOf(),
-        startDate, endDate, country: val('country'), audience: val('audience'), peer: val('peer'), invited: val('invited'), proceedings: val('proceedings'), language,
+        carbon: currentCarbon(), startDate, endDate, country: val('country'), audience: val('audience'), peer: val('peer'), invited: val('invited'), proceedings: val('proceedings'), language,
       }),
     };
   }
@@ -404,7 +445,7 @@
       form.elements.startDate.value = keepPlace.s; form.elements.endDate.value = keepPlace.e; form.elements.audience.value = keepPlace.a;
       form.elements.language.value = keepPlace.l; form.elements.languageOther.value = keepPlace.lo;
     }
-    syncAxes();
+    syncAxes(); renderCarbon();
     $('languageOtherWrap').hidden = val('language') !== 'other';
     $('proc-fields').hidden = true;
     resetAuthors(keep); clearAllErrors(); setStatus('');
@@ -431,6 +472,7 @@
         if (d.zotero.length) { setStatus('⚠️ Vérifiez les notices proches signalées ci-dessus avant d’envoyer.', 'err'); dupBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       }
       setStatus('⏳ Envoi en cours…');
+      if (val("city") && val("country")) await loadCarbonData();
       const payload = buildPayload();
       let r, body = '';
       try {
