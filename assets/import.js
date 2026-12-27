@@ -18,6 +18,7 @@
   let LIB = [];         // notices de Zotero, pour les doublons
   let skipped = [];     // lignes d'un CV qui ne sont pas des publications
   let skipSearch = false;
+  const DRAFT = 'larequoi.import.cv', DRAFT_DAYS = 30;      // relecture en cours, gardée dans ce navigateur
 
   function say(id, msg, kind) { const el = $(id); el.textContent = msg || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
 
@@ -86,7 +87,7 @@
       await dedupe();
       say('load-status', sourceLabel === 'CV' ? `${rows.length} publication(s) lue(s), ${skipped.length} ligne(s) écartée(s).` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
       renderSkipped();
-      renderPreview();
+      renderPreview(); if (sourceLabel === 'CV') saveDraft();
       ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false));
       $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
@@ -124,6 +125,8 @@
   const known = (last) => last.split(' ').every((w) => NAMES.has(w) || w.length < 3);
   const asZotero = (it, key) => ({ key, itemType: it.pubType, title: it.title, date: it.date, doi: it.doi, halId: it.halId, publicationTitle: it.publication || it.bookTitle, creators: it.authors.map((a) => ({ ...a, creatorType: 'author' })) });
   const halPage = (id) => (id ? 'https://hal.science/' + encodeURIComponent(id) : '');
+  const ADDED = { DOI: 'doi', revue: 'publication', volume: 'articleVolume', numéro: 'articleIssue', pages: 'articlePages', éditeur: 'publisher', ouvrage: 'bookTitle', prénoms: 'authors', auteurs: 'authors' };
+  const wasAdded = (x, f) => !!x.cv && x.cv.added.some((l) => ADDED[l] === f || (l === 'pages' && f === 'pages'));
   const freshCv = () => ({ found: '', added: [], url: '', near: null, reviewed: false, unchecked: false, badDoi: '' });
 
   async function fromCv(text) {
@@ -145,6 +148,7 @@
       const z = asZotero(it, String(k)), judged = (h.candidates || [h]).map((d) => [HalStatus.judge(z, d), d]);
       const sure = judged.find((x) => x[0] === 'sure'), prob = judged.find((x) => x[0] === 'prob');
       if (sure) { it.halId = HalStatus.idN(sure[1].id); it._cv.found = 'HAL'; it._cv.url = sure[1].uri || halPage(it.halId); ids.set(it.halId, it); }
+      else if (h.via === 'id' && !prob) { it._cv.badDoi = it.halId; it.halId = ''; }
       else if (prob) it._cv.near = { title: prob[1].title, url: prob[1].uri || halPage(HalStatus.idN(prob[1].id)) };
     });
     if (!ids.size) return;
@@ -187,7 +191,8 @@
   // État d'une ligne de CV, après le contrôle des doublons : seules les publications confirmées ou relues sont cochées
   function cvState(x) {
     if (!x.cv || !['ok', 'warn'].includes(x.status)) return;
-    const v = x.cv, base = x.status === 'warn' ? x.detail : '', bad = v.badDoi ? `Le DOI du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
+    const v = x.cv, base = x.status === 'warn' ? x.detail : '', bad = v.badDoi ? `L’identifiant du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
+    if (v.ignored) { x.status = 'skip'; x.selected = false; x.detail = 'Mise de côté.'; return; }
     if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `Reconnue dans ${v.found}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', bad, base].filter(Boolean).join(' '); return; }
     x.status = 'read'; x.selected = false;
     x.detail = [v.near ? `Proche dans HAL : « ${String(v.near.title).slice(0, 90)} ».` : v.unchecked ? 'Recherche non faite ou sans réponse.' : x.item.pubType === 'conferencePaper' ? 'Non trouvée dans HAL.' : 'Non trouvée dans HAL ni Crossref.', bad, 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
@@ -207,7 +212,7 @@
     const it = P.finish({ pubType: 'journalArticle', title: (rest.length > 8 ? rest : x.text).slice(0, 490), authors: a.authors, date: y ? y[0] : '', language: '', abstract: '', tags: [], doi: '', halId: '', publisher: '', place: '', pages: '', isbn: '', issn: '', publication: '', articleVolume: '', articleIssue: '', articlePages: '',
       bookTitle: '', series: '', volume: '', edition: '', conferenceName: '', conf: null, _badDates: [], _others: false, _src: 'Ligne ' + x.line, _raw: x.text });
     rows.push({ n: rows.length + 1, ok: true, item: it, reason: '', cv: { ...freshCv(), unchecked: true }, label: it.title, src: it._src, status: '', detail: '', dupLink: '', selected: false, result: null });
-    rejudge(null); renderSkipped(); openEdit(rows.length - 1);
+    rejudge(null); renderSkipped(); openEdit(rows.length - 1); saveDraft();
   });
 
   // Correction d'une ligne : ce que le chercheur valide est considéré comme relu
@@ -224,13 +229,14 @@
   }
   const LANGS = [['', '—'], ['fr', 'Français'], ['en', 'Anglais'], ['es', 'Espagnol']];
   function editHtml(i) {
+    const left = rows.filter((x, k) => x.status === 'read' && k !== i).length;
     const it = rows[i].item, lg = LANGS.concat(it.language && !LANGS.some((l) => l[0] === it.language) ? [[it.language, it.language]] : []);
     const opts = (l, cur) => l.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
-    return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p><div class="edit-grid">
+    return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p>${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
       <label><span>Type</span><select data-e="pubType">${opts(Object.entries(TYPE_LABEL), it.pubType)}</select></label>
       <label><span>Langue</span><select data-e="language">${opts(lg, it.language || '')}</select></label>
-      ${fieldsOf(it).map(([f, l, v, w]) => `<label${w ? ' class="wide"' : ''}><span>${l}</span><input data-e="${f}" value="${esc(v || '')}" autocomplete="off"></label>`).join('')}</div>
-      <div class="row"><button type="button" class="btn-primary" data-ok="${i}">C’est correct</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button></div></td></tr>`;
+      ${fieldsOf(it).map(([f, l, v, w]) => `<label class="${w ? 'wide' : ''}${wasAdded(rows[i], f) ? ' added' : ''}"><span>${l}${wasAdded(rows[i], f) ? ' <em>ajouté par la recherche</em>' : ''}</span><input data-e="${f}" value="${esc(v || '')}" autocomplete="off"></label>`).join('')}</div>
+      <div class="row"><button type="button" class="btn-primary" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div></td></tr>`;
   }
   let editing = -1;
   function readEdit(i) {
@@ -251,15 +257,89 @@
     const d = e.target.dataset || {}; if (busy) return;
     if (d.edit != null) { if (+d.edit === editing) closeEdit(+d.edit); else openEdit(+d.edit); }
     else if (d.cancel != null) closeEdit(+d.cancel);
-    else if (d.ok != null) { const x = rows[+d.ok]; readEdit(+d.ok); P.finish(x.item); x.cv.reviewed = true; editing = -1; rejudge(x); closeEdit(+d.ok); }
+    else if (d.ok != null) { const x = rows[+d.ok]; readEdit(+d.ok); P.finish(x.item); x.cv.reviewed = true; x.cv.ignored = false; next(x, +d.ok); }
+    else if (d.drop != null) { const x = rows[+d.drop]; readEdit(+d.drop); P.finish(x.item); x.cv.ignored = true; next(x, +d.drop); }
   });
-  $('rows').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.e === 'pubType' && editing >= 0) { readEdit(editing); openEdit(editing); } });   // autres champs selon le type
+  $('rows').addEventListener('keydown', (e) => {            // Entrée dans un champ : même effet que « C'est correct »
+    if (e.key === 'Enter' && e.target.matches('.edit-row input')) { e.preventDefault(); e.target.closest('.edit-row').querySelector('[data-ok]').click(); }
+  });
+  // Ligne suivante à relire, dans l'ordre affiché, en repartant du début à la fin de la liste
+  function nextToRead(from) { const l = order().filter((k) => rows[k].status === 'read'); return l.find((k) => k > from) ?? l[0] ?? -1; }
+  function next(x, i) {
+    editing = -1; rejudge(x); saveDraft();
+    if (rows[i].status === 'err') { openEdit(i); return; }          // valeur refusée : on reste sur la ligne, avec l'explication
+    const k = nextToRead(i); if (k >= 0) { openEdit(k); return; }
+    say('read-status', 'Tout est relu. Vous pouvez importer les notices cochées.', 'ok'); $('go').disabled ? closeEdit(i) : ($('card-go').scrollIntoView({ block: 'center' }), $('go').focus({ preventScroll: true }));
+  }
+  $('cv-review').addEventListener('click', () => { const k = nextToRead(-1); if (k >= 0 && !busy) openEdit(k); });
+  // « À relire » en premier, puis l'ordre du CV
+  const order = () => { const all = rows.map((_, i) => i), top = (i) => (rows[i].cv && (rows[i].status === 'read' || i === editing) ? 0 : rows[i].status === 'skip' ? 2 : 1); return all.sort((a, b) => top(a) - top(b) || a - b); };
+  $('rows').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.e === 'pubType' && editing >= 0) { const k = editing; readEdit(k); openEdit(k); $('edit-' + k).querySelector('[data-e="pubType"]').focus({ preventScroll: true }); } });   // autres champs selon le type
   // Réévalue les doublons sans relire Zotero et sans toucher aux cases des autres lignes
   function rejudge(changed) {
     const keep = new Map(rows.map((x) => [x, x.selected])); judgeRows();
     rows.forEach((x) => { if (x !== changed) x.selected = x.status !== 'err' && !!keep.get(x); });
     renderPreview();
   }
+
+  // ───────────── reprise d'un travail interrompu ─────────────
+  function dropDraft() { try { localStorage.removeItem(DRAFT); } catch (_) {} $('cv-draft').hidden = true; }
+  function saveDraft() {
+    if (sourceLabel !== 'CV' || !rows.length) return;
+    const left = rows.filter((x) => !x.imported); if (!left.some((x) => x.selected || x.status === 'read')) { dropDraft(); return; }
+    safe.set(DRAFT, JSON.stringify({ at: Date.now(), skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected })) }));
+  }
+  function readDraft() {
+    try { const d = JSON.parse(safe.get(DRAFT) || 'null'); if (d && Array.isArray(d.rows) && d.rows.length && d.rows.every((x) => x.item && Array.isArray(x.item.authors) && x.cv && Array.isArray(x.cv.added)) && Date.now() - d.at < DRAFT_DAYS * 864e5) return d; } catch (_) { /* brouillon illisible */ }
+    return null;
+  }
+  async function resume(d) {
+    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = 'CV'; editing = -1;
+    try {
+      skipped = Array.isArray(d.skipped) ? d.skipped : [];
+      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null }; });
+      say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe();
+      rows.forEach((x, i) => { x.selected = !!d.rows[i].selected && ['ok', 'warn', 'read'].includes(x.status); });      // entrée dans Zotero depuis : décochée
+      say('load-status', `Relecture reprise : ${rows.length} publication(s).`, 'ok'); renderSkipped(); renderPreview();
+      ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); $('card-preview').scrollIntoView({ block: 'start' });
+    } finally { busy = false; $('analyse').disabled = false; updateCounts(); }
+  }
+  (function offerDraft() {
+    const d = readDraft(); if (!d) { if (safe.get(DRAFT)) dropDraft(); return; }
+    $('cv-draft').hidden = false; $('cv-draft-text').textContent = `Un CV était en cours de relecture : ${d.rows.length} publication(s), le ${new Date(d.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}.`;
+    $('cv-draft-go').addEventListener('click', () => { if (!busy) resume(d); });
+    $('cv-draft-drop').addEventListener('click', () => { dropDraft(); $('paste').focus(); });
+  })();
+
+  // ───────────── liens cachés d'un collage ─────────────
+  // Le collage « riche » (Word, page web) contient les adresses des liens : celles d'un DOI ou de HAL sont ajoutées au bout de leur ligne.
+  // Le HTML n'est jamais affiché ; DOMParser n'exécute aucun script et ne charge aucune image.
+  function markedLines(html) {
+    const out = []; let cur = { text: '', links: [] };
+    const cut = () => { if (cur.text.trim() || cur.links.length) out.push(cur); cur = { text: '', links: [] }; };
+    const BLOCK = /^(P|DIV|LI|UL|OL|TR|TD|TH|TABLE|H[1-6]|DD|DT|DL|SECTION|ARTICLE|BLOCKQUOTE|HEADER|FOOTER|MAIN)$/;
+    (function walk(n, depth) {
+      if (depth > 200) return;
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) cur.text += c.nodeValue.replace(/\s+/g, ' ');
+        else if (c.nodeType !== 1 || /^(SCRIPT|STYLE|HEAD|TITLE)$/.test(c.tagName)) continue;
+        else if (c.tagName === 'BR') cut();
+        else { const b = BLOCK.test(c.tagName); if (b) cut(); if (c.tagName === 'A' && c.getAttribute('href')) cur.links.push(c.getAttribute('href')); walk(c, depth + 1); if (b) cut(); }
+      }
+    })(new DOMParser().parseFromString(html, 'text/html').body, 0);
+    cut(); return out;
+  }
+  $('paste').addEventListener('paste', (e) => {
+    say('paste-status', '');
+    const cb = e.clipboardData; if (!cb) return;
+    const html = cb.getData('text/html'), plain = cb.getData('text/plain').replace(/\r\n?/g, '\n');
+    if (!html || !plain || html.length > 5e6) return;
+    let r; try { r = CvParse.addLinks(plain, markedLines(html)); } catch (err) { console.error(err); return; }      // au moindre souci, collage ordinaire
+    if (!r.added) return;
+    e.preventDefault();
+    const t = e.target; if (!document.execCommand || !document.execCommand('insertText', false, r.text)) t.setRangeText(r.text, t.selectionStart, t.selectionEnd, 'end');
+    say('paste-status', `${r.added} lien(s) vers un DOI ou HAL retrouvé(s) dans le collage et ajouté(s) au texte.`, 'ok');
+  });
 
   // ───────────── doublons ─────────────
   const norm = P.norm;
@@ -285,6 +365,7 @@
     });
     const seen = new Map();
     rows.forEach((x) => {
+      if (x.imported) { x.status = 'dup'; x.selected = false; x.detail = 'Importée à l’instant.'; return; }      // jamais renvoyée, même après une relecture
       if (!x.ok) { x.status = 'err'; x.detail = x.reason; return; }
       const it = x.item, ck = it._check;
       if (ck.fatal.length || ck.blocked.length) {
@@ -322,14 +403,18 @@
   }
 
   // ───────────── aperçu ─────────────
-  const BADGE = { ok: ['ok', 'Prête'], warn: ['warn', 'Incomplète'], dup: ['dup', 'Doublon'], prob: ['dup', 'Doublon possible'], err: ['err', 'Non importable'], read: ['warn', 'À relire'] };
+  const BADGE = { ok: ['ok', 'Prête'], warn: ['warn', 'Incomplète'], dup: ['dup', 'Doublon'], prob: ['dup', 'Doublon possible'], err: ['err', 'Non importable'], read: ['warn', 'À relire'], skip: ['', 'Mise de côté'] };
   function authorsText(it) { const a = (it.authors || []).map((x) => [x.lastName, x.firstName && x.firstName[0] ? x.firstName[0] + '.' : ''].filter(Boolean).join(' ')); return a.slice(0, 3).join(', ') + (a.length > 3 ? ' et al.' : ''); }
   // ligne de CV : tous les champs lus, pour comparer d'un coup d'œil
   const fullNames = (it) => { const a = (it.authors || []).map((x) => [x.lastName, x.firstName].filter(Boolean).join(' ')); return a.slice(0, 6).join(', ') + (a.length > 6 || it._others ? ' et al.' : ''); };
-  const cvLine = (it) => [fullNames(it), it.publication || it.bookTitle || it.conferenceName || it.publisher, [it.articleVolume && 'vol. ' + it.articleVolume, it.articleIssue && 'n° ' + it.articleIssue, (it.articlePages || it.pages) && 'p. ' + (it.articlePages || it.pages)].filter(Boolean).join(', '), it.pubType === 'bookSection' ? it.publisher : ''].filter(Boolean).join(' · ');
+  const cvLine = (x) => {
+    const it = x.item, m = (f, t) => (t ? (wasAdded(x, f) ? `<mark>${esc(t)}</mark>` : esc(t)) : ''), pg = it.articlePages || it.pages;
+    const nums = [m('articleVolume', it.articleVolume && 'vol. ' + it.articleVolume), m('articleIssue', it.articleIssue && 'n° ' + it.articleIssue), m('pages', pg && 'p. ' + pg)].filter(Boolean).join(', ');
+    return [m('authors', fullNames(it)), it.publication ? m('publication', it.publication) : it.bookTitle ? m('bookTitle', it.bookTitle) : it.conferenceName ? esc(it.conferenceName) : m('publisher', it.publisher), nums, it.pubType === 'bookSection' ? m('publisher', it.publisher) : ''].filter(Boolean).join(' · ');
+  };
   function renderPreview() {
-    $('rows').innerHTML = rows.map((x, i) => {
-      const b = BADGE[x.status], it = x.item;
+    $('rows').innerHTML = order().map((i) => {
+      const x = rows[i], b = BADGE[x.status], it = x.item;
       const disabled = x.status === 'err';
       const see = x.dupLink || (x.cv && (x.cv.url || (x.cv.near && x.cv.near.url))) || '';
       const link = /^https:\/\//.test(see) ? ` <a href="${esc(see)}" target="_blank" rel="noopener" aria-label="Voir la notice trouvée pour la ligne ${x.n}">Voir</a>` : '';
@@ -338,7 +423,7 @@
         <td class="sel"><input type="checkbox" data-i="${i}" ${x.selected ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Importer la notice ${x.n}"></td>
         <td><span class="badge ${b[0]}">${b[1]}</span></td>
         <td>${esc(it ? TYPE_LABEL[it.pubType] : '—')}</td>
-        <td><div class="t-title">${esc(it ? it.title : x.label)}</div><div class="t-sub">${esc(it ? (x.cv ? cvLine(it) : authorsText(it)) : '')} <span>· ${esc(x.src || '')}</span></div></td>
+        <td><div class="t-title">${esc(it ? it.title : x.label)}</div><div class="t-sub">${!it ? '' : x.cv ? cvLine(x) : esc(authorsText(it))} <span>· ${esc(x.src || '')}</span></div></td>
         <td>${esc(it ? String(it.date).slice(0, 4) : '')}</td>
         <td class="t-detail">${esc(x.detail)}${link}${fix}</td></tr>${i === editing ? editHtml(i) : ''}`;
     }).join('');
@@ -347,18 +432,19 @@
   }
   $('rows').addEventListener('change', (e) => {
     const i = e.target.dataset && e.target.dataset.i; if (i == null) return;
-    rows[+i].selected = e.target.checked; e.target.closest('tr').classList.toggle('off', !e.target.checked); updateCounts();
+    rows[+i].selected = e.target.checked; e.target.closest('tr').classList.toggle('off', !e.target.checked); updateCounts(); saveDraft();
   });
-  function setSel(fn) { rows.forEach((x) => { x.selected = x.status !== 'err' && fn(x); }); renderPreview(); }
+  function setSel(fn) { rows.forEach((x) => { x.selected = x.status !== 'err' && x.status !== 'skip' && !x.imported && fn(x); }); renderPreview(); saveDraft(); }
   $('sel-ready').addEventListener('click', () => setSel((x) => x.status === 'ok' || x.status === 'warn'));
   $('sel-all').addEventListener('click', () => setSel(() => true));
   $('sel-none').addEventListener('click', () => setSel(() => false));
 
   function updateCounts() {
-    const c = { ok: 0, warn: 0, dup: 0, prob: 0, err: 0, read: 0 }; rows.forEach((x) => { c[x.status]++; });
+    const c = { ok: 0, warn: 0, dup: 0, prob: 0, err: 0, read: 0, skip: 0 }; rows.forEach((x) => { c[x.status]++; });
     $('chips').innerHTML =
       `<span class="chip">Lues <b>${rows.length}</b></span><span class="chip ok">Prêtes <b>${c.ok}</b></span><span class="chip warn">Incomplètes <b>${c.warn}</b></span>` + (c.read ? `<span class="chip warn">À relire <b>${c.read}</b></span>` : '') +
       `<span class="chip warn">Doublons <b>${c.dup + c.prob}</b></span><span class="chip bad">Non importables <b>${c.err}</b></span>`;
+    $('cv-review').hidden = !c.read; $('cv-review').textContent = c.read > 1 ? `Relire les ${c.read} lignes une par une` : 'Relire la ligne restante'; if (c.read) say('read-status', '');
     const n = rows.filter((x) => x.selected).length;
     $('go').disabled = busy || !n;
     $('go').textContent = n ? `Importer ${n} notice${n > 1 ? 's' : ''}` : 'Importer';
@@ -434,8 +520,8 @@
     say('go-status', okN ? `${okN} notice(s) créée(s) dans Zotero.` + (ko.length ? ` ${ko.length} échec(s) : voir le rapport.` : '') : 'Aucune notice créée : voir le rapport.', ko.length ? 'err' : 'ok');
     $('card-report').scrollIntoView({ behavior: 'smooth', block: 'start' });
     // les notices créées ne doivent pas être renvoyées par erreur
-    list.forEach((x) => { if (x.result && x.result.ok) { x.selected = false; x.status = 'dup'; x.detail = 'Importée à l’instant.'; x.dupLink = x.result.url || ''; } });
-    renderPreview();
+    list.forEach((x) => { if (x.result && x.result.ok) { x.imported = true; x.selected = false; x.status = 'dup'; x.detail = 'Importée à l’instant.'; x.dupLink = x.result.url || ''; } });
+    renderPreview(); saveDraft();
   }
   $('rep-retry').addEventListener('click', async () => {
     if (busy) return;
@@ -482,7 +568,7 @@
   });
   $('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) { $('paste').value = ''; await loadFile(f); } });
   $('reset').addEventListener('click', () => {
-    rows = []; lastList = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
+    rows = []; lastList = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; dropDraft(); say('paste-status', ''); $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
   });
   // pré-remplissage depuis la page « Publications à examiner » : /import.html?hal=hal-01234567 (identifiants de forme stricte uniquement)

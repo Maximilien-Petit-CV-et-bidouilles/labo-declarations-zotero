@@ -180,7 +180,7 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 
 ### Coller un CV (page Import)
 
-`assets/cv-parse.js` découpe le texte dans le navigateur : une ligne est une publication si elle commence par des auteurs, suivis d'une année et d'un titre ; le reste (menus, mandats, prix, thèses) est écarté et montré. Chaque publication est ensuite cherchée dans HAL (`hal-check`), puis dans Crossref (une requête par seconde). Seules celles qui sont reconnues, ou relues par la personne, sont cochées ; le texte du CV garde la priorité, la notice trouvée ne remplit que les champs vides et les prénoms abrégés. L'aperçu, les doublons et l'envoi sont ceux de l'import habituel.
+`assets/cv-parse.js` découpe le texte dans le navigateur : une ligne est une publication si elle commence par des auteurs, suivis d'une année et d'un titre ; le reste (menus, mandats, prix, thèses) est écarté et montré. Chaque publication est ensuite cherchée dans HAL (`hal-check`), puis dans Crossref (une requête par seconde). Seules celles qui sont reconnues, ou relues par la personne, sont cochées ; le texte du CV garde la priorité, la notice trouvée ne remplit que les champs vides et les prénoms abrégés. L'aperçu, les doublons et l'envoi sont ceux de l'import habituel. Les rubriques du CV (« Chapitres », « Communications »…) aident à trouver le type ; les liens DOI ou HAL cachés dans un collage Word ou web sont ajoutés au texte. La relecture en cours est gardée 30 jours dans le navigateur (`larequoi.import.cv`), jamais sur le serveur.
 
 ### Corrections proposées
 

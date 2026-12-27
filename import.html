@@ -579,6 +579,10 @@
     .linkbtn { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
     .cv-skipped { margin: 12px 0; font-size: .85rem; } .cv-skipped ul { margin: 6px 0 6px 18px; } .cv-skipped li { margin-bottom: 4px; overflow-wrap: anywhere; }
     .cv-skipped summary { cursor: pointer; font-weight: 600; }
+    .cv-draft { border: 1px solid var(--rule-dark); background: #faf9f7; padding: 14px 16px; margin-bottom: 18px; } .cv-draft .row { margin-top: 10px; }
+    #rows mark { background: #e6f4ea; color: #1a4d2e; padding: 0 2px; }
+    .edit-grid .added input { background: #e6f4ea; } .edit-grid em { font-style: normal; font-weight: 400; color: #1a6b3c; }
+    .badge:not(.ok):not(.warn):not(.dup):not(.err) { background: #ece8e1; color: #4a4439; }
     .edit-row td { background: #faf9f7; } .edit-row .t-sub { margin-bottom: 10px; overflow-wrap: anywhere; }
     .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; } .edit-grid .wide { grid-column: 1 / -1; }
     .edit-grid label > span { display: block; font-size: .78rem; color: var(--muted); } .edit-grid input, .edit-grid select { width: 100%; min-width: 0; }
@@ -642,11 +646,16 @@
     <section class="card" aria-labelledby="h-load">
       <div class="f-section">
         <div class="f-section-head"><span class="f-section-num">I.</span><h2 class="f-section-title" id="h-load">Coller un CV ou charger un fichier</h2></div>
+        <div id="cv-draft" class="cv-draft" role="group" aria-labelledby="cv-draft-text" hidden>
+          <p id="cv-draft-text"></p>
+          <div class="row"><button type="button" class="btn-primary" id="cv-draft-go">Reprendre</button><button type="button" class="btn-secondary" id="cv-draft-drop">Effacer</button></div>
+        </div>
         <label>
           <span>Coller un CV, ou un autre contenu</span>
           <textarea id="paste" class="paste" rows="7" aria-describedby="paste-hint" placeholder="Dupont, M. et Martin, P. (2025). Titre de l’article. Nom de la revue, 12(3), 45-67."></textarea>
         </label>
-        <p class="hint" id="paste-hint">Vous pouvez coller une page entière sans la nettoyer : seules les publications sont gardées. Pour les retrouver, leur titre est envoyé à HAL, et leur titre, leur année et leur premier auteur à Crossref. Ce champ accepte aussi du BibTeX, du CSV, ou des identifiants HAL (un par ligne).</p>
+        <p id="paste-status" class="status" role="status" aria-live="polite"></p>
+        <p class="hint" id="paste-hint">Vous pouvez coller une page entière sans la nettoyer : seules les publications sont gardées. Pour les retrouver, leur titre est envoyé à HAL, et leur titre, leur année et leur premier auteur à Crossref. Ce champ accepte aussi du BibTeX, du CSV, ou des identifiants HAL (un par ligne). La relecture en cours est gardée 30 jours dans ce navigateur, sauf si vous touchez « Réinitialiser ».</p>
         <label style="margin-top:14px">
           <span>Ou charger un fichier CSV ou BibTeX</span>
           <input type="file" id="file" accept=".csv,.bib,.bibtex,.txt,text/csv,text/plain">
@@ -713,6 +722,7 @@
           <span>La liste des notices existantes n’a pas pu être lue : les doublons ne sont pas vérifiés.</span>
           <button type="button" class="btn-secondary" id="dup-retry">Relancer la vérification</button>
         </div>
+        <div class="row" style="margin:10px 0 0"><button type="button" class="btn-primary" id="cv-review" hidden>Relire</button><span id="read-status" class="status" role="status" aria-live="polite"></span></div>
         <div id="cv-skipped" class="cv-skipped" hidden></div>
         <div class="tools">
           <button type="button" class="btn-secondary" id="sel-ready">Cocher les notices sans signalement</button>

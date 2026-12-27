@@ -127,6 +127,29 @@
   const EDS = /\((?:dirs?|eds?|éds?|coords?|sous la dir)[^)]*\)|sous la direction de|edited by|\bdir\.\s*,/iu;
   const chapterLike = (t) => EDS.test(t) || new RegExp(`pp?\\.?\\s*${RANGE}`, 'i').test(t);
 
+  // Rubrique du CV (« Chapitres », « Books »…) → type attendu ; '' pour une rubrique sans rapport ; null si la ligne n'est pas un titre de rubrique
+  const HEADS = [[/chapit(?:re|er)s?|contributions? (?:à|a|dans|to) (?:des |d['’]|an? )?(?:ouvrages?|livres?|books?|edited)/iu, 'bookSection'],
+    [/communications?|conférences?|conferences?|colloques?|congrès|symposi|proceedings/iu, 'conferencePaper'],
+    [/articles?|\brevues?\b|journals?\b|journal papers?/iu, 'journalArticle'], [/ouvrages?|livres?|\bbooks?\b|manuels?|monograph/iu, 'book'],
+    [/thèses?|rapports?|reports?|working papers?|documents? de travail|prix|distinctions?|awards?|mandats?|responsabilités?|enseignements?|teaching|activités?|activities|expertises?|formations?|parcours|expérience|valorisation|médias?|presse|encadrement|engagements?|informations?|coordonnées|thèmes?|projets?|autres?|divers|other|miscellaneous/iu, '']];
+  function heading(line) {
+    const t = line.replace(/^\s*(?:[•●▪*#–—-]+|\d{1,2}(?:\.\d{1,2})*[.)]?|[A-Z][.)]|[IVX]+[.)])\s+/, '').replace(/\s*\(\s*\d+\s*\)\s*$/, '').replace(/\s*:\s*$/, '').trim();
+    if (!t || t.length > 90 || /[.;,»”]$|\b(?:19|20)\d\d\b|https?:|@/.test(t) || t.split(/\s+/).length > 12) return null;
+    const h = HEADS.find((x) => x[0].test(t)); return h ? h[1] : /\p{Lu}{4}/u.test(t) && t === t.toUpperCase() ? '' : null;      // titre en capitales inconnu : on oublie la rubrique
+  }
+  // La rubrique tranche quand la ligne est ambiguë ; un volume ou un « in … (dir.) » bien visibles gardent le dessus
+  function withHint(b, rest, year, hint) {
+    if (!hint || b.pubType === hint || (b.pubType === 'book' && (b.edition || /\d+\s*(?:p\.?|pages)\s*$/i.test(rest)))) return b;
+    const strong = VOL.slice(0, 3).some((r) => r.test(rest)), q = rest.match(QUOTE), cut = () => {
+      if (q) return [trimP(q[1] || q[2] || q[3]), rest.slice(q[0].length)];
+      const k = breaks(rest)[0]; if (k) return [trimP(rest.slice(0, k[0])), rest.slice(k[1])];
+      const c = rest.indexOf(', '); return c > 8 ? [trimP(rest.slice(0, c)), rest.slice(c + 2)] : null; };
+    if (hint === 'journalArticle') return b.pubType === 'book' && b.publisher && !b.edition ? { pubType: hint, title: b.title, publication: b.publisher } : b;
+    if (hint === 'book') return b.pubType === 'journalArticle' && !strong ? { pubType: hint, title: b.title, ...publisherOf(b.publication || '') } : b;
+    if (strong || (b.pubType === 'bookSection' && b.bookTitle)) return b;
+    const c = cut(); if (!c || !trimP(c[1])) return b;
+    return hint === 'bookSection' ? (b.pubType === 'conferencePaper' ? b : chapter(c[0], c[1].replace(/^[\s.,;:]*(?:in|dans)\s*:?\s+/iu, ''))) : communication(c[0], c[1], year);
+  }
   function body(rest0, year) {
     const soon = rest0.match(new RegExp(`[\\s,.]*[([]?\\s*${LATER}\\s*[)\\]]?\\s*\\.?\\s*$`, 'i')), b = body1(soon ? rest0.slice(0, soon.index) : rest0, year);
     return soon && b.pubType === 'book' && !b.edition ? { pubType: 'journalArticle', title: b.title, publication: b.publisher } : b;      // « Revue X (à paraître) »
@@ -163,14 +186,14 @@
 
   // ───────────── une ligne ─────────────
   // known(nom de famille normalisé) : vrai si la personne est connue du laboratoire (lève le doute sur « Prénom Nom » sans majuscules)
-  function parseLine(line0, known) {
+  function parseLine(line0, known, hint) {
     const line = line0.slice(0, 2000);
     const raw = line.replace(/^\s*(?:[•●▪◦‣*–—-]|\[\d{1,3}\]|\d{1,3}[.)])\s+/, '').trim(), t = clean(raw);
     const no = (why) => ({ ok: false, text: raw, why });
-    const good = (h, need) => h.authors.length && onlyAuthors(h) && (!h.weak || need || (known && h.authors.some((a) => known(P.norm(a.lastName)))));
+    const good = (h, need) => h.authors.length && onlyAuthors(h) && (!h.weak || need || hint || (known && h.authors.some((a) => known(P.norm(a.lastName)))));
     const make = (h, year, rest) => {
       if (OTHER.test(rest)) return no('Thèse, HDR, rapport ou document de travail : type non géré');
-      const b = body(rest.trim(), year); if (!b.title || b.title.length < 4) return no('Titre introuvable');
+      const b = withHint(body(rest.trim(), year), rest.trim(), year, hint); if (!b.title || b.title.length < 4) return no('Titre introuvable');
       const doi = ((line.match(/10\.\d{4,9}\/[^\s"<>]+/) || [''])[0]).replace(/[.,;)\]]+$/, '');
       const it = Object.assign({ pubType: 'journalArticle', title: '', authors: h.authors, date: year, language: '', abstract: '', tags: [], doi, halId: P.parseHalId(line), publisher: '', place: '', pages: '', isbn: '', issn: '',
         publication: '', articleVolume: '', articleIssue: '', articlePages: '', bookTitle: '', series: '', volume: '', edition: '', conferenceName: '', conf: null, _badDates: [], _others: h.others, _raw: raw }, b);
@@ -218,11 +241,33 @@
   }
   // → { pubs:[{ ok, item, line }], skipped:[{ text, why, line, maybe }] } ; maybe = commence par des auteurs et porte une année, mais n'a pas été comprise
   function parse(text, known) {
-    const pubs = [], skipped = [];
-    lines(text).forEach((l, i) => { const r = parseLine(l, known); if (r.ok) { r.item._src = 'Ligne ' + (i + 1); pubs.push({ ...r, line: i + 1 }); } else skipped.push({ ...r, line: i + 1, maybe: !!r.why || (r.text.length >= 40 && new RegExp(`\\b${YEAR}\\b`).test(r.text) && ((h) => h.authors.length > 0 && !h.weak)(readAuthors(r.text))) }); });
+    const pubs = [], skipped = []; let hint = '';
+    lines(text).forEach((l, i) => { const h = heading(l); if (h !== null) hint = h; const r = parseLine(l, known, hint); if (r.ok) { r.item._src = 'Ligne ' + (i + 1); pubs.push({ ...r, line: i + 1 }); } else skipped.push({ ...r, line: i + 1, maybe: !!r.why || (r.text.length >= 40 && new RegExp(`\\b${YEAR}\\b`).test(r.text) && ((h) => h.authors.length > 0 && !h.weak)(readAuthors(r.text))) }); });
     return { pubs, skipped };
   }
-  const api = { parse, parseLine, readAuthors, lines };
+  // ───────────── liens cachés d'un collage (Word, page web) ─────────────
+  // DOI ou identifiant HAL contenu dans l'adresse d'un lien, sinon ''
+  function linkId(href) {
+    let u = String(href || ''); for (let i = 0; i < 2; i++) { try { u = decodeURIComponent(u); } catch (_) { break; } }      // y compris derrière un lien protégé d'Outlook
+    const hal = /(?:hal\.|archives-ouvertes)/i.test(u) && P.parseHalId(u); if (hal) return 'https://hal.science/' + hal;
+    const m = u.match(/(?:doi\.org\/|\/doi\/(?:full\/|abs\/|pdf\/|epdf\/|book\/|epub\/)?|[?&]doi=)(10\.\d{4,9}\/[^\s"'<>?#&]+)/i);
+    return m ? 'https://doi.org/' + m[1].replace(/(?:\/(?:full|abstract|pdf|html))?[.,;)/]*$/i, '') : '';
+  }
+  // marked : [{ text, links:[adresse] }] lignes du collage « riche » ; → texte brut où chaque lien est ajouté au bout de sa ligne
+  function addLinks(plain, marked) {
+    const out = plain.split('\n'), keys = out.map((l) => P.norm(l)); let from = 0, n = 0;
+    marked.forEach((m) => {
+      const ids = [...new Set(m.links.map(linkId).filter(Boolean))]; if (!ids.length) return;
+      const k = P.norm(m.text); let at = -1;
+      if (k.length >= 12) at = keys.findIndex((x, i) => i >= from && x && (x.includes(k) || (x.length >= 25 && k.includes(x))));
+      else { const i = keys.findIndex((x, j) => j >= from && x === k); for (let j = i; j >= 0; j--) if (keys[j] && keys[j].length > 25) { at = j; break; } }      // « HAL », « Lien » seuls sur leur ligne : la publication au-dessus
+      if (at < 0) return; from = k.length >= 12 ? at : from;
+      ids.forEach((id) => { const bare = id.replace(/^https:\/\/(?:doi\.org|hal\.science)\//, ''); if (!out[at].toLowerCase().includes(bare.toLowerCase())) { out[at] = out[at].trimEnd() + ' ' + id; n++; } });
+    });
+    return { text: out.join('\n'), added: n };
+  }
+
+  const api = { parse, parseLine, readAuthors, lines, heading, linkId, addLinks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CvParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

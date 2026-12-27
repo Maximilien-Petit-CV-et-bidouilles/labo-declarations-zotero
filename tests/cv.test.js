@@ -56,3 +56,20 @@ test("compléments : le CV garde la priorité, seuls les vides et les prénoms a
   assert.deepEqual([it.doi, it.publication, it.articleVolume, it.articleIssue, it.issn, names(it)], ["10.1000/x", "Revue A", "36", "203", "0338-4551", "Marie-Philippine Durand; Paul Martin"]);
   assert.deepEqual(added, ["DOI", "ISSN", "volume", "prénoms"]);
 });
+
+test("rubriques du CV : elles tranchent les lignes ambiguës, sans l'emporter sur un volume visible", () => {
+  const r = C.parse(["Chapitres d'ouvrages (3)", "Durand M. (2019), « Un chapitre sans marqueur », Encyclopédie de tout, Dunod, pp. 12-30.", "2. COMMUNICATIONS", "Durand M. (2020), « Parler en public », AIMS, Lyon, 3-5 juin 2020.", "Durand, M. (2021). Un article mal rangé. Revue A, 12(3), 4-9.", "Durand M., Un livre mal rangé, Dunod, 2019, 230 p.",
+    "Ouvrages :", "Durand M., « Un livre entre guillemets », Dunod, 2017.", "Articles dans des revues", "Durand, M. (2024). Un article sans numéro. Revue des organisations.", "Jean Inconnu et Lucie Personne (2016). Deux auteurs inconnus. Revue Z.", "AUTRES", "Durand M., Un dernier livre, Dunod, 2018."].join("\n"), () => false);
+  assert.deepEqual(r.pubs.map((p) => p.item.pubType), ["bookSection", "conferencePaper", "journalArticle", "book", "book", "journalArticle", "journalArticle", "book"]);
+  assert.deepEqual([r.pubs[0].item.bookTitle, r.pubs[0].item.publisher, r.pubs[1].item.conf.city, r.pubs[5].item.publication], ["Encyclopédie de tout", "Dunod", "Lyon", "Revue des organisations"]);
+  assert.equal(C.heading("Durand, M. (2021). Un article. Revue A, 1(2), 3-4."), null); assert.equal(C.heading("Responsabilités collectives"), ""); assert.equal(C.heading("Aller au contenu"), null);
+});
+
+test("liens cachés d'un collage : DOI et HAL seulement, ajoutés à la bonne ligne, sans doublon", () => {
+  assert.deepEqual(["https://doi.org/10.1000/a.b", "https://www.exemple.com/doi/full/10.1080/123.456?src=x", "https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdoi.org%2F10.1000%2Fzz&data=1", "https://uvsq.hal.science/hal-04461424v1/document", "https://www.exemple.fr/article.htm", "javascript:alert(1)", "https://exemple.fr/hal-12345678", "%E0%A4%A"].map(C.linkId),
+    ["https://doi.org/10.1000/a.b", "https://doi.org/10.1080/123.456", "https://doi.org/10.1000/zz", "https://hal.science/hal-04461424", "", "", "", ""]);
+  const plain = "Durand M. (2020). Un titre assez long pour tester. Revue A, 1(1), 2-9.\nHAL\n\nMartin P. (2021). Un second titre assez long. Revue B, 1(1), 2-9. https://doi.org/10.1000/B";
+  const r = C.addLinks(plain, [{ text: "Durand M. (2020). Un titre assez long pour tester. Revue A, 1(1), 2-9.", links: ["https://doi.org/10.1000/a", "https://exemple.fr"] }, { text: "HAL", links: ["https://hal.science/hal-01234567"] }, { text: "Un second titre assez long.", links: ["https://doi.org/10.1000/b"] }, { text: "Une ligne absente du texte collé", links: ["https://doi.org/10.1000/c"] }]);
+  assert.equal(r.added, 2); assert.equal(r.text.split("\n")[0], plain.split("\n")[0] + " https://doi.org/10.1000/a https://hal.science/hal-01234567"); assert.equal(r.text.split("\n")[3], plain.split("\n")[3]);
+  const p = C.parse(r.text, known).pubs[0].item; assert.deepEqual([p.doi, p.halId, p.articlePages], ["10.1000/a", "hal-01234567", "2-9"]);
+});
