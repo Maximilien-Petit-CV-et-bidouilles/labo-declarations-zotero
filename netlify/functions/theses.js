@@ -1,9 +1,9 @@
 // netlify/functions/theses.js
-// Thèses du laboratoire, d'après l'API publique de theses.fr (Abes, Licence Ouverte 2.0, sans clé). Lecture seule, page publique « Thèses ».
+// Dernière bonne liste des thèses du laboratoire (theses.fr), renouvelée la nuit par theses-auto.mjs. Lecture seule, page publique « Thèses ».
 //   GET → { at, stale, theses:[{ id, title, year, start, status, author, directors:[{ ppn, nom, prenom }], etab, school, lab, labName }], known, total, complete }
-// Deux recherches réunies : thèses dirigées par un chercheur de la liste (par IdRef, donc sans homonymes), et thèses rattachées au LAREQUOI.
-// La liste gardée (lib/theses.js, renouvelée chaque nuit par theses-auto.mjs) répond tout de suite. theses.fr n'est interrogé ici que si elle manque,
-// date de plus de 36 heures, ou si les IdRef ont changé dans l'Admin ; s'il ne répond pas, la liste gardée est servie avec sa date (stale).
+//         { theses:null } si aucune liste n'est gardée
+// theses.fr n'est pas interrogé ici : il laisse souvent sans réponse les serveurs de Netlify, et le visiteur attendait pour rien.
+// Liste absente, vieille de plus de 36 heures ou IdRef modifiés dans l'Admin (stale) : le navigateur interroge theses.fr lui-même (assets/theses-core.js).
 const { sameSite, limiter } = require("./lib/guard");
 const { publicList } = require("./lib/chercheurs");
 const T = require("./lib/theses");
@@ -22,19 +22,7 @@ exports.handler = async (event) => {
   if (!sameSite(event)) return json(403, { error: "origine_refusee" });
   if (tooMany(event)) return json(429, { error: "rate_limited" });
   const [{ list }, kept] = await Promise.all([publicList(event), T.read(event)]);
-  const ppns = T.ppnsOf(list);
-  const send = (d, stale, cdn) => json(200, { source: "theses.fr (Abes), Licence Ouverte 2.0", at: d.at, stale, theses: d.theses, known: d.ppns.length, total: list.length, complete: d.complete }, cdn);
-  if (T.sameList(kept, ppns) && T.ageOf(kept) < MAX_AGE) return send(kept, false, 600);
-  try {
-    const fresh = await T.collect(list, kept ? [4000] : [3500, 5000]);       // moins de 10 s en tout : au-delà, Netlify peut couper la fonction
-    if (await T.keep(event, fresh, kept)) return send(fresh, false, 600);
-    if (!kept) return send(fresh, false, 0);
-    console.error("theses : réponse incomplète ou trop courte, liste gardée servie");
-  } catch (e) {
-    console.error("theses :", e && e.message ? e.message : e);
-    if (!kept) return json(502, { error: "theses_unavailable" });
-  }
-  return send(kept, true, 300);
+  if (!kept) return json(200, { theses: null });
+  const stale = !T.sameList(kept, T.ppnsOf(list)) || T.ageOf(kept) >= MAX_AGE;
+  return json(200, { source: "theses.fr (Abes), Licence Ouverte 2.0", at: kept.at, stale, theses: kept.theses, known: kept.ppns.length, total: list.length, complete: kept.complete }, stale ? 0 : 600);
 };
-
-exports.__test = { compact: T.compact };

@@ -225,13 +225,19 @@
     $('list').addEventListener('click', e => { if (e.target.id === 'more') { OPEN = !OPEN; renderList(); $('more').focus(); } });
 
     const day = at => at ? new Date(at).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }) : '';
-    async function ask(){ const r = await fetch('/.netlify/functions/theses'); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
+    // Liste gardée par le site si elle est récente ; sinon theses.fr, interrogé par ce navigateur ; à défaut, la dernière liste gardée
+    async function read(){
+      let kept = null, live = null;
+      try { const r = await fetch('/.netlify/functions/theses'); if (r.ok) { const k = await r.json(); if (Array.isArray(k.theses)) kept = k; } } catch (e) { /* liste gardée illisible : theses.fr */ }
+      if (kept && !kept.stale) return kept;
+      try { live = await T.collect(CHERCHEURS, [12000, 12000]); } catch (e) { console.error('theses.fr :', e && e.message); }
+      if (live && (live.theses.length || !kept) && (live.complete || !kept)) return { ...live, live: true, known: live.ppns.length, total: CHERCHEURS.length };
+      return kept;
+    }
     async function load(){
       $('status').textContent = 'Chargement des thèses…';
-      let d;
-      try {
-        d = await ask().catch(() => { $('status').textContent = 'theses.fr tarde à répondre, nouvel essai…'; return ask(); });
-      } catch (e) {
+      const d = await read();
+      if (!d) {
         $('status').innerHTML = 'theses.fr ne répond pas pour le moment. <button type="button" class="ghost" id="retry">Réessayer</button>';
         $('retry').addEventListener('click', load); return;
       }
@@ -240,7 +246,7 @@
       const old = d.stale && day(d.at);
       $('warn').hidden = d.complete !== false && !old;
       $('warn').textContent = old ? `theses.fr ne répond pas pour le moment : voici la liste du ${old}.` : d.complete === false ? 'La liste est peut-être incomplète : theses.fr n’a pas répondu à toutes les demandes. Rechargez la page plus tard.' : '';
-      $('asof').textContent = d.at ? `Liste du ${day(d.at)}, renouvelée chaque nuit.` : '';
+      $('asof').textContent = d.live ? 'Liste lue à l’instant.' : `Liste du ${day(d.at)}.`;
       $('known').textContent = d.known < d.total ? `Recherche faite pour ${d.known} chercheurs sur ${d.total} : les autres n’ont pas d’IdRef renseigné.` : '';
       if (ALL.length) { fill(); apply(); }
     }
