@@ -747,7 +747,7 @@
       const match = CollabCore.matcher(CHERCHEURS);
       ITEMS.forEach(it => WHO.set(it, match(it)));
       CHERCHEURS.forEach((c, i) => WHO_IDX.set(c.nom, i));
-      [...CHERCHEURS].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom)));
+      [...CHERCHEURS].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom + (c.actif === false ? ' (ancien membre)' : ''), c.nom)));
       $('yr').addEventListener('change', draw); $('who').addEventListener('change', draw); draw();
     })();
   </script>

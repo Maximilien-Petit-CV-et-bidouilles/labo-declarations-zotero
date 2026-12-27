@@ -299,7 +299,7 @@
 
     // ── choix ──
     const orcidOf = (c) => { const m = String((c && c.orcid) || '').match(/\b(\d{4}-\d{4}-\d{4}-\d{3}[\dX])\b/i); return m ? m[1].toUpperCase() : ''; };
-    const RES = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map(c => ({ nom: c.nom, q: HalTodo.authorQuery(c), orcid: orcidOf(c) }));
+    const RES = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).filter(c => c.actif !== false).map(c => ({ nom: c.nom, q: HalTodo.authorQuery(c), orcid: orcidOf(c) }));
     function fillWho(){
       const oa = $('src').value === 'oa';
       const names = RES.filter(r => oa ? r.orcid : r.q).map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr'));

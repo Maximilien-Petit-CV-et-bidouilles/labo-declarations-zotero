@@ -19,7 +19,7 @@
   function say(id, msg, kind) { const el = $(id); el.textContent = msg || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
 
   // ───────────── réglages ─────────────
-  const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map((c) => c.nom).filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).filter((c) => c.actif !== false).map((c) => c.nom).filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
   const decl = $('declarant');
   LAB.forEach((n) => decl.insertAdjacentHTML('beforeend', `<option value="${esc(n)}">${esc(n)}</option>`));
   decl.insertAdjacentHTML('beforeend', '<option value="__other">Autre personne (hors liste)</option>');

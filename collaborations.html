@@ -303,7 +303,8 @@
 
 
     // ── Collaborateurs externes ──
-    // Anciens membres ou personnes à ne pas compter comme externes (nom complet, comme dans chercheurs.js)
+    // Les anciens membres restent dans la liste des chercheurs (archivés) : ils ne sont donc jamais comptés comme externes.
+    // Cette liste ne sert plus que pour des cas exceptionnels (noms complets).
     const EXTERNAL_EXCLUDE = [];
     let EXT = null, EXT_SHOW_ALL = false;
 

@@ -55,14 +55,25 @@
   }
 
   // -> { ids: [indices de chercheurs], ambiguous: [indices candidats] }
-  function matchCreator(c, TT) {
-    const strong = [], weak = [];
-    TT.forEach((T, i) => { const s = creatorScore(T, c); if (s === 2) strong.push(i); else if (s === 1) weak.push(i); });
-    if (strong.length === 1) return { ids: strong, ambiguous: [] };
-    if (strong.length > 1) return { ids: [], ambiguous: strong };
-    if (weak.length === 1) return { ids: weak, ambiguous: [] };
-    if (weak.length > 1) return { ids: [], ambiguous: weak };
+  // own : pour chaque forme de nom de TT, l'indice du chercheur auquel elle appartient (nom principal ou ancienne forme du nom)
+  function matchCreator(c, TT, own) {
+    const owner = own || null;
+    const strong = new Set(), weak = new Set();
+    TT.forEach((T, i) => { const sc = creatorScore(T, c); if (sc === 2) strong.add(owner ? owner[i] : i); else if (sc === 1) weak.add(owner ? owner[i] : i); });
+    // une signature qui correspond au nom principal ET à une variante du même chercheur n'est pas ambiguë
+    if (strong.size === 1) return { ids: [...strong], ambiguous: [] };
+    if (strong.size > 1) return { ids: [], ambiguous: [...strong] };
+    if (weak.size === 1) return { ids: [...weak], ambiguous: [] };
+    if (weak.size > 1) return { ids: [], ambiguous: [...weak] };
     return { ids: [], ambiguous: [] };
+  }
+
+  // Formes de nom de tous les chercheurs : nom principal puis variantes (changement de nom, autre orthographe)
+  function namesOf(researchers) {
+    const TT = [], own = [];
+    researchers.forEach((r, i) => { TT.push(words(r.nom)); own.push(i); });
+    researchers.forEach((r, i) => (Array.isArray(r.variantes) ? r.variantes : []).forEach((v) => { const w = words(v); if (w.length) { TT.push(w); own.push(i); } }));
+    return { TT, own };
   }
 
   function authorsOf(it) {
@@ -90,11 +101,11 @@
   function compute(items, researchers, opts) {
     const year = (opts && opts.year) || '';
     let memo = MEMO.get(researchers);
-    if (!memo) { memo = { TT: researchers.map((r) => words(r.nom)), byCreator: new Map() }; MEMO.set(researchers, memo); }
-    const TT = memo.TT;
+    if (!memo) { memo = Object.assign(namesOf(researchers), { byCreator: new Map() }); MEMO.set(researchers, memo); }
+    const TT = memo.TT, OWN = memo.own;
     const matchMemo = (c) => {
       const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
-      let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT); memo.byCreator.set(k, m); }
+      let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT, OWN); memo.byCreator.set(k, m); }
       return m;
     };
     const groups = new Map();
@@ -173,11 +184,11 @@
     opts = opts || {};
     const year = opts.year || '', min = Math.max(1, +opts.min || 2);
     let memo = MEMO.get(researchers);
-    if (!memo) { memo = { TT: researchers.map((r) => words(r.nom)), byCreator: new Map() }; MEMO.set(researchers, memo); }
-    const TT = memo.TT;
+    if (!memo) { memo = Object.assign(namesOf(researchers), { byCreator: new Map() }); MEMO.set(researchers, memo); }
+    const TT = memo.TT, OWN = memo.own;
     const matchMemo = (c) => {
       const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
-      let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT); memo.byCreator.set(k, m); }
+      let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT, OWN); memo.byCreator.set(k, m); }
       return m;
     };
     const excluded = new Set((opts.exclude || []).map((n) => words(n).join(' ')));
@@ -263,12 +274,12 @@
 
   // Pour un filtre « chercheur » : it -> Set des indices de chercheurs reconnus parmi les auteurs de la notice
   function matcher(researchers) {
-    const TT = researchers.map((r) => words(r.nom)), memo = new Map();
+    const { TT, own: OWN } = namesOf(researchers), memo = new Map();
     return (it) => {
       const ids = new Set();
       authorsOf(it).forEach((c) => {
         const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
-        let m = memo.get(k); if (!m) { m = matchCreator(c, TT); memo.set(k, m); }
+        let m = memo.get(k); if (!m) { m = matchCreator(c, TT, OWN); memo.set(k, m); }
         m.ids.forEach((i) => ids.add(i));
       });
       return ids;
@@ -284,13 +295,15 @@
     const me = words(fullName);
     if (!me.length) return () => false;
     let base = CACHE.get(researchers);
-    if (!base) { base = researchers.map((r) => words(r.nom)); CACHE.set(researchers, base); }
-    let idx = base.findIndex((T) => T.join(' ') === me.join(' ')), TT = base;
-    if (idx < 0) { TT = base.concat([me]); idx = TT.length - 1; }
+    if (!base) { base = namesOf(researchers); CACHE.set(researchers, base); }
+    const meKey = me.join(' ');
+    let idx = base.TT.findIndex((T) => T.join(' ') === meKey), TT = base.TT, OWN = base.own;
+    if (idx >= 0) idx = OWN[idx];                                   // nom principal ou ancienne forme du nom d'un chercheur
+    else { TT = base.TT.concat([me]); OWN = base.own.concat([researchers.length]); idx = researchers.length; }
     const memo = new Map();
     return (c) => {
       const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
-      let m = memo.get(k); if (!m) { m = matchCreator(c || {}, TT); memo.set(k, m); }
+      let m = memo.get(k); if (!m) { m = matchCreator(c || {}, TT, OWN); memo.set(k, m); }
       return m.ids.includes(idx);
     };
   }

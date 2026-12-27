@@ -16,6 +16,7 @@ Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 
 | `controle.html` | Contrôle qualité avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegarde | connexion (Netlify Identity) |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero (proposition, jamais d'écriture automatique) ; mémoire des « écartées » dans Netlify Blobs | connexion (Netlify Identity) |
+| `admin-chercheurs.html` | Gestion de la liste des chercheurs : ajout, modification des identifiants (IdRef, ORCID, IdHAL, HAL, Google Scholar, Cairn), anciens noms, archivage des départs, historique des versions et restauration, export JSON | connexion (Netlify Identity), compte autorisé par `ADMIN_EMAILS` |
 | `admin-journal.html` | Journal des actions du back-office (qui a traité, écarté, sauvegardé quoi et quand), export CSV ; stocké dans Netlify Blobs, conservation illimitée | connexion (Netlify Identity) |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales (brouillons à valider) | libre |
 
@@ -59,3 +60,13 @@ Le formulaire propose, à titre indicatif et facultatif, un ordre de grandeur de
 - **Régénérer le fichier de villes** : `npm i all-the-cities countries-list` dans un dossier temporaire, puis un script qui garde les villes de 30 000 habitants ou plus (clé : nom normalisé sans accents, latitude, longitude à 2 décimales) et la capitale de chaque pays.
 
 Tests : `npm test`.
+
+
+## Liste des chercheurs (gestion depuis le back-office)
+
+- **Fonctionnement** : les pages continuent de charger `/chercheurs.js` (même variable globale `CHERCHEURS`). Une règle de `_redirects` (`/chercheurs.js  /.netlify/functions/chercheurs-js  200!`, le `!` forçant la règle au-dessus du fichier statique) sert la liste enregistrée depuis `admin-chercheurs.html`, avec un cache d'environ 60 s. Un enregistrement est donc visible sur le site en quelques minutes au plus.
+- **Stockage** : Netlify Blobs, magasin `chercheurs`, une clé par version (`v/<horodatage>-<id>`), les 30 dernières versions sont conservées. Chaque enregistrement, initialisation ou restauration est écrit dans le journal (action « Liste des chercheurs »). Deux administrateurs ne peuvent pas s'écraser : si la liste a changé entre-temps, l'enregistrement est refusé (conflit) et la page invite à recharger.
+- **Liste de secours** : le fichier statique `chercheurs.js` du dépôt et `netlify/functions/lib/chercheurs-seed.json` servent de point de départ (« Initialiser à partir de la liste actuelle ») et de repli si le stockage est indisponible. Après des changements importants, exportez la liste en JSON depuis la page et reportez-la dans ces deux fichiers pour que le repli reste à jour.
+- **Fiche** : nom complet, IdRef, ORCID (clé de contrôle vérifiée), IdHAL, page HAL (hal.science), Google Scholar (scholar.google.*), Cairn (cairn.info), statut actif ou archivé avec année de départ, jusqu'à 5 anciens noms (`variantes`). Seuls des liens `https` vers ces domaines sont acceptés.
+- **Membres archivés** : ils restent reconnus comme membres du laboratoire dans les calculs (Collaborations, Contrôle, fiche chercheur, CV, Suivi : jamais comptés « externes »), mais n'apparaissent plus dans les menus de saisie (publication, conférence, import) ni dans les recherches HAL / OpenAlex. Les anciens noms servent à reconnaître les signatures d'avant un changement de nom ; une signature qui désigne deux personnes reste attribuée à personne et signalée.
+- **Droits** : réservé aux comptes de `ADMIN_EMAILS`. La liste elle-même est publique (comme l'était `chercheurs.js`).

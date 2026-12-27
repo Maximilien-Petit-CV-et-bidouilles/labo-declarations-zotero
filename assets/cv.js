@@ -40,7 +40,7 @@
   // ───────────── chercheurs ─────────────
   const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).filter((c) => c.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const whoSel = $('who');
-  LAB.forEach((c) => whoSel.insertAdjacentHTML('beforeend', `<option value="${esc(c.nom)}">${esc(c.nom)}</option>`));
+  LAB.forEach((c) => whoSel.insertAdjacentHTML('beforeend', `<option value="${esc(c.nom)}">${esc(c.nom)}${c.actif === false ? ' (ancien membre)' : ''}</option>`));
   whoSel.insertAdjacentHTML('beforeend', '<option value="__other">Autre personne (saisie libre)</option>');
 
   const currentName = () => (state.who === '__other' ? state.whoOther : state.who).trim();

@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Liste des chercheurs</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* bandeau et navigation (identiques aux autres pages) */
+    .institution-bar { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 44px; font-size: .73rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .institution-bar .labo-name { display: flex; align-items: center; gap: 14px; font-size: .78rem; font-weight: 700; }
+    .institution-bar .labo-name::before { content: ''; display: block; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.6); border-radius: 3px; background: rgba(255,255,255,.12); flex-shrink: 0; }
+    .institution-bar .tagline { color: rgba(255,255,255,.8); font-weight: 400; font-size: .7rem; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
+    h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 6px; }
+    .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    #lastUpdate { color: var(--muted); font-size: .85rem; }
+
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    .controls-block { background: var(--page); border: 1px solid var(--rule); }
+    .controls { display: grid; grid-template-columns: minmax(200px,2fr) repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls { grid-template-columns: 1fr; } }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); }
+    .stat { padding: 12px 18px; border-right: 1px solid var(--rule); }
+    .stat:last-child { border-right: 0; }
+    .stat b { display: block; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 400; line-height: 1.1; }
+    .stat span { font-size: .8rem; color: var(--muted); }
+    .pager { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .pager .side { display: flex; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); }
+
+    .table-wrap { background: var(--page); border: 1px solid var(--rule); border-top: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--field-bg); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td.right { text-align: right; font-variant-numeric: tabular-nums; }
+    .title { font-weight: 600; }
+    .mini { color: var(--muted); font-size: .82rem; }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tag { display: inline-block; padding: 2px 9px; border: 1px solid var(--rule-dark); border-radius: 2px; background: #fff; font-size: .78rem; font-weight: 600; }
+    .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+    .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .axes { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: .72rem; padding: 1px 7px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--chip-text); border-radius: 10px; }
+    .act { margin-top: 8px; }
+    .dnote { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
+
+    @media (max-width: 740px) {
+      .institution-bar { padding: 0 16px; }
+      .institution-bar .tagline { display: none; }
+      .topnav { padding: 0 12px; overflow-x: auto; }
+      main { padding: 24px 14px 56px; }
+      h1 { font-size: 1.7rem; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { border-bottom: 3px solid var(--rule); padding: 8px 0; }
+      td { display: flex; gap: 12px; border: 0; padding: 4px 14px; }
+      td::before { content: attr(data-label); flex: 0 0 105px; color: var(--muted); font-size: .8rem; }
+      td.td-title { display: block; }
+      td.td-title::before { content: none; }
+      td.right { text-align: left; }
+    }
+  
+    .tabs-note { color: var(--muted); font-size: .85rem; padding: 0 18px 12px; }
+    .progress { color: var(--muted); font-size: .85rem; padding: 8px 18px; border-top: 1px solid var(--rule); }
+    .rowbtn { padding: 5px 10px; font-size: .8rem; }
+    a.btnlink { display: inline-block; padding: 5px 10px; font-size: .8rem; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 2px; text-decoration: none; }
+    a.btnlink:hover { background: #6d1421; color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .stats5 { grid-template-columns: repeat(4, 1fr); }
+    .controls2 { display: grid; grid-template-columns: repeat(5, minmax(140px,1fr)) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls2 { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls2 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls2 { grid-template-columns: 1fr; } }
+    .controls3 { display: grid; grid-template-columns: minmax(200px,1.3fr) minmax(120px,.7fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 900px) { .controls3 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .controls3 { grid-template-columns: 1fr; } }
+    #manual a { margin-right: 14px; font-weight: 600; white-space: nowrap; }
+    .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
+
+    .filters { display: grid; grid-template-columns: repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .filters { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .filters { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .filters { grid-template-columns: 1fr; } }
+    td.when { white-space: nowrap; }
+    .code { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--muted); word-break: break-all; }
+
+    .toolbar { display: grid; grid-template-columns: minmax(200px,2fr) minmax(140px,1fr) auto auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 900px) { .toolbar { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .toolbar { grid-template-columns: 1fr; } }
+    .banner { padding: 10px 18px; border-top: 1px solid var(--rule); background: var(--warn-bg); color: var(--warn); }
+    .banner.ok { background: var(--ok-bg); color: var(--ok); }
+    .pending { padding: 12px 18px; border-top: 1px solid var(--rule); background: var(--accent-light); display: grid; grid-template-columns: auto minmax(200px,1fr) auto auto; gap: 10px; align-items: center; }
+    @media (max-width: 740px) { .pending { grid-template-columns: 1fr; } }
+    .editor { background: var(--page); border: 1px solid var(--accent-mid); margin: 16px 0; padding: 18px; }
+    .editor h2 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.4rem; margin-bottom: 10px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+    @media (max-width: 740px) { .grid2 { grid-template-columns: 1fr; } }
+    .editor .field input[type=text], .editor .field input[type=url], .editor .field textarea { width: 100%; }
+    .editor textarea { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    .hint { color: var(--muted); font-size: .8rem; margin-top: 3px; }
+    .errs { margin: 10px 0; padding: 9px 14px 9px 30px; background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); }
+    .warns { margin: 10px 0; padding: 9px 14px 9px 30px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); }
+    .check { display: flex; gap: 8px; align-items: center; }
+    .check input { width: auto; }
+    .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .hist li { padding: 8px 18px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; list-style: none; }
+    .hist h2 { font-size: 1.1rem; padding: 14px 18px 4px; font-family: 'Playfair Display', Georgia, serif; font-weight: 400; }
+    .tag.off { color: var(--muted); background: var(--field-bg); }
+    .dirty td:first-child { box-shadow: inset 4px 0 0 var(--accent-mid); }
+    .ids { display: flex; gap: 4px; flex-wrap: wrap; }
+</style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+  </header>
+
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
+      <h1>Liste des <em>chercheurs</em></h1>
+      <p class="sh-desc">Ajoutez un nouveau membre, complétez ses identifiants (IdRef, ORCID, IdHAL, HAL, Google Scholar, Cairn) ou archivez un départ. Un membre archivé reste reconnu comme membre du laboratoire dans les calculs (jamais compté comme « externe »), mais disparaît des menus de saisie et des recherches HAL / OpenAlex. Chaque enregistrement crée une version restaurable et une ligne dans le journal.</p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+      <a class="btnlink" href="/admin.html">← Retour au back-office</a>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+    <div id="gate" class="panel">🔒 Connectez-vous pour gérer la liste des chercheurs.</div>
+
+    <div id="app" hidden>
+      <section id="editor" class="editor" hidden aria-labelledby="edTitle">
+        <h2 id="edTitle" tabindex="-1">Ajouter un chercheur</h2>
+        <div id="edErrs" class="errs" role="alert" hidden></div>
+        <div id="edWarns" class="warns" role="status" hidden></div>
+        <form id="edForm" novalidate>
+          <div class="grid2">
+            <div class="field"><label for="f_nom">Nom complet (prénom puis nom)</label><input id="f_nom" type="text" autocomplete="off" required aria-describedby="h_nom"><div class="hint" id="h_nom">Tel qu’il apparaît dans les menus, par exemple « Marie Dupont ».</div></div>
+            <div class="field"><label for="f_variantes">Anciens noms ou autres orthographes (un par ligne, 5 maximum)</label><textarea id="f_variantes" rows="3" aria-describedby="h_var"></textarea><div class="hint" id="h_var">Sert à reconnaître les signatures d’avant un changement de nom.</div></div>
+            <div class="field"><label for="f_idref">IdRef</label><input id="f_idref" type="text" inputmode="text" autocomplete="off" aria-describedby="h_idref"><div class="hint" id="h_idref">Numéro (9 caractères) ou lien idref.fr.</div></div>
+            <div class="field"><label for="f_orcid">ORCID</label><input id="f_orcid" type="text" autocomplete="off" aria-describedby="h_orcid"><div class="hint" id="h_orcid">0000-0000-0000-0000, avec clé de contrôle vérifiée.</div></div>
+            <div class="field"><label for="f_idhal">IdHAL</label><input id="f_idhal" type="text" autocomplete="off" aria-describedby="h_idhal"><div class="hint" id="h_idhal">Identifiant (par exemple « marie-dupont ») ou lien cv.hal.science.</div></div>
+            <div class="field"><label for="f_hal">Page HAL</label><input id="f_hal" type="text" autocomplete="off" aria-describedby="h_hal"><div class="hint" id="h_hal">Lien hal.science uniquement.</div></div>
+            <div class="field"><label for="f_scholar">Google Scholar</label><input id="f_scholar" type="text" autocomplete="off" aria-describedby="h_scholar"><div class="hint" id="h_scholar">Lien scholar.google.* uniquement.</div></div>
+            <div class="field"><label for="f_cairn">Cairn</label><input id="f_cairn" type="text" autocomplete="off" aria-describedby="h_cairn"><div class="hint" id="h_cairn">Lien cairn.info ou cairn-int.info (https).</div></div>
+            <div class="field"><label class="check"><input id="f_actif" type="checkbox"> Membre actif du laboratoire</label><div class="hint">Décochez pour archiver : le membre reste reconnu mais n’apparaît plus dans les menus de saisie.</div></div>
+            <div class="field"><label for="f_depart">Année de départ (si archivé)</label><input id="f_depart" type="text" inputmode="numeric" autocomplete="off" maxlength="4"></div>
+          </div>
+          <div class="btnrow">
+            <button type="submit" class="primary" id="edOk">Valider la fiche</button>
+            <button type="button" class="ghost" id="edCancel">Annuler</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="controls-block">
+        <div id="banner" class="banner" hidden></div>
+        <div class="toolbar">
+          <div class="field"><label for="fSearch">Rechercher (nom, identifiant)</label><input id="fSearch" type="search" style="width:100%" autocomplete="off"></div>
+          <div class="field"><label for="fState">Statut</label>
+            <select id="fState" style="width:100%"><option value="">Tous</option><option value="actif">Actifs</option><option value="archive">Archivés</option></select></div>
+          <button type="button" class="primary" id="add">Ajouter un chercheur</button>
+          <button type="button" class="ghost" id="exportJson">Exporter en JSON</button>
+          <button type="button" class="ghost" id="initBtn" hidden>Initialiser à partir de la liste actuelle</button>
+        </div>
+        <div id="pending" class="pending" hidden>
+          <span id="pendingTxt" role="status" aria-live="polite"></span>
+          <div class="field" style="margin:0"><label class="sr" for="note">Note (facultative)</label><input id="note" type="text" maxlength="200" placeholder="Note pour l’historique (facultative)" style="width:100%"></div>
+          <button type="button" class="primary" id="save">Enregistrer</button>
+          <button type="button" class="ghost" id="discard">Abandonner</button>
+        </div>
+        <div class="progress" id="info" role="status" aria-live="polite">—</div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr">Chercheurs du laboratoire</caption>
+            <thead><tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Identifiants renseignés</th>
+              <th scope="col" style="width:150px">Statut</th>
+              <th scope="col" style="width:230px">Actions</th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <section class="controls-block hist" style="margin-top:16px" aria-labelledby="histT">
+        <h2 id="histT">Historique des versions</h2>
+        <p class="tabs-note">Les 30 dernières versions sont conservées. Restaurer une version crée une nouvelle version, rien n’est perdu.</p>
+        <ul id="hist" style="padding:0"></ul>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span>LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/assets/collab-core.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const API = '/.netlify/functions/admin-chercheurs';
+    const IDS = [['idref','IdRef'],['orcid','ORCID'],['idhal','IdHAL'],['hal','HAL'],['scholar','Scholar'],['cairn','Cairn']];
+    let SAVED = [], DRAFT = [], BASE = null, FROM_BACKUP = false, HIST = [], EDIT = -1, BUSY = false;
+
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg'); el.className = kind || 'info'; el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
+    }
+    function showAuthUI(user){
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged; $('app').hidden = !logged;
+    }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; e.data = data; return e;
+    }
+    async function api(body){
+      const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (!user) throw failure(401);
+      const token = await user.jwt();
+      const opts = { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' };
+      if (body) { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      let r; try { r = await fetch(API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
+      return data;
+    }
+    function problem(e){
+      console.error(e); setMsg(e.message, 'error');
+      if (e.status === 401) openLogin();
+      if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+    }
+
+    const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('fr-FR', { timeZone:'Europe/Paris', dateStyle:'short', timeStyle:'short' }); };
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    const sig = (e) => JSON.stringify(e);
+    const emptyEntry = () => ({ nom:'', idref:'', orcid:'', idhal:'', hal:'', scholar:'', cairn:'', actif:true, depart:'', variantes:[] });
+    const isDirty = () => sig(SAVED) !== sig(DRAFT);
+
+    function setData(d){
+      FROM_BACKUP = !!d.fromBackup; BASE = d.current ? d.current.key : null;
+      SAVED = clone(d.list || []); DRAFT = clone(SAVED); HIST = d.history || [];
+      render(); renderHist();
+    }
+    function savedEntry(nom){ return SAVED.find(c => c.nom === nom); }
+
+    function render(){
+      const q = CollabCore.norm($('fSearch').value), st = $('fState').value;
+      const idxs = DRAFT.map((c, i) => i).filter(i => {
+        const c = DRAFT[i];
+        if (st === 'actif' && c.actif === false) return false;
+        if (st === 'archive' && c.actif !== false) return false;
+        if (!q) return true;
+        return CollabCore.norm([c.nom].concat(c.variantes || [], IDS.map(([k]) => c[k])).join(' ')).includes(q);
+      }).sort((a, b) => DRAFT[a].nom.localeCompare(DRAFT[b].nom, 'fr'));
+      $('rows').innerHTML = idxs.length ? idxs.map(i => {
+        const c = DRAFT[i], was = savedEntry(c.nom), dirty = !was || sig(was) !== sig(c), off = c.actif === false;
+        const chips = IDS.filter(([k]) => c[k]).map(([k, l]) => `<span class="chip">${l}</span>`).join('');
+        return `<tr class="${dirty ? 'dirty' : ''}">
+          <td class="td-title" data-label="Nom"><div class="title">${escapeHtml(c.nom)}</div>${(c.variantes || []).length ? `<div class="mini">Aussi : ${escapeHtml(c.variantes.join(' ; '))}</div>` : ''}${dirty ? '<div class="mini">Modifié, non enregistré</div>' : ''}</td>
+          <td data-label="Identifiants"><div class="ids">${chips || '<span class="mini">aucun</span>'}</div></td>
+          <td data-label="Statut"><span class="tag ${off ? 'off' : 'ok'}">${off ? 'Archivé' + (c.depart ? ' (' + escapeHtml(c.depart) + ')' : '') : 'Actif'}</span></td>
+          <td data-label="Actions"><div class="actions">
+            <button type="button" class="ghost rowbtn" data-edit="${i}" aria-label="Modifier ${escapeHtml(c.nom)}">Modifier</button>
+            <button type="button" class="ghost rowbtn" data-toggle="${i}" aria-label="${off ? 'Réactiver' : 'Archiver'} ${escapeHtml(c.nom)}">${off ? 'Réactiver' : 'Archiver'}</button>
+          </div></td></tr>`;
+      }).join('') : '<tr><td colspan="4" class="muted">Aucun chercheur pour ces critères.</td></tr>';
+      const act = DRAFT.filter(c => c.actif !== false).length;
+      $('info').textContent = DRAFT.length + ' chercheur(s) : ' + act + ' actif(s), ' + (DRAFT.length - act) + ' archivé(s).';
+      const b = $('banner');
+      if (FROM_BACKUP) { b.hidden = false; b.className = 'banner'; b.textContent = 'Aucune version n’est encore enregistrée : la liste affichée est celle du site (liste de secours). Cliquez sur « Initialiser à partir de la liste actuelle » pour la prendre comme point de départ, puis modifiez-la.'; }
+      else b.hidden = true;
+      $('initBtn').hidden = !FROM_BACKUP;
+      const dirty = isDirty();
+      $('pending').hidden = !dirty;
+      if (dirty) $('pendingTxt').textContent = 'Modifications non enregistrées : ' + summarize();
+      $('add').disabled = $('save').disabled = BUSY;
+    }
+    function summarize(){
+      const s = new Set(SAVED.map(c => c.nom)), d = new Set(DRAFT.map(c => c.nom));
+      const add = DRAFT.filter(c => !s.has(c.nom)).length, rem = SAVED.filter(c => !d.has(c.nom)).length;
+      const mod = DRAFT.filter(c => s.has(c.nom) && sig(savedEntry(c.nom)) !== sig(c)).length;
+      return [add && add + ' ajout(s)', mod && mod + ' fiche(s) modifiée(s)', rem && rem + ' retrait(s)'].filter(Boolean).join(', ') || 'modifications';
+    }
+    function renderHist(){
+      $('hist').innerHTML = HIST.length ? HIST.map((h, i) => `<li>
+        <span><strong>${escapeHtml(fmtDate(h.at))}</strong> · ${escapeHtml(h.by || '—')}<span class="dnote">${escapeHtml(h.summary || '')}${h.note ? ' — ' + escapeHtml(h.note) : ''}</span></span>
+        ${i === 0 && !FROM_BACKUP ? '<span class="tag ok">Version en cours</span>' : `<button type="button" class="ghost rowbtn" data-restore="${escapeHtml(h.key)}" aria-label="Restaurer la version du ${escapeHtml(fmtDate(h.at))}">Restaurer</button>`}</li>`).join('')
+        : '<li class="muted">Aucune version enregistrée pour le moment.</li>';
+    }
+
+    /* ── éditeur ─────────────────────────────────────────────── */
+    const FIELDS = ['nom','idref','orcid','idhal','hal','scholar','cairn','depart'];
+    function openEditor(i){
+      EDIT = i; const c = i >= 0 ? DRAFT[i] : emptyEntry();
+      $('edTitle').textContent = i >= 0 ? 'Modifier ' + c.nom : 'Ajouter un chercheur';
+      FIELDS.forEach(k => { $('f_' + k).value = c[k] || ''; });
+      $('f_variantes').value = (c.variantes || []).join('\n'); $('f_actif').checked = c.actif !== false;
+      $('edErrs').hidden = $('edWarns').hidden = true;
+      $('editor').hidden = false; $('edTitle').focus(); $('editor').scrollIntoView({ block:'nearest' });
+    }
+    function closeEditor(focusEl){ $('editor').hidden = true; EDIT = -1; if (focusEl) focusEl.focus(); }
+    function readForm(){
+      const e = { actif: $('f_actif').checked };
+      FIELDS.forEach(k => { e[k] = $('f_' + k).value.trim(); });
+      e.variantes = $('f_variantes').value.split('\n').map(s => s.trim()).filter(Boolean);
+      return e;
+    }
+    // Une signature abrégée (« K. Said ») d'une personne serait-elle aussi attribuée à l'autre ?
+    function collisions(entry){
+      const forms = (c) => [c.nom].concat(c.variantes || []);
+      const sigs = (name) => { const w = CollabCore.norm(name).split(' ').filter(Boolean), out = [];
+        for (let k = 1; k < w.length; k++) out.push({ firstName: w[0][0], lastName: w.slice(k).join(' ') }); return out; };
+      const hit = (from, to) => forms(from).some(n => sigs(n).some(c => CollabCore.matchCreator(c, forms(to).map(x => CollabCore.norm(x).split(' ')).filter(a => a.length)).ids.length));
+      return DRAFT.filter((o, i) => i !== EDIT && (hit(entry, o) || hit(o, entry))).map(o => o.nom);
+    }
+    async function validateEditor(ev){
+      ev.preventDefault(); if (BUSY) return;
+      const e = readForm(), test = clone(DRAFT);
+      if (EDIT >= 0) test[EDIT] = e; else test.push(e);
+      BUSY = true; $('edOk').disabled = true; $('edErrs').hidden = true;
+      try {
+        const r = await api({ action:'check', base: BASE, list: test });
+        const norm = EDIT >= 0 ? r.list[EDIT] : r.list[r.list.length - 1];
+        const warn = collisions(norm);
+        if (warn.length && !$('edWarns').dataset.ok) {
+          $('edWarns').innerHTML = '<strong>Attention, risque de confusion de signatures.</strong> Une signature abrégée (par exemple « K. Nom ») pourrait correspondre aussi à : ' + warn.map(escapeHtml).join(', ') + '. Dans ce cas, la signature n’est attribuée à personne (et signalée dans Contrôle). Cliquez de nouveau sur « Valider la fiche » pour confirmer.';
+          $('edWarns').hidden = false; $('edWarns').dataset.ok = '1'; return;
+        }
+        delete $('edWarns').dataset.ok; DRAFT = r.list; closeEditor($('add')); render();
+        setMsg('Fiche validée. Cliquez sur « Enregistrer » pour publier la liste.', 'ok');
+      } catch (er) {
+        if (er.status === 422 && er.data && er.data.errors) { $('edErrs').innerHTML = '<ul>' + er.data.errors.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'; $('edErrs').hidden = false; }
+        else problem(er);
+      } finally { BUSY = false; $('edOk').disabled = false; render(); }
+    }
+
+    async function persist(body, okMsg){
+      if (BUSY) return; BUSY = true; render(); setMsg('');
+      try {
+        const r = await api(Object.assign({ base: BASE }, body));
+        setMsg(okMsg + (r.version && r.version.summary ? ' (' + r.version.summary + ')' : ''), 'ok');
+        await reload(true);
+      } catch (e) {
+        if (e.status === 409) { setMsg(e.message, 'error'); } else if (e.status === 422 && e.data && e.data.errors) setMsg(e.data.errors.join(' · '), 'error'); else problem(e);
+      } finally { BUSY = false; render(); }
+    }
+    async function reload(keepMsg){
+      try { const d = await api(); setData(d); if (!keepMsg) setMsg(''); } catch (e) { problem(e); }
+    }
+    function exportJson(){
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(DRAFT, null, 2) + '\n'], { type:'application/json' }));
+      a.download = 'chercheurs-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+
+    $('rows').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.edit != null) openEditor(+b.dataset.edit);
+      else if (b.dataset.toggle != null) {
+        const c = DRAFT[+b.dataset.toggle];
+        if (c.actif === false) { c.actif = true; c.depart = ''; }
+        else {
+          if (!confirm('Archiver ' + c.nom + ' ?\n\nCette personne restera reconnue comme membre du laboratoire dans les calculs, mais n’apparaîtra plus dans les menus de saisie ni dans les recherches HAL / OpenAlex.')) return;
+          c.actif = false; c.depart = c.depart || String(new Date().getFullYear());
+        }
+        render();
+      }
+    });
+    $('hist').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-restore]'); if (!b) return;
+      if (isDirty() && !confirm('Les modifications non enregistrées seront perdues. Continuer ?')) return;
+      if (!confirm('Restaurer cette version de la liste ?')) return;
+      persist({ action:'restore', key: b.dataset.restore }, 'Version restaurée.');
+    });
+    $('add').addEventListener('click', () => openEditor(-1));
+    $('edForm').addEventListener('submit', validateEditor);
+    $('edForm').addEventListener('input', () => { delete $('edWarns').dataset.ok; });
+    $('edCancel').addEventListener('click', () => { delete $('edWarns').dataset.ok; closeEditor($('add')); });
+    $('save').addEventListener('click', () => persist({ action:'save', list: DRAFT, note: $('note').value.trim() }, 'Liste enregistrée.').then(() => { $('note').value = ''; }));
+    $('discard').addEventListener('click', () => { if (confirm('Abandonner les modifications non enregistrées ?')) { DRAFT = clone(SAVED); render(); } });
+    $('initBtn').addEventListener('click', () => persist({ action:'init' }, 'Liste initialisée.'));
+    $('exportJson').addEventListener('click', exportJson);
+    $('fSearch').addEventListener('input', render); $('fState').addEventListener('change', render);
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
+    window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+    if (window.netlifyIdentity){
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); reload(); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); SAVED = DRAFT = []; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.init();
+    } else {
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    }
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

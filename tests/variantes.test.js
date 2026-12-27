@@ -1,0 +1,47 @@
+// Anciens noms (variantes) et membres archivés dans la reconnaissance des signatures.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const CC = require("../assets/collab-core.js");
+
+const A = (f, l) => ({ creatorType: "author", firstName: f, lastName: l });
+const item = (key, creators, date = "2025-01-01") => ({ key, itemType: "journalArticle", title: "T" + key, date, creators });
+
+test("une signature d'ancien nom est reconnue comme le même chercheur", () => {
+  const R = [{ nom: "Marie Dupont", variantes: ["Marie Durand"] }, { nom: "Paul Martin" }];
+  const pred = CC.forResearcher(R, "Marie Dupont");
+  assert.equal(pred(A("Marie", "Durand")), true);
+  assert.equal(pred(A("Marie", "Dupont")), true);
+  assert.equal(pred(A("M.", "Durand")), true);
+  assert.equal(pred(A("Paul", "Martin")), false);
+  // sans la variante, l'ancien nom n'est pas reconnu
+  assert.equal(CC.forResearcher([{ nom: "Marie Dupont" }], "Marie Dupont")(A("Marie", "Durand")), false);
+});
+
+test("nom principal et variante du même chercheur : aucune ambiguïté", () => {
+  const R = [{ nom: "Marie Dupont", variantes: ["Marie Durand-Dupont"] }];
+  const m = CC.matchCreator(A("M.", "Dupont"), [["marie", "dupont"], ["marie", "durand", "dupont"]], [0, 0]);
+  assert.deepEqual(m.ids, [0]);
+  assert.deepEqual(m.ambiguous, []);
+  assert.equal(CC.forResearcher(R, "Marie Dupont")(A("Marie", "Durand-Dupont")), true);
+});
+
+test("une variante qui rejoint un autre chercheur rend la signature ambiguë", () => {
+  const R = [{ nom: "Marie Dupont", variantes: ["Marie Martin"] }, { nom: "Marie Martin" }];
+  const p0 = CC.forResearcher(R, "Marie Dupont"), p1 = CC.forResearcher(R, "Marie Martin");
+  assert.equal(p0(A("Marie", "Martin")), false);
+  assert.equal(p1(A("Marie", "Martin")), false);
+});
+
+test("collaborations : les membres archivés restent des membres, un ancien nom n'est pas « externe »", () => {
+  const R = [{ nom: "Marie Dupont", variantes: ["Marie Durand"] }, { nom: "Paul Martin", actif: false, depart: "2024" }, { nom: "Zoé Autre" }];
+  const items = [
+    item("1", [A("Marie", "Durand"), A("Paul", "Martin"), A("Ext", "Erne")]),
+    item("2", [A("Marie", "Dupont"), A("Ext", "Erne")]),
+  ];
+  const ex = CC.externals(items, R, { year: "", min: 2 });
+  assert.deepEqual(ex.list.map((e) => e.name), ["Ext Erne"], "seul l'auteur hors laboratoire est externe");
+  assert.equal(ex.unresolved.length, 0);
+  assert.deepEqual(ex.list[0].lab.map((l) => [l.nom, l.n]), [["Marie Dupont", 2], ["Paul Martin", 1]]);
+  const c = CC.compute(items, R, {});
+  assert.ok(JSON.stringify(c).includes("Paul Martin"), "archivé encore reconnu dans le réseau");
+});

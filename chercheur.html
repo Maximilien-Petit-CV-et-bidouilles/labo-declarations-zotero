@@ -771,7 +771,7 @@
         (missing.length ? '<h3>Absentes de Zotero</h3><ul>' + missing.map(row).join('') + '</ul>' : '');
     }
 
-    [...CHERCHEURS].sort((a,b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom)));
+    [...CHERCHEURS].sort((a,b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom + (c.actif === false ? ' (ancien membre)' : ''), c.nom)));
     $('who').addEventListener('change', e => { if (e.target.value) location.search = '?nom=' + encodeURIComponent(e.target.value); });
     const chosen = CHERCHEURS.find(c => c.nom === new URLSearchParams(location.search).get('nom'));
     if (chosen) { $('who').value = chosen.nom; show(chosen); }

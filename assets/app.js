@@ -163,7 +163,7 @@
   });
 
   // Membres du laboratoire (liste chercheurs.js) : ajout rapide + déclarant
-  const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).map((c) => c.nom).filter(Boolean)
+  const LAB = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).filter((c) => c.actif !== false).map((c) => c.nom).filter(Boolean)
     .sort((a, b) => a.localeCompare(b, 'fr'));
   const labSelect = $('lab-author');
   const decl = $('declarant');
