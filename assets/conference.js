@@ -227,7 +227,8 @@
     if (!e) { carbonOut.textContent = 'Lieu non reconnu : pas d’estimation.'; return; }
     const F = CarbonCore.format, who = e.persons > 1 ? e.persons + ' personnes' : '1 personne';
     let t;
-    if (e.mode === 'aucun') t = 'Participation à distance : aucune émission de déplacement.';
+    if (e.impossible) t = 'Trajet de ' + e.km.toLocaleString('fr-FR') + '\u202fkm : ' + ({ train: 'le train', voiture: 'la voiture', commun: 'le bus ou l’autocar' }[e.mode] || 'ce mode') + ' n’est pas envisageable pour cette destination. Choisissez l’avion, ou « Je ne sais pas encore ».';
+    else if (e.mode === 'aucun') t = 'Participation à distance : aucune émission de déplacement.';
     else {
       const trip = 'Trajet Guyancourt → ' + (e.approx ? e.place.replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : val('city')) + ' : environ ' + e.km.toLocaleString('fr-FR') + '\u202fkm à vol d’oiseau. ';
       if (e.range) t = trip + 'Estimation aller-retour pour ' + who + ' : entre ' + F(e.kg) + ' (' + modeLabel(e.minMode) + ') et ' + F(e.kgMax) + ' (' + modeLabel(e.maxMode) + '). Choisissez le mode de transport pour affiner.';

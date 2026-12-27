@@ -98,6 +98,10 @@
     return out;
   }
 
+  // Train, voiture et autocar ne sont proposés que pour un pays relié par voie terrestre à la France (liste RAIL) et pas trop lointain :
+  // pas de train à travers l'océan, ni vers un autre continent.
+  const landOk = (km, country) => RAIL.has(String(country || '').toUpperCase()) && km <= 3000;
+
   function suggestMode(km, country) {
     const cc = String(country || '').toUpperCase();
     if (km < 80) return 'commun';
@@ -114,6 +118,9 @@
     const km = Math.round(haversine(ORIGIN, to));
     let mode = MODES[p.mode] ? p.mode : 'inconnu';
     const base = { km, persons, approx: to.approx, place: to.name, suggested: suggestMode(km, p.country) };
+    if (['train', 'voiture', 'commun'].includes(mode) && !landOk(km, p.country)) {
+      return Object.assign(base, { mode, kg: 0, kgMax: 0, range: false, impossible: true });
+    }
     if (mode === 'aucun') return Object.assign(base, { mode, kg: 0, kgMax: 0, range: false });
     if (mode === 'inconnu') {
       const ms = plausible(km, p.country).map((m) => ({ m, v: kgFor(m, km, persons, p.country) })).sort((a, b) => a.v - b.v);
@@ -134,7 +141,7 @@
 
   // Valeurs enregistrées dans le bloc [DLAB] (entiers, jamais de saisie libre)
   function dlabLines(e) {
-    if (!e) return [];
+    if (!e || e.impossible) return [];
     const l = ['carbon_mode: ' + e.mode, 'carbon_km: ' + e.km, 'carbon_persons: ' + e.persons, 'carbon_kg: ' + Math.round(e.kg)];
     if (e.range) l.push('carbon_kg_max: ' + Math.round(e.kgMax));
     if (e.approx) l.push('carbon_approx: yes');

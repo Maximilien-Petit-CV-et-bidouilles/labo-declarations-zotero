@@ -82,3 +82,15 @@ test("cohérence avec GES 1point5 : avion +95 km, facteurs de train par cas, voi
     assert.ok(c <= a, v + " : voiture " + c + " <= avion " + a);
   }
 });
+
+test("pas de train, voiture ni autocar au-delà de l'océan ou hors des pays reliés par voie terrestre", () => {
+  for (const m of ["train", "voiture", "commun"]) {
+    const e = est("US", "New York", m);
+    assert.equal(e.impossible, true, m);
+    assert.deepEqual(C.dlabLines(e), []);
+  }
+  assert.equal(est("JP", "Tokyo", "train").impossible, true);
+  assert.equal(est("DE", "Berlin", "train").impossible, undefined);
+  assert.ok(est("US", "New York", "avion").kg > 1500);
+  assert.equal(est("US", "New York", "inconnu").range, false);
+});
