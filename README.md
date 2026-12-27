@@ -1,72 +1,217 @@
 # LAREQUOI — Déclaration et suivi des publications
 
-Site statique (HTML/JS) hébergé sur Netlify, avec des fonctions serveur (Node 22, dossier `netlify/functions`) qui lisent et écrivent dans une bibliothèque Zotero. La branche `main` est la production : chaque `git push` déclenche un déploiement.
+Application web du laboratoire LAREQUOI (UVSQ / Université Paris-Saclay) pour **déclarer, suivre et valoriser** les publications et communications de ses membres. Les notices vivent dans une bibliothèque **Zotero** ; le site les lit, les complète et prépare leur dépôt dans **HAL**.
+
+- Site statique (HTML / JavaScript sans framework ni étape de build) hébergé sur **Netlify**, avec des **fonctions serveur** (Node 22) dans `netlify/functions`.
+- Aucune base de données : Zotero pour les notices, **Netlify Blobs** pour quelques données propres au site (liste des chercheurs, journal, sauvegardes, publications écartées).
+- La branche `main` est la production : chaque `git push` sur `main` déclenche un déploiement (il n'y a pas de `netlify.toml`, le dossier publié est la racine du dépôt).
+
+## Sommaire
+
+1. [Ce que fait le site](#ce-que-fait-le-site)
+2. [Pages](#pages)
+3. [Architecture](#architecture)
+4. [Données](#données)
+5. [Installation et configuration](#installation-et-configuration)
+6. [Développement et tests](#développement-et-tests)
+7. [Fonctionnalités détaillées](#fonctionnalités-détaillées)
+8. [Sécurité et vie privée](#sécurité-et-vie-privée)
+9. [Exploitation et maintenance](#exploitation-et-maintenance)
+10. [Crédits et licences](#crédits-et-licences)
+
+## Ce que fait le site
+
+| Pour qui | Quoi |
+|---|---|
+| Les chercheurs (sans connexion) | Déclarer une publication ou une communication, importer un lot de notices (CSV, BibTeX, identifiants HAL), générer leur CV, consulter leur fiche et le suivi HAL / Communication, vérifier la qualité des notices avant dépôt, explorer les collaborations (internes et externes) |
+| L'administration du laboratoire (connexion) | Marquer les demandes HAL / Communication comme traitées, repérer les publications absentes de Zotero, gérer la liste des chercheurs, consulter le journal des actions, télécharger les sauvegardes |
+
+Le formulaire de déclaration reste **volontairement libre d'accès** (pas de compte à créer) ; des garde-fous limitent les abus (voir [Sécurité](#sécurité-et-vie-privée)).
 
 ## Pages
 
 | Page | Rôle | Accès |
 |---|---|---|
 | `index.html` | Accueil : intention du site, fonctionnalités par profil, fonctionnement, questions fréquentes | libre |
-| `publication.html` | Déclarer une publication (livre, chapitre, article) | libre |
-| `conference.html` | Déclarer une communication (champs X2HAL) | libre |
+| `publication.html` | Déclarer une publication (livre, chapitre, article), avec DOI Crossref, détection de doublons, aide au dépôt (politique de l'éditeur) | libre |
+| `conference.html` | Déclarer une communication (champs X2HAL), estimation carbone du déplacement | libre |
 | `import.html` | Import par lot CSV / BibTeX / identifiants HAL | libre |
-| `cv.html` | Générer un CV d'un chercheur | libre |
-| `suivi.html`, `chercheur.html` | Suivi HAL et Communication, fiche par chercheur | libre (données publiques) |
-| `collaborations.html` | Réseau des collaborations | libre |
-| `controle.html` | Contrôle qualité avant dépôt HAL | libre |
-| `admin.html` | Marquer les demandes « traitées », sauvegarde | connexion (Netlify Identity) |
-| `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero (proposition, jamais d'écriture automatique) ; mémoire des « écartées » dans Netlify Blobs | connexion (Netlify Identity) |
-| `admin-chercheurs.html` | Gestion de la liste des chercheurs : ajout, modification des identifiants (IdRef, ORCID, IdHAL, HAL, Google Scholar, Cairn), anciens noms, archivage des départs, historique des versions et restauration, export JSON | connexion (Netlify Identity), compte autorisé par `ADMIN_EMAILS` |
-| `admin-journal.html` | Journal des actions du back-office (qui a traité, écarté, sauvegardé quoi et quand), export CSV ; stocké dans Netlify Blobs, conservation illimitée | connexion (Netlify Identity) |
-| `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales (brouillons à valider) | libre |
+| `cv.html` | Générer le CV d'un chercheur (export Word) | libre |
+| `suivi.html`, `chercheur.html` | Suivi HAL et Communication, classement FNEGE, carte des communications, fiche par chercheur | libre (données publiques) |
+| `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
+| `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
+| `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
+| `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
+| `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion, compte listé dans `ADMIN_EMAILS` |
+| `admin-journal.html` | Journal des actions du back-office, export CSV | connexion |
+| `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales (brouillons à valider avec le DPO) | libre |
+| `auth.html`, `404.html` | Retour de connexion Netlify Identity, page d'erreur | libre |
 
-## Variables d'environnement (Netlify)
+« Connexion » = Netlify Identity (invitation uniquement). Les pages d'administration sont servies en `no-store` et `noindex` (voir `_headers`).
+
+## Architecture
+
+```
+navigateur ──► pages HTML + assets/*.js        (calculs purs côté client : collaborations, DDRS, axes, carbone…)
+     │
+     └──────► /.netlify/functions/*            (Node 22, CommonJS)
+                  ├─► Zotero API   (lecture / écriture des notices)
+                  ├─► HAL, OpenAlex, Crossref, Open Policy Finder (lecture)
+                  └─► Netlify Blobs (journal, sauvegardes, chercheurs, publications écartées, budget d'écriture)
+```
+
+### Dossiers et fichiers
+
+| Chemin | Contenu |
+|---|---|
+| `*.html` | Les pages (style et script propres à chaque page, plus les fichiers communs ci-dessous) |
+| `assets/site.css`, `assets/page.css`, `assets/site.js` | Style et comportements communs (bandeau, menu, pied de page) |
+| `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js et docx hébergés localement : aucune requête vers un CDN |
+| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS dans les titres), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `hal-todo-core` |
+| `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js` | Scripts des formulaires et pages |
+| `assets/carbon-villes.json`, `assets/fnege.json` | Données (villes GeoNames, classement FNEGE) |
+| `chercheurs.js` | Liste de secours des chercheurs (remplacée à l'exécution, voir plus bas) |
+| `hal-status.js`, `controle-qualite.js`, `depot-aide.js`, `hal-bibtex.js` | Modules partagés : statut HAL des notices, contrôle qualité, aide au dépôt, export BibTeX pour X2HAL |
+| `netlify/functions/` | Fonctions serveur (tableau ci-dessous) |
+| `netlify/functions/lib/` | Bibliothèques communes : `guard.js` (anti-abus, réponses JSON, origine), `auth.js` (authentification, `ADMIN_EMAILS`), `journal.js`, `blobstore.js`, `budget.js` (budget d'écriture), `zotero-item.js` (construction des notices, `sanitizeExtra`), `zotero-all.js` (lecture paginée), `dlab.js` (bloc `[DLAB]`), `chercheurs.js` + `chercheurs-seed.json` |
+| `tests/` | Tests automatisés (`npm test`) |
+| `_headers`, `_redirects`, `robots.txt` | En-têtes de sécurité et de cache, redirections, robots |
+
+### Fonctions serveur
+
+| Fonction | Accès | Rôle |
+|---|---|---|
+| `zotero-create-item` | libre, garde-fous | Crée une notice (publication ou communication) |
+| `zotero-import-items` | libre, garde-fous | Import par lot (20 notices au plus) |
+| `check-doublon` | libre | Cherche des notices ressemblantes avant création |
+| `public-suivi` | libre | Notices en JSON pour Suivi, Collaborations, CV, Contrôle (sans exposer la clé Zotero) |
+| `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
+| `sherpa-check` | libre | Politique de l'éditeur (Open Policy Finder) |
+| `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
+| `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
+| `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
+| `admin-chercheurs` | administrateur | Gestion de la liste des chercheurs |
+| `admin-journal`, `admin-backup` | connexion | Journal ; sauvegarde complète téléchargeable |
+| `backup-auto.mjs` | planifiée | Sauvegarde quotidienne |
+
+## Données
+
+### Zotero
+
+Types de notices gérés : `journalArticle`, `book`, `bookSection`, `conferencePaper`. Les écritures utilisent `If-Unmodified-Since-Version` : un conflit renvoie une erreur 409 et la page recharge la liste.
+
+Le champ **Extra** de Zotero porte, en plus du texte libre :
+
+- une ligne `Declarant:` (nom du déclarant, choisi dans la liste ou saisi librement ; **aucune adresse e-mail n'est enregistrée** ; non exposée par la page Suivi) ;
+- un bloc `[DLAB]…[/DLAB]` géré par `lib/dlab.js` : demandes (`hal_create`, `comms_publish`), traitement (`hal_done`, `comms_done`, dates), `hal_id`, `comms_link`, `axes`, `ddrs`, et les lignes `carbon_*` pour les communications. Le serveur ne touche qu'aux lignes concernées et conserve le reste tel quel ; `sanitizeExtra` valide ce qui arrive du navigateur.
+
+### Netlify Blobs
+
+| Magasin | Contenu | Conservation |
+|---|---|---|
+| `journal` | Journal des actions du back-office | illimitée |
+| `backups` | Sauvegardes automatiques `zotero-AAAA-MM-JJ.json.gz` | 30 dernières |
+| `chercheurs` | Versions de la liste des chercheurs | 30 dernières |
+| `write-budget` | Compteurs du budget d'écriture (anti-abus) | courte |
+| publications écartées | Mémoire de la page « Publications à examiner » (clé `i/<identifiant>`) | illimitée |
+
+Dans ce mode de fonctions, une écriture peut mettre jusqu'à environ une minute à être visible en lecture. Chaque donnée est donc un enregistrement distinct : on ne lit jamais « puis réécrit » un fichier partagé.
+
+## Installation et configuration
+
+### Variables d'environnement (Netlify)
 
 | Variable | Rôle |
 |---|---|
 | `ZOTERO_API_KEY`, `ZOTERO_LIBRARY_TYPE`, `ZOTERO_LIBRARY_ID` | accès à la bibliothèque Zotero |
 | `HAL_COLLECTION` | collection HAL du laboratoire |
-| `OPF_API_KEY` | clé Open Policy Finder (ex-Sherpa) |
-| `ADMIN_EMAILS` | **obligatoire** : adresses autorisées sur le back-office (séparées par des virgules). Sans elle, le back-office est fermé à tout le monde |
-| `OPENALEX_MAILTO` | optionnelle : adresse de contact transmise à OpenAlex (accès « poli »). Sans elle, la requête est envoyée sans adresse |
+| `OPF_API_KEY` | clé Open Policy Finder (ex-Sherpa Romeo) ; l'ancien nom `SHERPA_API_KEY` est accepté |
+| `ADMIN_EMAILS` | **obligatoire** : adresses autorisées sur le back-office, séparées par des virgules. Sans elle, le back-office est fermé à tout le monde |
+| `OPENALEX_MAILTO` | facultative : adresse de contact transmise à OpenAlex (accès « poli ») |
 
-Ne jamais enregistrer ces valeurs dans le dépôt.
+**Ne jamais enregistrer ces valeurs dans le dépôt.**
 
-## Points d'attention
+### Mise en place sur Netlify
 
-- Le back-office repose sur Netlify Identity : vérifier « Invite only » (Project configuration → Identity → Registration preferences). Le module `netlify-identity-widget` est déprécié par Netlify ; une migration vers `@netlify/identity` est à prévoir.
-- Le champ Extra de Zotero contient le bloc `[DLAB]…[/DLAB]` (demandes, axes, dates de traitement) et la ligne `Declarant:` (nom du déclarant, choisi dans la liste ou saisi librement ; aucune adresse e-mail n'est enregistrée ; non exposé par la page Suivi).
-- Les écritures Zotero utilisent `If-Unmodified-Since-Version` : un conflit renvoie une erreur 409 et la page recharge la liste.
-- En-têtes de sécurité : voir `_headers`. La politique CSP est en mode « report-only » : vérifier la console du navigateur (page Admin, connexion) avant de passer à `Content-Security-Policy`.
-- La page Admin permet de télécharger une sauvegarde JSON de toute la bibliothèque. À faire régulièrement.
+1. Relier le dépôt GitHub à un projet Netlify (branche de production `main`, aucune commande de build, dossier publié = racine).
+2. Renseigner les variables ci-dessus.
+3. Activer **Netlify Identity** et vérifier « Invite only » (Project configuration → Identity → Registration preferences) ; inviter les administrateurs.
+4. Garder la bibliothèque Zotero en **privée** : seules les fonctions y accèdent, avec la clé serveur.
+5. Ouvrir `admin-chercheurs.html`, se connecter et cliquer sur « Initialiser à partir de la liste actuelle ».
 
-## Organisation du code
+## Développement et tests
 
-- `assets/site.css`, `assets/site.js` : style et comportements communs (bandeau, menu, pied de page).
-- `assets/fonts*`, `assets/vendor/` : polices et bibliothèques hébergées localement (aucune requête vers un CDN).
-- `netlify/functions/lib/` : garde-fous (`guard.js`), authentification (`auth.js`).
+```bash
+npm install     # une seule dépendance : @netlify/blobs
+npm test        # node --test tests/*.test.js
+```
 
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`.
 
-## Sauvegarde automatique
+Pour essayer le site en local, servir le dossier avec n'importe quel serveur statique ; les fonctions demandent l'environnement Netlify (CLI Netlify, `netlify dev`) et des variables d'environnement. En pratique, tester avec des données simulées et ne vérifier avec les vrais services qu'après déploiement.
 
-`netlify/functions/backup-auto.mjs` est une tâche planifiée Netlify (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Netlify Blobs (magasin `backups`, fichier compressé `zotero-AAAA-MM-JJ.json.gz`), garde les 30 plus récentes et écrit une ligne dans le journal des actions (action « backup », réussie ou en échec). Les administrateurs téléchargent les fichiers depuis le back-office (liste « Sauvegardes automatiques »).
+**Pratique de travail conseillée** : prépare, teste, commit en local, puis `git push` vers `main` seulement quand on est prêt à publier ; après le push, vérifier dans Netlify que le déploiement est « Published » et sans message d'erreur.
 
-## Estimation carbone du déplacement (formulaire Conférence)
+## Fonctionnalités détaillées
 
-Le formulaire propose, à titre indicatif et facultatif, un ordre de grandeur des émissions du déplacement. Le calcul se fait dans le navigateur (`assets/carbon-core.js`), sans appel externe : distance à vol d'oiseau entre Guyancourt et la ville de la manifestation (coordonnées dans `assets/carbon-villes.json`, extrait de GeoNames, licence CC BY 4.0, villes de 30 000 habitants et plus, 10 000 pour la France ; ville inconnue = capitale du pays, signalée), aller-retour, fois un facteur d'émission par passager-kilomètre, avec les choix de GES 1point5 : avion = distance + 95 km ; train, voiture et autocar = distance majorée de 20 % (hypothèse de ce site). Si le mode est « Je ne sais pas encore », une fourchette est affichée entre les modes plausibles.
+### Reconnaissance des signatures (`assets/collab-core.js`)
 
-- **Facteurs** (`FACTORS` dans `assets/carbon-core.js`, g CO2e par passager.km) : avion avec traînées 258 (distance + 95 km jusqu'à 1 000 km), 187 (jusqu'à 3 500 km), 152 (au-delà) ; train 18 (France, moins de 200 km), 3 (France, TGV, 200 km et plus), 16 (trajet mixte France / étranger) ; voiture 233 par véhicule, un véhicule par voyageur ; autocar 33. Sources : « Récapitulatif des choix effectués concernant les facteurs d'émission » de GES 1point5 (juin 2021) pour le train et la règle des 95 km ; Base Empreinte de l'ADEME telle que reprise par Labos 1point5 pour l'avion (avec traînées) et la voiture. GES 1point5 ne précise pas de majoration de distance pour la route ni la voie ferrée : les 20 % sont une hypothèse de ce site. **À revérifier une fois par an.**
-- **Enregistrement** : lignes `carbon_mode`, `carbon_km`, `carbon_persons`, `carbon_kg` (et `carbon_kg_max`, `carbon_approx`) dans le bloc `[DLAB]` du champ Extra, validées côté serveur (`sanitizeExtra` : entiers bornés, modes connus). Le lieu de départ n'est pas stocké.
-- **Régénérer le fichier de villes** : `npm i all-the-cities countries-list` dans un dossier temporaire, puis un script qui garde les villes de 30 000 habitants ou plus (clé : nom normalisé sans accents, latitude, longitude à 2 décimales) et la capitale de chaque pays.
+Un seul algorithme pour tout le site. Une signature Zotero est comparée à **tous** les chercheurs : nom de famille complet (éventuellement composé) et prénom (complet = sûr, initiale = faible). Une signature qui pourrait désigner deux personnes (par exemple « K. Said ») n'est attribuée à personne et est signalée (page Contrôle). Les anciens noms (`variantes`) d'un chercheur lui sont rattachés.
+
+### Collaborations
+
+Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (auteurs hors laboratoire, à partir de 2 publications communes, seuil réglable, export CSV neutralisé contre l'injection de formules). Les anciens membres, archivés dans la liste des chercheurs, ne sont jamais comptés comme externes.
+
+### Liste des chercheurs (gestion depuis le back-office)
+
+- **Fonctionnement** : les pages chargent `/chercheurs.js` (variable globale `CHERCHEURS`). Une règle de `_redirects` (`/chercheurs.js  /.netlify/functions/chercheurs-js  200!`, le `!` forçant la règle au-dessus du fichier statique) sert la liste enregistrée depuis `admin-chercheurs.html`, avec un cache d'environ 60 s.
+- **Stockage** : magasin Blobs `chercheurs`, une clé par version (`v/<horodatage>-<id>`), 30 versions conservées, restaurables. Chaque enregistrement, initialisation ou restauration est écrit dans le journal. Deux administrateurs ne peuvent pas s'écraser : si une version plus récente existe, l'enregistrement est refusé (conflit).
+- **Liste de secours** : `chercheurs.js` (racine) et `netlify/functions/lib/chercheurs-seed.json` servent de point de départ et de repli si le stockage est indisponible. Après des changements importants, exporter la liste en JSON depuis la page et reporter le contenu dans ces deux fichiers.
+- **Fiche** : nom complet, IdRef, ORCID (clé de contrôle vérifiée), IdHAL, page HAL, Google Scholar, Cairn, actif / archivé avec année de départ, jusqu'à 5 anciens noms. Seuls des liens `https` vers les domaines attendus sont acceptés.
+- **Membres archivés** : toujours reconnus comme membres dans les calculs, mais absents des menus de saisie (publication, conférence, import) et des recherches HAL / OpenAlex ; signalés « (ancien membre) » dans CV et fiche chercheur.
+
+### Estimation carbone du déplacement (formulaire Conférence)
+
+Estimation indicative et facultative, calculée dans le navigateur (`assets/carbon-core.js`), sans appel externe : distance à vol d'oiseau entre Guyancourt et la ville de la manifestation (`assets/carbon-villes.json`, extrait de GeoNames, villes de 30 000 habitants et plus, 10 000 pour la France ; ville inconnue = capitale du pays, signalée), aller-retour, fois un facteur d'émission par passager-kilomètre. Le mode « Je ne sais pas encore » donne une fourchette. Train, voiture et autocar ne sont pas calculés vers une destination hors voie terrestre.
+
+- **Facteurs** (`FACTORS`, g CO2e par passager.km) : avion avec traînées 258 (distance + 95 km, jusqu'à 1 000 km), 187 (jusqu'à 3 500 km), 152 (au-delà) ; train 18 (France, moins de 200 km), 3 (France, 200 km et plus), 16 (trajet mixte France / étranger) ; voiture 233 par véhicule, un véhicule par voyageur ; autocar 33. Sources : « Récapitulatif des choix effectués concernant les facteurs d'émission » de GES 1point5 (juin 2021) et Base Empreinte de l'ADEME telle que reprise par Labos 1point5. La majoration de 20 % de la distance pour la route et le rail est une hypothèse de ce site. **À revérifier une fois par an.**
+- **Enregistrement** : lignes `carbon_*` dans le bloc `[DLAB]` (validées par `sanitizeExtra`). Le lieu de départ n'est pas stocké.
+- **Régénérer le fichier de villes** : `npm i all-the-cities countries-list` dans un dossier temporaire, puis un script qui garde les villes de 30 000 habitants ou plus (clé : nom normalisé sans accents, latitude et longitude à 2 décimales) et la capitale de chaque pays.
+
+### Sauvegarde automatique
+
+`netlify/functions/backup-auto.mjs` est une tâche planifiée (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Blobs (fichier compressé), garde les 30 plus récentes et écrit une ligne dans le journal (réussie ou en échec). Les administrateurs téléchargent les fichiers depuis `admin.html` ; un export manuel complet y est aussi disponible.
+
+### Thème DDRS et axes de recherche
+
+Le repérage du thème « développement durable et responsabilité sociétale » (`assets/ddrs-core.js`) et des axes (`assets/axes-core.js`) est une **suggestion** fondée sur les mots du titre : chaque mot repéré est affiché pour que la personne juge. Les dictionnaires s'éditent en tête de ces fichiers.
+
+## Sécurité et vie privée
+
+- **Authentification** : Netlify Identity (invitation uniquement) ; les fonctions d'administration vérifient le jeton, et `ADMIN_EMAILS` est obligatoire (le service est fermé sans elle). Le module `netlify-identity-widget` est déprécié par Netlify : une migration vers `@netlify/identity` est à prévoir.
+- **Formulaires libres** : champ piège (honeypot), jeton, requête acceptée seulement depuis le site (en-tête `Origin`), limitation du débit et budget d'écriture quotidien.
+- **En-têtes** (`_headers`) : HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, et une CSP appliquée (`object-src`, `base-uri`, `form-action`, `frame-ancestors`). La CSP complète (`default-src 'self'`…) est encore en mode **Report-Only** parce que les pages utilisent des scripts et styles intégrés (`'unsafe-inline'`) ; la rendre stricte est un chantier à part.
+- **Entrées** : tout ce qui est inséré dans une requête vers HAL, OpenAlex, Crossref ou Zotero est validé par un format strict ; les exports CSV neutralisent les formules.
+- **Données personnelles** : le site ne stocke aucune adresse e-mail dans Zotero ; le journal conserve l'adresse de l'administrateur qui a agi. Le détail figure dans `confidentialite.html` (brouillon : une quinzaine de champs « À COMPLÉTER » à renseigner avec le DPO, durées de conservation à valider).
+- **Accessibilité** : pages vérifiées avec axe-core en bureau et en mobile (375 px) ; déclaration à finaliser dans `accessibilite.html`.
+
+## Exploitation et maintenance
+
+À faire régulièrement :
+
+- **Chaque année** : revérifier les facteurs d'émission carbone ; mettre à jour `assets/fnege.json` si le classement évolue ; relire les pages légales.
+- **Après des changements importants de la liste des chercheurs** : réexporter le JSON et mettre à jour `chercheurs.js` et `chercheurs-seed.json`.
+- **Changement de personnel** : donner à une deuxième personne l'accès au dépôt GitHub et au projet Netlify ; mettre à jour `ADMIN_EMAILS` et les invitations Identity.
+- **Surveillance** : le journal des actions affiche chaque nuit une ligne « sauvegarde » ; son absence ou un échec signale un problème. Les journaux de fonctions sont consultables dans Netlify.
+
+Points connus, mis de côté volontairement : limiteur de débit réparti entre instances, factorisation du CSS / JS entre pages, retrait de `'unsafe-inline'` dans la CSP, sortie de Netlify Identity.
+
+## Crédits et licences
+
+- Coordonnées des villes : [GeoNames](https://www.geonames.org/), licence CC BY 4.0.
+- Facteurs d'émission : GES 1point5, Labos 1point5, ADEME (Base Empreinte).
+- Données bibliographiques : API Zotero, HAL, OpenAlex, Crossref, Open Policy Finder (Jisc).
+- Bibliothèques hébergées dans `assets/vendor/` : Chart.js 4.4.1, docx 8.5.0 ; polices Source Sans 3 et Playfair Display (licence OFL).
+- Logo : LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ.
 
 Tests : `npm test`.
-
-
-## Liste des chercheurs (gestion depuis le back-office)
-
-- **Fonctionnement** : les pages continuent de charger `/chercheurs.js` (même variable globale `CHERCHEURS`). Une règle de `_redirects` (`/chercheurs.js  /.netlify/functions/chercheurs-js  200!`, le `!` forçant la règle au-dessus du fichier statique) sert la liste enregistrée depuis `admin-chercheurs.html`, avec un cache d'environ 60 s. Un enregistrement est donc visible sur le site en quelques minutes au plus.
-- **Stockage** : Netlify Blobs, magasin `chercheurs`, une clé par version (`v/<horodatage>-<id>`), les 30 dernières versions sont conservées. Chaque enregistrement, initialisation ou restauration est écrit dans le journal (action « Liste des chercheurs »). Deux administrateurs ne peuvent pas s'écraser : si la liste a changé entre-temps, l'enregistrement est refusé (conflit) et la page invite à recharger.
-- **Liste de secours** : le fichier statique `chercheurs.js` du dépôt et `netlify/functions/lib/chercheurs-seed.json` servent de point de départ (« Initialiser à partir de la liste actuelle ») et de repli si le stockage est indisponible. Après des changements importants, exportez la liste en JSON depuis la page et reportez-la dans ces deux fichiers pour que le repli reste à jour.
-- **Fiche** : nom complet, IdRef, ORCID (clé de contrôle vérifiée), IdHAL, page HAL (hal.science), Google Scholar (scholar.google.*), Cairn (cairn.info), statut actif ou archivé avec année de départ, jusqu'à 5 anciens noms (`variantes`). Seuls des liens `https` vers ces domaines sont acceptés.
-- **Membres archivés** : ils restent reconnus comme membres du laboratoire dans les calculs (Collaborations, Contrôle, fiche chercheur, CV, Suivi : jamais comptés « externes »), mais n'apparaissent plus dans les menus de saisie (publication, conférence, import) ni dans les recherches HAL / OpenAlex. Les anciens noms servent à reconnaître les signatures d'avant un changement de nom ; une signature qui désigne deux personnes reste attribuée à personne et signalée.
-- **Droits** : réservé aux comptes de `ADMIN_EMAILS`. La liste elle-même est publique (comme l'était `chercheurs.js`).
