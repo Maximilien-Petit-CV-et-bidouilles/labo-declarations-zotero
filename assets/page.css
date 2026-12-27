@@ -9,7 +9,8 @@ body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg);
 main.prose { max-width: 860px; margin: 0 auto; padding: 48px 32px 40px; }
 main.prose h2 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.5rem; color: var(--ink); margin: 34px 0 10px; }
 main.prose h3 { font-size: 1rem; margin: 20px 0 6px; }
-main.prose p, main.prose li { margin-bottom: 10px; max-width: 75ch; }
+main.prose p, main.prose li { margin-bottom: 10px; }
+body.layout-narrow main.prose { max-width: 760px; }
 main.prose ul { padding-left: 22px; margin-bottom: 10px; }
 main.prose table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: .9rem; }
 main.prose th, main.prose td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
