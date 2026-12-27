@@ -567,6 +567,21 @@
     .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
     .badge.ok { background: #e6f4ea; color: #1a6b3c; } .badge.warn { background: #fff4d6; color: #7a5200; }
     .badge.dup { background: #fde8d8; color: #8a3b00; } .badge.err { background: #fbe3e6; color: var(--accent); }
+    main input[type=checkbox] { appearance: auto; -webkit-appearance: auto; padding: 0; accent-color: var(--accent); }   /* la coche doit se voir */
+    @media (max-width: 680px) {      /* une fiche par publication */
+      #rows td, #rep-rows td { display: block; border: 0; padding: 3px 12px; }
+      #rows tr, #rep-rows tr { display: block; border-bottom: 3px solid var(--rule); padding: 10px 0; }
+      .card thead { display: none; }
+      #rows td.sel { width: auto; float: left; padding-right: 4px; }
+      #rows .edit-row td { padding: 12px; }
+      .table-wrap { overflow-x: visible; }
+    }
+    .linkbtn { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+    .cv-skipped { margin: 12px 0; font-size: .85rem; } .cv-skipped ul { margin: 6px 0 6px 18px; } .cv-skipped li { margin-bottom: 4px; overflow-wrap: anywhere; }
+    .cv-skipped summary { cursor: pointer; font-weight: 600; }
+    .edit-row td { background: #faf9f7; } .edit-row .t-sub { margin-bottom: 10px; overflow-wrap: anywhere; }
+    .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; } .edit-grid .wide { grid-column: 1 / -1; }
+    .edit-grid label > span { display: block; font-size: .78rem; color: var(--muted); } .edit-grid input, .edit-grid select { width: 100%; min-width: 0; }
     .t-title { font-weight: 600; } .t-sub { color: var(--muted); font-size: .78rem; } .t-detail { font-size: .78rem; color: var(--muted); }
     .t-detail a { color: var(--accent); }
     progress { width: 100%; height: 14px; accent-color: var(--accent); margin: 10px 0; }
@@ -619,22 +634,22 @@
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Import par lot</span></p>
       <h1>Importer des <em>publications</em></h1>
-      <p class="page-desc">Pour les utilisateurs avertis : chargez un fichier CSV ou BibTeX, vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc">Collez la liste de publications de votre CV, ou chargez un fichier CSV ou BibTeX. Vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
     <!-- 1. CHARGER -->
     <section class="card" aria-labelledby="h-load">
       <div class="f-section">
-        <div class="f-section-head"><span class="f-section-num">I.</span><h2 class="f-section-title" id="h-load">Charger un fichier</h2></div>
+        <div class="f-section-head"><span class="f-section-num">I.</span><h2 class="f-section-title" id="h-load">Coller un CV ou charger un fichier</h2></div>
         <label>
-          <span>Fichier CSV ou BibTeX</span>
-          <input type="file" id="file" accept=".csv,.bib,.bibtex,.txt,text/csv,text/plain">
+          <span>Coller un CV, ou un autre contenu</span>
+          <textarea id="paste" class="paste" rows="7" aria-describedby="paste-hint" placeholder="Dupont, M. et Martin, P. (2025). Titre de l’article. Nom de la revue, 12(3), 45-67."></textarea>
         </label>
-        <p class="or">ou collez le contenu (BibTeX, CSV, ou une liste d’identifiants HAL, un par ligne) :</p>
-        <label>
-          <span class="sr-only">Contenu collé</span>
-          <textarea id="paste" class="paste" rows="4" placeholder="@article{cle, title = {…}, author = {Dupont, Marie and …}, …}"></textarea>
+        <p class="hint" id="paste-hint">Vous pouvez coller une page entière sans la nettoyer : seules les publications sont gardées. Pour les retrouver, leur titre est envoyé à HAL, et leur titre, leur année et leur premier auteur à Crossref. Ce champ accepte aussi du BibTeX, du CSV, ou des identifiants HAL (un par ligne).</p>
+        <label style="margin-top:14px">
+          <span>Ou charger un fichier CSV ou BibTeX</span>
+          <input type="file" id="file" accept=".csv,.bib,.bibtex,.txt,text/csv,text/plain">
         </label>
         <div class="row">
           <button type="button" class="btn-primary" id="analyse">Analyser</button>
@@ -642,9 +657,11 @@
           <button type="button" class="btn-secondary" id="reset">Réinitialiser</button>
         </div>
         <p id="load-status" class="status" role="status" aria-live="polite"></p>
+        <button type="button" class="btn-secondary" id="cv-skip" hidden>Passer la recherche</button>
         <details class="help">
           <summary>Formats acceptés</summary>
           <ul>
+            <li><b>Liste de publications d’un CV</b> (Word, PDF, page web) : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Comptez une à deux secondes par référence.</li>
             <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
             <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
             <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d’identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Seuls articles, ouvrages et chapitres sont repris.</li>
@@ -696,6 +713,7 @@
           <span>La liste des notices existantes n’a pas pu être lue : les doublons ne sont pas vérifiés.</span>
           <button type="button" class="btn-secondary" id="dup-retry">Relancer la vérification</button>
         </div>
+        <div id="cv-skipped" class="cv-skipped" hidden></div>
         <div class="tools">
           <button type="button" class="btn-secondary" id="sel-ready">Cocher les notices sans signalement</button>
           <button type="button" class="btn-secondary" id="sel-all">Tout cocher</button>
@@ -757,6 +775,10 @@
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/assets/import-parse.js"></script>
+  <script src="/assets/collab-core.js"></script>
+  <script src="/controle-qualite.js"></script>
+  <script src="/assets/corrections-core.js"></script>
+  <script src="/assets/cv-parse.js"></script>
   <script src="/assets/import.js"></script>
 
   <script src="/assets/site.js" defer></script>

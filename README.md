@@ -23,7 +23,7 @@ Application web du laboratoire LAREQUOI (UVSQ / Université Paris-Saclay) pour *
 
 | Pour qui | Quoi |
 |---|---|
-| Les chercheurs (sans connexion) | Déclarer une publication ou une communication, importer un lot de notices (CSV, BibTeX, identifiants HAL), générer leur CV, consulter leur fiche et le suivi HAL / Communication, vérifier la qualité des notices avant dépôt, explorer les collaborations (internes et externes) |
+| Les chercheurs (sans connexion) | Déclarer une publication ou une communication, importer un lot de notices (CV collé, CSV, BibTeX, identifiants HAL), générer leur CV, consulter leur fiche et le suivi HAL / Communication, vérifier la qualité des notices avant dépôt, explorer les collaborations (internes et externes) |
 | L'administration du laboratoire (connexion) | Marquer les demandes HAL / Communication comme traitées, repérer les publications absentes de Zotero, gérer la liste des chercheurs, compléter les champs manquants des notices, consulter le journal des actions, télécharger les sauvegardes |
 
 Le formulaire de déclaration reste **volontairement libre d'accès** (pas de compte à créer) ; des garde-fous limitent les abus (voir [Sécurité](#sécurité-et-vie-privée)).
@@ -35,7 +35,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `index.html` | Accueil : intention du site et accès aux fonctionnalités | libre |
 | `publication.html` | Déclarer une publication (livre, chapitre, article), avec DOI Crossref, détection de doublons, aide au dépôt (politique de l'éditeur) | libre |
 | `conference.html` | Déclarer une communication (champs X2HAL), estimation carbone du déplacement | libre |
-| `import.html` | Import par lot CSV / BibTeX / identifiants HAL | libre |
+| `import.html` | Import par lot : liste de publications collée d'un CV, CSV, BibTeX, identifiants HAL | libre |
 | `cv.html` | Générer le CV d'un chercheur (export Word) | libre |
 | `suivi.html`, `chercheur.html` | Suivi HAL et Communication, classement FNEGE, carte des communications, fiche par chercheur | libre (données publiques) |
 | `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
@@ -73,7 +73,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js et docx hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
 | `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS dans les titres), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
 | `assets/chart-alt.js` | Alternative textuelle des graphiques (nom accessible et tableau des valeurs) |
-| `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js` | Scripts des formulaires et pages |
+| `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js`, `cv-parse.js` | Scripts des formulaires et pages |
 | `assets/carbon-villes.json`, `assets/fnege.json` | Données (villes GeoNames, classement FNEGE) |
 | `chercheurs.js` | Liste de secours des chercheurs (remplacée à l'exécution, voir plus bas) |
 | `hal-status.js`, `controle-qualite.js`, `depot-aide.js`, `hal-bibtex.js` | Modules partagés : statut HAL des notices, contrôle qualité, aide au dépôt, export BibTeX pour X2HAL |
@@ -158,7 +158,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -177,6 +177,10 @@ Deux notices de même titre comptent pour un seul travail si leurs années se su
 ### Collaborations
 
 Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (auteurs hors laboratoire, à partir de 2 publications communes, seuil réglable, export CSV neutralisé contre l'injection de formules). Les anciens membres, archivés dans la liste des chercheurs, ne sont jamais comptés comme externes.
+
+### Coller un CV (page Import)
+
+`assets/cv-parse.js` découpe le texte dans le navigateur : une ligne est une publication si elle commence par des auteurs, suivis d'une année et d'un titre ; le reste (menus, mandats, prix, thèses) est écarté et montré. Chaque publication est ensuite cherchée dans HAL (`hal-check`), puis dans Crossref (une requête par seconde). Seules celles qui sont reconnues, ou relues par la personne, sont cochées ; le texte du CV garde la priorité, la notice trouvée ne remplit que les champs vides et les prénoms abrégés. L'aperçu, les doublons et l'envoi sont ceux de l'import habituel.
 
 ### Corrections proposées
 

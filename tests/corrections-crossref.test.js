@@ -8,9 +8,9 @@ const { creatorMatcher } = require(R("assets/collab-core.js"));
 const { parseTex, setTex } = require(R("netlify/functions/lib/tex.js"));
 
 test("prénoms : complétés seulement s'ils concordent", () => {
-  const ok = [["J.", "Jihane", "Jihane"], ["B. L.", "Bérangère", "Bérangère L."], ["B. L.", "Bérangère L.", "Bérangère L."], ["J.-P.", "Jean-Pierre", "Jean-Pierre"], ["É", "Emilie", "Emilie"]];
+  const ok = [["J.", "Jihane", "Jihane"], ["B. L.", "Bérangère", "Bérangère L."], ["B. L.", "Bérangère L.", "Bérangère L."], ["J.-P.", "Jean-Pierre", "Jean-Pierre"], ["É", "Emilie", "Emilie"], ["J.-Ph.", "Jean-Philippe", "Jean-Philippe"], ["Ch.", "Charles", "Charles"]];
   ok.forEach(([a, b, c]) => assert.equal(C.expand(a, b), c));
-  [["J.", "Stela"], ["J.-P.", "Jean-Marie"], ["J.", "J."], ["Jihane", "Jihane"], ["W. Gregory", "William"], ["J.", ""], ["", "Jihane"]].forEach(([a, b]) => assert.equal(C.expand(a, b), "", a + "/" + b));
+  [["J.", "Stela"], ["J.-Ph.", "Jean-Marie"], ["Ch.", "Claire"], ["Jo", "Joseph"], ["J.-P.", "Jean-Marie"], ["J.", "J."], ["Jihane", "Jihane"], ["W. Gregory", "William"], ["J.", ""], ["", "Jihane"]].forEach(([a, b]) => assert.equal(C.expand(a, b), "", a + "/" + b));
   const lab = [{ nom: "Jihane Sebai" }, { nom: "Stela Raytcheva" }, { nom: "Aline Lemeur", variantes: ["Aline Courie-Lemeur"] }, { nom: "Karim Said" }, { nom: "Khalil Said" }];
   const it = { creators: [["J.", "Sebai"], ["Stela", "Raytcheva"], ["A.", "Courie-Lemeur"], ["K.", "Said"], ["M.", "Dupont"]].map(([firstName, lastName]) => ({ creatorType: "author", firstName, lastName })) };
   const rec = { authors: [{ given: "Marie", family: "Dupont" }] };
