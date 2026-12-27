@@ -39,6 +39,8 @@
     a:focus-visible { outline: 3px solid #1d3c76; outline-offset: 2px; }
     @media (max-width: 860px) { .intro-grid { grid-template-columns: 1fr; } }
     @media (max-width: 740px) { main.home { padding: 24px 16px 30px; } }
+    abbr[data-def] { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+    #tip { position: fixed; z-index: 50; max-width: min(280px, calc(100vw - 24px)); padding: 8px 11px; background: var(--ink); color: #fff; font-size: .82rem; line-height: 1.4; border-radius: 3px; box-shadow: 0 4px 16px rgba(26,24,20,.25); pointer-events: none; }
   </style>
   <link rel="stylesheet" href="/assets/site.css">
 </head>
@@ -63,13 +65,13 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · <span>Production scientifique</span></p>
       <h1>Déclarer, déposer, <em>suivre</em></h1>
-      <p class="sh-desc">La « moulinette » du LAREQUOI permet de déclarer les publications et communications, les déposer dans HAL et suivre la production scientifique.</p>
+      <p class="sh-desc">La « moulinette » du LAREQUOI permet de déclarer les publications et communications, les déposer dans <abbr tabindex="0" data-def="Hyper Articles en Ligne : l’archive ouverte nationale des publications scientifiques.">HAL</abbr> et suivre la production scientifique.</p>
       <div class="sh-rule"></div>
     </div>
 
     <div class="intro-grid">
       <div>
-        <p class="lead">Les chercheurs du laboratoire déclarent ici leurs publications. Chaque déclaration est enregistrée dans une bibliothèque Zotero commune, et un personnel BIATSS s’appuie dessus pour les déposer dans HAL et pour les relayer, à la demande, via les canaux de communication de l’unité.</p>
+        <p class="lead">Les chercheurs du laboratoire déclarent ici leurs publications. Chaque déclaration est enregistrée dans une bibliothèque Zotero commune, et un personnel <abbr tabindex="0" data-def="Personnels des bibliothèques, ingénieurs, administratifs, techniques, sociaux et de santé.">BIATSS</abbr> s’appuie dessus pour les déposer dans HAL et pour les relayer, à la demande, via les canaux de communication de l’unité.</p>
         <p>La page de suivi permet ensuite de voir ce qui est déposé, de visualiser les collaborations, de repérer les données à corriger avant dépôt, etc.</p>
       </div>
       <aside class="aside" aria-label="L’essentiel">
@@ -84,7 +86,7 @@
 
     <h2>Je suis chercheur du laboratoire</h2>
     <div class="cards">
-      <section class="card"><h3>Publication</h3><p>Déclarer un livre, un chapitre ou un article. Un DOI suffit à préremplir la plupart des champs, et le formulaire signale les doublons éventuels.</p><a class="go" href="/publication.html">Déclarer une publication →</a></section>
+      <section class="card"><h3>Publication</h3><p>Déclarer un livre, un chapitre ou un article. Un <abbr tabindex="0" data-def="Digital Object Identifier : l’identifiant unique et durable d’une publication.">DOI</abbr> suffit à préremplir la plupart des champs, et le formulaire signale les doublons éventuels.</p><a class="go" href="/publication.html">Déclarer une publication →</a></section>
       <section class="card"><h3>Conférence</h3><p>Déclarer une communication, avec les champs attendus pour un dépôt dans HAL qui sera effectué par l’administrateur.</p><a class="go" href="/conference.html">Déclarer une communication →</a></section>
       <section class="card"><h3>Import</h3><p>Déclarer plusieurs publications d’un coup à partir d’un fichier CSV, d’un fichier BibTeX ou d’identifiants HAL. Les doublons sont signalés avant l’envoi.</p><a class="go" href="/import.html">Importer un lot →</a></section>
       <section class="card"><h3>CV</h3><p>Générer le CV d’un chercheur à partir de ses publications. Possibilité de l’exporter en PDF et/ou en docx.</p><a class="go" href="/cv.html">Générer un CV →</a></section>
@@ -92,9 +94,9 @@
 
     <h2>Je veux suivre la production du laboratoire</h2>
     <div class="cards">
-      <section class="card"><h3>Suivi</h3><p>État de chaque publication dans HAL, filtres par année, axe, type et rang FNEGE, export CSV, etc.</p><a class="go" href="/suivi.html">Ouvrir le suivi →</a></section>
+      <section class="card"><h3>Suivi</h3><p>État de chaque publication dans HAL, filtres par année, axe, type et rang <abbr tabindex="0" data-def="Fondation nationale pour l’enseignement de la gestion des entreprises, qui publie le classement des revues en gestion.">FNEGE</abbr>, export CSV, etc.</p><a class="go" href="/suivi.html">Ouvrir le suivi →</a></section>
       <section class="card"><h3>Collaborations</h3><p>Réseau des publications cosignées entre membres du laboratoire et affichage des collaborations externes.</p><a class="go" href="/collaborations.html">Voir les collaborations →</a></section>
-      <section class="card"><h3>Contrôle qualité</h3><p>Repère automatiquement ce qui manque ou pose problème dans les notices Zotero avant l’export vers X2HAL.</p><a class="go" href="/controle.html">Lancer un contrôle →</a></section>
+      <section class="card"><h3>Contrôle qualité</h3><p>Repère automatiquement ce qui manque ou pose problème dans les notices Zotero avant l’export vers <abbr tabindex="0" data-def="Outil de HAL pour déposer des notices en lot à partir d’un fichier BibTeX.">X2HAL</abbr>.</p><a class="go" href="/controle.html">Lancer un contrôle →</a></section>
       <section class="card"><h3>Fiche chercheur</h3><p>Les identifiants bibliographiques et les publications d’un chercheur, leur statut dans HAL, les notices à déposer, une aide à la décision pour le dépôt du texte intégral, sur une seule page.</p><a class="go" href="/chercheur.html">Choisir un chercheur →</a></section>
     </div>
   </main>
@@ -110,6 +112,31 @@
       </nav>
     </div>
   </footer>
+  <div id="tip" role="tooltip" hidden></div>
+  <script>
+    (function () {
+      var tip = document.getElementById('tip'), cur = null;
+      function show(el) {
+        cur = el; tip.textContent = el.getAttribute('data-def'); tip.hidden = false;
+        el.setAttribute('aria-describedby', 'tip');
+        var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+        var x = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12));
+        var y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
+        tip.style.left = x + 'px'; tip.style.top = y + 'px';
+      }
+      function hide() { if (cur) cur.removeAttribute('aria-describedby'); cur = null; tip.hidden = true; }
+      document.querySelectorAll('abbr[data-def]').forEach(function (el) {
+        el.addEventListener('mouseenter', function () { show(el); });
+        el.addEventListener('mouseleave', hide);
+        el.addEventListener('focus', function () { show(el); });
+        el.addEventListener('blur', hide);
+        el.addEventListener('click', function (e) { e.stopPropagation(); show(el); });
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+      document.addEventListener('click', hide);
+      window.addEventListener('scroll', hide, { passive: true });
+    })();
+  </script>
   <script src="/assets/site.js" defer></script>
 </body>
 </html>
