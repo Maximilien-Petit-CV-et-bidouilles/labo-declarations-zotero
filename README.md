@@ -93,6 +93,8 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, accès), gardées 7 jours |
 | `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
 | `sherpa-check` | libre | Politique de l'éditeur (Open Policy Finder) |
+| `livres` | libre | Livres d'un CV : catalogues de la BnF et du Sudoc (SRU), 8 par demande |
+| `suggestions` | libre | Compléments proposés par la page Import pour des notices existantes ; gardés dans Blobs (`suggestions`), jamais écrits dans Zotero |
 | `theses` | libre | Thèses du laboratoire d'après theses.fr (par IdRef des directeurs, et par rattachement au LAREQUOI), dernière bonne liste gardée dans Blobs (`theses`). Si elle manque ou date, le navigateur du visiteur interroge theses.fr directement : leurs serveurs répondent mal à ceux de Netlify |
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
@@ -182,6 +184,8 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 ### Coller un CV (page Import)
 
 `assets/cv-parse.js` découpe le texte dans le navigateur : une ligne est une publication si elle commence par des auteurs, suivis d'une année et d'un titre ; le reste (menus, mandats, prix, thèses) est écarté et montré. Chaque publication est ensuite cherchée dans HAL (`hal-check`), puis dans Crossref (une requête par seconde). Seules celles qui sont reconnues, ou relues par la personne, sont cochées ; le texte du CV garde la priorité, la notice trouvée ne remplit que les champs vides et les prénoms abrégés. L'aperçu, les doublons et l'envoi sont ceux de l'import habituel. Les rubriques du CV (« Chapitres », « Communications »…) aident à trouver le type ; les liens DOI ou HAL cachés dans un collage Word ou web sont ajoutés au texte. La relecture en cours est gardée 30 jours dans le navigateur (`larequoi.import.cv`), jamais sur le serveur.
+
+Quand HAL et Crossref ne trouvent rien, les articles et chapitres sont cherchés dans OpenAlex (sans clé : petit quota par jour et par adresse IP) et les livres dans les catalogues de la BnF et du Sudoc. Une notice presque identique est proposée : « Est-ce celle-ci ? ». Pour une publication déjà dans Zotero, les champs vides que le CV sait remplir partent dans « Corrections proposées » : rien n'est écrit avant la validation d'un administrateur. Le bilan compte les publications déjà présentes, ajoutées ou absentes de HAL, et prépare un fichier BibTeX pour X2HAL.
 
 ### Corrections proposées
 

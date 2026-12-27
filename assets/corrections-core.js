@@ -1,5 +1,5 @@
 /* Page « Corrections proposées » : prénoms à compléter et rapprochement avec Crossref.
-   Fonctions pures, testables hors navigateur, sauf crossref() qui interroge https://api.crossref.org.
+   Fonctions pures, testables hors navigateur, sauf crossref() et identify() (https://api.crossref.org) et openalex() (https://api.openalex.org).
    Principe : on ne propose que ce qui concorde ; dans le doute, rien. */
 (function (root) {
   'use strict';
@@ -138,23 +138,114 @@
   }
 
   // ── Publications lues dans un CV (page Import) ──
-  // items : [{ key, itemType, title, date, doi, publicationTitle, creators }] → { recs: Map(clé → notice), mismatch: Set(clés dont le DOI mène ailleurs), failed: Set(clés sans réponse) }
+  // items : [{ key, itemType, title, date, doi, publicationTitle, creators }] → { recs: Map(clé → notice), close: Map(clé → notices proches), mismatch: Set(clés dont le DOI mène ailleurs), failed: Set(clés sans réponse) }
   async function identify(items, onStep, o) {
-    const jobs = [], recs = new Map(), mismatch = new Set(), failed = new Set(), withDoi = items.filter((it) => CC.doiClean(it.doi) && !/[,\s]/.test(CC.doiClean(it.doi)));
+    const jobs = [], recs = new Map(), close = new Map(), mismatch = new Set(), failed = new Set(), withDoi = items.filter((it) => CC.doiClean(it.doi) && !/[,\s]/.test(CC.doiClean(it.doi)));
     for (let i = 0; i < withDoi.length; i += 20) { const part = withDoi.slice(i, i + 20); jobs.push({ part, dois: [...new Set(part.map((it) => CC.doiClean(it.doi).toLowerCase()))] }); }
     items.filter((it) => !CC.doiClean(it.doi) && KINDS[it.itemType] && words(it.title).length && (it.creators || []).some(isAuthor)).forEach((it) => jobs.push({ it }));
     (await run(jobs, onStep, o)).forEach((list, n) => {
       const j = jobs[n]; if (!list) { (j.part || [j.it]).forEach((it) => failed.add(it.key)); return; }
-      if (j.it) { const r = pick(j.it, list); if (r) recs.set(j.it.key, r); return; }
+      if (j.it) { const r = pick(j.it, list); if (r) recs.set(j.it.key, r); else close.set(j.it.key, near(j.it, list)); return; }
       const by = new Map(list.map((r) => [r.doi.toLowerCase(), r]));
       j.part.forEach((it) => { const r = by.get(CC.doiClean(it.doi).toLowerCase()); if (r) { if (sameTitle(it.title, r)) recs.set(it.key, r); else mismatch.add(it.key); } });
     });
-    return { recs, mismatch, failed };
+    return { recs, close, mismatch, failed };
+  }
+
+  // ── Seconde chance : notices proches, OpenAlex, livres (BnF, Sudoc) ──
+  const sig = (t) => new Set(titleKey(t).split(' ').filter((w) => w.length > 2));
+  // Ressemblance d'une notice trouvée avec la ligne du CV, de 0 à 1,2 ; 0 si elle n'est pas présentable (autre auteur, autre époque, titre éloigné)
+  function closeness(it, rec) {
+    const people = (it.creators || []).filter((c) => isAuthor(c) && (c.lastName || c.name)).map((c) => words(c.lastName || c.name)), a = sig(it.title), y = yearOf(it);
+    if (!a.size || !rec.authors.length || !people.some((p) => rec.authors.some((x) => { const f = words(x.family); return f.length && (f.every((w) => p.includes(w)) || p.every((w) => f.includes(w))); }))) return 0;
+    const gap = y && rec.years.length ? Math.min(...rec.years.map((v) => Math.abs(v - y))) : 2; if (gap > 3) return 0;
+    const dice = Math.max(0, ...rec.titles.map((t) => { const b = sig(t); if (!b.size) return 0; const n = [...a].filter((w) => b.has(w)).length, small = Math.min(a.size, b.size); return n / small >= 0.8 && small >= 3 ? Math.max(0.6, 2 * n / (a.size + b.size)) : 2 * n / (a.size + b.size); }));
+    return dice < 0.55 ? 0 : dice + (gap ? -0.05 * gap : 0.2);
+  }
+  // Les plus proches d'abord, sans répétition
+  const idOf = (r) => (r.doi || String(r.isbn || '').replace(/\W/g, '') || norm(r.title) + '|' + r.years[0]).toLowerCase();
+  function near(it, recs, max) {
+    const seen = new Set();
+    return recs.map((r) => [closeness(it, r), r]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).map((x) => x[1]).filter((r) => { const k = idOf(r); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max || 3);
+  }
+  // Notice sûre parmi les réponses d'un autre service : une seule œuvre concordante (même année d'abord), sinon rien
+  function sure(it, recs) {
+    const seen = new Set(); let ok = recs.filter((r) => sameWork(it, r)).filter((r) => { const k = idOf(r); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (ok.length > 1) { const same = ok.filter((r) => r.years.includes(yearOf(it))); if (same.length) ok = same; }
+    if (ok.length > 1 && it.publicationTitle) ok = ok.filter((r) => norm(r.journal) === norm(it.publicationTitle));
+    return ok.length === 1 ? ok[0] : null;
+  }
+
+  // OpenAlex → même forme que record() ; null si le type ne nous intéresse pas. Une archive (HAL…) n'est pas une revue.
+  const OA_TYPE = { article: 'journal-article', review: 'journal-article', editorial: 'journal-article', letter: 'journal-article', book: 'book', 'book-chapter': 'book-chapter' };
+  function fromOpenalex(w) {
+    const type = OA_TYPE[w && w.type], title = strip(w && (w.title || w.display_name)); if (!type || !title) return null;
+    const src = (w.primary_location && w.primary_location.source) || {}, b = w.biblio || {}, mag = type === 'journal-article' && src.type === 'journal', id = String(w.id || '').replace(/^https?:\/\/openalex\.org\//, '');
+    const span = [b.first_page, b.last_page].map(strip).filter(Boolean);
+    return { source: 'OpenAlex', doi: CC.doiClean(w.doi) || '', type, titles: [title], title, years: [+w.publication_year].filter(Boolean), journal: mag ? strip(src.display_name) : '', publisher: '', issn: mag ? (src.issn || []).slice(0, 2).join(', ') : '', isbn: '',
+      volume: strip(b.volume), issue: strip(b.issue), pages: [...new Set(span)].join('-'), url: /^W\d{1,12}$/.test(id) ? 'https://openalex.org/' + id : '',
+      authors: (w.authorships || []).map((a) => strip(a && a.author && a.author.display_name)).filter(Boolean).slice(0, 60).map((n) => { const p = n.split(' '); return { given: p.slice(0, -1).join(' '), family: p[p.length - 1] }; }) };
+  }
+  // début du titre, sans ponctuation : un sous-titre écrit autrement ne doit pas faire échouer la recherche
+  function lead(title) {
+    const t = String(title || '').replace(/\s+/g, ' ').trim(), head = t.split(/\s*[:?!.;]\s+/)[0];
+    return (words(head).length >= 4 ? head : t).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').slice(0, 10).join(' ');
+  }
+  function openalexUrl(it) {
+    const y = yearOf(it);
+    return 'https://api.openalex.org/works?' + new URLSearchParams({ filter: ['title.search:' + lead(it.title)].concat(y ? [`from_publication_date:${y - 2}-01-01`, `to_publication_date:${y + 2}-12-31`] : []).join(','), 'per-page': '10',
+      select: 'id,doi,title,display_name,publication_year,type,authorships,primary_location,biblio' });
+  }
+  // → { recs, close, failed } comme identify(). Sans clé, OpenAlex offre un petit nombre de recherches par jour et par adresse IP : au premier refus, on s'arrête.
+  async function openalex(items, onStep, o) {
+    const recs = new Map(), close = new Map(), failed = new Set(); let off = false;
+    for (let i = 0; i < items.length; i += 3) {
+      const part = items.slice(i, i + 3);
+      if (off || (o && o.stop && o.stop())) { part.forEach((it) => failed.add(it.key)); continue; }
+      if (onStep) onStep(i, items.length);
+      await Promise.all(part.map(async (it) => {
+        try {
+          const r = await fetch(openalexUrl(it), { signal: AbortSignal.timeout(12000) });
+          if (!r.ok) { off = off || [401, 403, 409, 429].includes(r.status); throw new Error('openalex ' + r.status); }
+          const list = ((await r.json()).results || []).map(fromOpenalex).filter(Boolean), s = sure(it, list);
+          if (s) recs.set(it.key, s); else close.set(it.key, near(it, list));
+        } catch (_) { failed.add(it.key); }
+      }));
+    }
+    return { recs, close, failed };
+  }
+  // Livre renvoyé par la fonction « livres » (BnF, Sudoc) → même forme que record()
+  const fromBook = (b) => ({ source: b.source, doi: '', type: 'book', titles: [b.title, b.sub && b.title + ' : ' + b.sub].filter(Boolean), title: [b.title, b.sub].filter(Boolean).join(' : '), years: [b.year].filter(Boolean), journal: '', publisher: b.publisher || '', place: b.place || '', edition: b.edition || '', issn: '', isbn: b.isbn || '',
+    volume: '', issue: '', pages: '', url: b.url || '', authors: (b.authors || []).map((a) => ({ given: a.given || '', family: a.family || '' })).filter((a) => a.family) });
+
+  // ── Compléter une notice déjà dans Zotero avec la ligne importée ──
+  function isbnOk(v) {
+    const d = String(v || '').replace(/[\s-]/g, '').toUpperCase();
+    if (/^97[89]\d{10}$/.test(d)) return [...d].reduce((n, c, i) => n + +c * (i % 2 ? 3 : 1), 0) % 10 === 0;
+    return /^\d{9}[\dX]$/.test(d) && [...d].reduce((n, c, i) => n + (c === 'X' ? 10 : +c) * (10 - i), 0) % 11 === 0;
+  }
+  const issnGood = (v) => /^\d{4}-\d{3}[\dX]$/.test(v) && [...v.replace('-', '')].reduce((n, c, i) => n + (c === 'X' ? 10 : +c) * (8 - i), 0) % 11 === 0;
+  const SHORT = /^[\p{L}\p{N} .,:()\/–-]{1,40}$/u, LONG = /^[\p{L}\p{M}\p{N} .,'’&()\/:–-]{2,200}$/u;
+  // item : ligne importée ; z : notice de même type, telle que la page Suivi la reçoit → champs Zotero vides que la ligne sait remplir ({} si aucun)
+  function complement(item, z) {
+    const out = {}, t = z.itemType, empty = (f) => !String(z[f] || '').trim(), v = (x) => String(x || '').replace(/\s+/g, ' ').trim(); if (item.pubType !== t) return out;
+    const put = (f, from, val, ok) => { const x = v(val); if (x && empty(from) && ok(x)) out[f] = x; }, short = (x) => SHORT.test(x);
+    if (t === 'journalArticle') {
+      put('DOI', 'doi', CC.doiClean(item.doi), (x) => /^10\.\d{4,9}\/[^\s<>"]{1,180}$/.test(x));
+      // le même nombre déjà rangé dans l'autre champ (volume ou numéro) n'est pas un complément
+      put('volume', 'volume', item.articleVolume, (x) => short(x) && x !== v(z.issue)); put('issue', 'issue', item.articleIssue, (x) => short(x) && x !== v(z.volume));
+      put('pages', 'pages', item.articlePages || item.pages, short);
+      put('ISSN', 'issn', v(item.issn).split(/[,;\s]+/).filter(issnGood).slice(0, 2).join(', '), Boolean);
+    } else if (t === 'book' || t === 'bookSection') {
+      if (t === 'bookSection') put('pages', 'pages', item.pages, short);
+      put('publisher', 'publisher', item.publisher, (x) => LONG.test(x)); put('ISBN', 'isbn', (v(item.isbn).match(/\d[\d -]{8,15}[\dXx]/) || [''])[0], isbnOk);
+    }
+    return out;
   }
   // Complète une notice d'import avec une notice trouvée ; ce que dit le CV est gardé. → libellés de ce qui a été ajouté
   function enrich(item, rec, researchers, matcher) {
     const added = [], fill = (f, v, lab) => { if (v && !String(item[f] || '').trim()) { item[f] = String(v); if (lab) added.push(lab); } }, art = item.pubType === 'journalArticle';
-    fill('doi', rec.doi, 'DOI'); fill('halId', rec.halId); fill('issn', art && rec.issn, 'ISSN'); fill('isbn', !art && rec.isbn, 'ISBN');
+    fill('doi', rec.doi, 'DOI'); fill('halId', rec.halId); fill('issn', art && rec.issn, 'ISSN'); fill('isbn', !art && rec.isbn, 'ISBN'); if (item.pubType === 'book') { fill('place', rec.place); fill('edition', rec.edition); }
     // « 203 » lu seul dans le CV : volume ou numéro, la notice trouvée tranche
     const lone = !item.articleIssue ? item.articleVolume : !item.articleVolume ? item.articleIssue : '';
     if (art && lone && [rec.volume, rec.issue].includes(lone) && rec.volume !== rec.issue) { item.articleVolume = rec.volume === lone ? lone : ''; item.articleIssue = rec.issue === lone ? lone : ''; }
@@ -168,7 +259,7 @@
     return added;
   }
 
-  const api = { abbreviated, expand, givenOf, firstNames, record, sameTitle, sameWork, pick, biblio, plan, urlOf, crossref, identify, enrich };
+  const api = { abbreviated, expand, givenOf, firstNames, record, sameTitle, sameWork, pick, biblio, plan, urlOf, crossref, identify, enrich, closeness, near, sure, lead, fromOpenalex, openalexUrl, openalex, fromBook, isbnOk, complement };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CorrectionsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

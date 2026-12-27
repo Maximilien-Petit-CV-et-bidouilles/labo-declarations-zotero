@@ -210,7 +210,7 @@
         </div>
         <div class="corr-tools">
           <label for="fField">Champ</label>
-          <select id="fField"><option value="">Tous</option><option value="ISSN">ISSN</option><option value="language">Langue</option><option value="DOI">DOI</option><option value="biblio">Volume, numéro, pages</option><option value="firstNames">Prénoms abrégés</option></select>
+          <select id="fField"><option value="">Tous</option><option value="ISSN">ISSN</option><option value="language">Langue</option><option value="DOI">DOI</option><option value="biblio">Volume, numéro, pages</option><option value="publisher">Éditeur</option><option value="ISBN">ISBN</option><option value="firstNames">Prénoms abrégés</option></select>
           <button type="button" class="ghost" id="all">Tout cocher (20 notices au plus)</button>
           <button type="button" class="ghost" id="none">Tout décocher</button>
           <span class="grow"></span>
@@ -272,7 +272,7 @@
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const LIMIT = 20;                                  // notices par envoi (même limite que le serveur)
-    const FIELD = { ISSN: 'ISSN', language: 'Langue', DOI: 'DOI', biblio: 'Volume, numéro, pages', firstNames: 'Prénom', volume: 'volume', issue: 'numéro', pages: 'pages', place: 'Lieu',
+    const FIELD = { ISSN: 'ISSN', language: 'Langue', DOI: 'DOI', biblio: 'Volume, numéro, pages', firstNames: 'Prénom', volume: 'volume', issue: 'numéro', pages: 'pages', place: 'Lieu', publisher: 'Éditeur', ISBN: 'ISBN',
       'x-country': 'Pays', 'x-audience': 'Public', 'x-peerreviewing': 'Comité de lecture', 'x-invitedcommunication': 'Communication invitée', 'x-proceedings': 'Actes' };
     const LANG = { fr: 'fr (français)', en: 'en (anglais)', es: 'es (espagnol)' };
     const WORD = { Yes: 'oui', No: 'non', International: 'international', National: 'national', 'Not set': 'non spécifié' };
@@ -280,6 +280,7 @@
     const ASK = [['x-audience', 'Public de la manifestation', [['International', 'International'], ['National', 'National'], ['Not set', 'Non spécifié']]],
       ['x-peerreviewing', 'Comité de lecture ?', YESNO], ['x-invitedcommunication', 'Communication invitée ?', YESNO], ['x-proceedings', 'Publiée dans des actes ?', YESNO]];
     const PEOPLE = typeof CHERCHEURS === 'undefined' ? [] : CHERCHEURS, COUNTRIES = PaysCore.list();
+    let SUG = new Map();                               // compléments venus de la page Import : clé de notice → { at, from, set }
     let PROPS = [], BATCHES = [], HEALTH = null, BUSY = false, ITEMS = [], REV = null, CR = null, PENDING = null;
     const DRAFT = new Map();                           // saisies en cours : clé → { city, country, x-… }
     const PICKED = new Set();                          // identifiants « clé|champ » cochés
@@ -348,14 +349,21 @@
           const s = REV.suggest(it), v = s ? s.issns.slice(0, 2).join(', ') : '';
           if (v) add('ISSN', { ISSN: v }, v, s.source);
         }
+        // compléments venus d'un CV : seulement les champs encore vides, et après les autres sources
+        const cv = SUG.get(it.key), mine = {}, FROM = { DOI: 'doi', ISSN: 'issn', ISBN: 'isbn' }, last = () => out[out.length - 1];
+        if (cv) Object.entries(cv.set).forEach(([f, v]) => { if (typeof v === 'string' && !String(it[FROM[f] || f] || '').trim()) mine[f] = v; });
+        const cvFrom = cv ? `${cv.from === 'CV' ? 'CV importé' : 'Import ' + cv.from} le ${fmtDate(cv.at).slice(0, 10)}` : '';
+        if (mine.ISSN && !(last() && last().key === it.key && last().field === 'ISSN')) add('ISSN', { ISSN: mine.ISSN }, mine.ISSN, cvFrom, { cv: ['ISSN'] });
+        ['publisher', 'ISBN'].forEach(f => { if (mine[f]) add(f, { [f]: mine[f] }, mine[f], cvFrom, { cv: [f] }); });
         const lang = !String(it.language || '').trim() && QC.titleLang(it.title);
         if (lang) add('language', { language: lang }, LANG[lang], 'mots du titre');
         const seen = rec ? `« ${rec.title} », ${[rec.journal, rec.years[0]].filter(Boolean).join(', ')}` : '';
-        if (found && !it.doi) add('DOI', { DOI: rec.doi }, rec.doi, 'Crossref : ' + seen, { link: CollabCore.doiUrl(rec.doi) });
-        if (rec && it.itemType === 'journalArticle') {
-          const b = CorrectionsCore.biblio(it, rec);
-          if (Object.keys(b).length) add('biblio', b, describeAll(b), (found ? 'Crossref, avec le DOI trouvé : ' : 'Crossref, d’après le DOI : ') + seen);
-        }
+        if (found && !it.doi) add('DOI', { DOI: rec.doi }, rec.doi, 'Crossref : ' + seen, { link: CollabCore.doiUrl(rec.doi) });
+        else if (mine.DOI) add('DOI', { DOI: mine.DOI }, mine.DOI, cvFrom, { link: CollabCore.doiUrl(mine.DOI), cv: ['DOI'] });
+        const b = rec && it.itemType === 'journalArticle' ? CorrectionsCore.biblio(it, rec) : {}, own = ['volume', 'issue', 'pages'].filter(f => mine[f] && !b[f]);
+        const why = Object.keys(b).length ? (found ? 'Crossref, avec le DOI trouvé : ' : 'Crossref, d’après le DOI : ') + seen : '';
+        own.forEach(f => { b[f] = mine[f]; });
+        if (Object.keys(b).length) add('biblio', b, describeAll(b), [why, own.length ? cvFrom + (why ? ' : ' + own.map(f => FIELD[f]).join(', ') : '') : ''].filter(Boolean).join(' ; '), own.length ? { cv: own } : null);
         const names = CorrectionsCore.firstNames(it, PEOPLE, who, rec);
         if (names.length) add('firstNames', { firstNames: names.map(({ i, last, from, to }) => ({ i, last, from, to })) }, names.map(n => `${n.to} ${n.last}`).join(', '),
           [...new Set(names.map(n => n.source))].join(', '), { before: names.map(n => `${n.from} ${n.last}`).join(', ') });
@@ -404,7 +412,7 @@
         <td data-label="Champ">${FIELD[p.field]}</td>
         <td data-label="Avant">${p.before ? escapeHtml(p.before) : '<span class="empty">vide</span>'}</td>
         <td data-label="Après"><span class="after">${p.link ? `<a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.show)}</a>` : escapeHtml(p.show)}</span></td>
-        <td data-label="D’où ça vient">${escapeHtml(p.from)}</td></tr>`).join('')
+        <td data-label="D’où ça vient">${escapeHtml(p.from)}${p.cv ? `<br><button type="button" class="ghost rowbtn" data-no="${escapeHtml(idOf(p))}" aria-label="Écarter la proposition du CV, ${escapeHtml(FIELD[p.field] + ', ' + p.title)}">Écarter</button>` : ''}</td></tr>`).join('')
         : '<tr><td colspan="6" class="muted">Aucune correction à proposer.</td></tr>';
       $('hist').innerHTML = BATCHES.length ? BATCHES.map(b => `<tr>
         <td class="when" data-label="Date et heure">${escapeHtml(fmtDate(b.at))}</td>
@@ -427,7 +435,7 @@
       try {
         const [d, h, f] = await Promise.all([api('/.netlify/functions/admin-items'), api(API), fetch('/assets/fnege.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
         const FN = f ? FnegeCore.create(f) : null;
-        ITEMS = d.items || []; CR = null; DRAFT.clear(); HEALTH = h.health; BATCHES = h.batches || [];
+        ITEMS = d.items || []; CR = null; DRAFT.clear(); HEALTH = h.health; BATCHES = h.batches || []; SUG = new Map((h.suggestions || []).map(s => [s.key, s]));
         const m = await RevuesCore.load(ITEMS, FN);
         REV = RevuesCore.build(ITEMS, m.journals, FN); PICKED.clear(); propose(); crHint();
         const stop = $('backupStop'); stop.hidden = HEALTH.state === 'ok';
@@ -446,7 +454,7 @@
       Object.entries(set).forEach(([f, v]) => {
         if (f === 'firstNames') it.creators = it.creators.map((c, i) => { const n = v.find(x => x.i === i); return n ? { ...c, firstName: n.to } : c; });
         else if (f.startsWith('x-')) it.tex = { ...it.tex, [f]: v };
-        else it[{ ISSN: 'issn', DOI: 'doi' }[f] || f] = v;
+        else it[{ ISSN: 'issn', DOI: 'doi', ISBN: 'isbn' }[f] || f] = v;
       });
     }
     async function send(body, title, names){
@@ -503,10 +511,18 @@
     });
 
     $('rows').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; if (e.target.checked) PICKED.add(id); else PICKED.delete(id); hideConfirm(); count(); });
+    // Écarte un complément venu d'un CV : il ne sera plus proposé, Zotero n'est pas touché
+    $('rows').addEventListener('click', async e => {
+      const p = e.target.dataset && e.target.dataset.no && PROPS.find(x => idOf(x) === e.target.dataset.no); if (!p || BUSY) return;
+      setBusy(true); hideConfirm(); let ok = false;
+      try { await api(API, { action: 'dismiss', key: p.key, fields: p.cv }); ok = true; } catch (err) { problem(err); }
+      if (ok) { const s = SUG.get(p.key); p.cv.forEach(f => { delete s.set[f]; }); propose(); setMsg('Proposition écartée.', 'ok'); }
+      setBusy(false); render(); $('fField').focus();
+    });
     $('all').addEventListener('click', () => {
       if (!HEALTH || HEALTH.state !== 'ok') return;
       PICKED.clear(); const keys = new Set();
-      shown().forEach(p => { if (p.tr || p.field === 'firstNames') return; if (!keys.has(p.key) && keys.size >= LIMIT) return; keys.add(p.key); PICKED.add(idOf(p)); });   // traductions probables et prénoms remplacés : à cocher un par un
+      shown().forEach(p => { if (p.tr || p.cv || p.field === 'firstNames') return; if (!keys.has(p.key) && keys.size >= LIMIT) return; keys.add(p.key); PICKED.add(idOf(p)); });   // traductions probables, prénoms remplacés et compléments d'un CV : à cocher un par un
       hideConfirm(); render();
     });
     $('none').addEventListener('click', () => { PICKED.clear(); hideConfirm(); render(); });
@@ -531,7 +547,7 @@
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); });
-      window.netlifyIdentity.on('logout', () => { showAuthUI(null); PROPS = []; BATCHES = []; ITEMS = []; CR = null; DRAFT.clear(); PICKED.clear(); render(); setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); PROPS = []; BATCHES = []; ITEMS = []; SUG = new Map(); CR = null; DRAFT.clear(); PICKED.clear(); render(); setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
       setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');

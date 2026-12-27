@@ -165,5 +165,11 @@
     compute(); dlg.showModal();
   }
 
-  window.HalBib = { toBibtex, open };
+  // Enregistre une liste choisie ailleurs (bilan d'un CV, page Import), 50 notices au plus par fichier
+  function save(items, label, opts) {
+    const list = items.map((it) => toBibtex(it, opts)).filter(Boolean);
+    for (let i = 0; i < list.length; i += 50) setTimeout(() => download(`x2hal-${label}${list.length > 50 ? "-" + (i / 50 + 1) : ""}.bib`, list.slice(i, i + 50).map((r) => r.entry).join("\n\n") + "\n"), i * 8);
+  }
+
+  window.HalBib = { toBibtex, open, save };
 })();

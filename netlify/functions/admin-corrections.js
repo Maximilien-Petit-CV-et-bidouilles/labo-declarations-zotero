@@ -1,10 +1,11 @@
 // netlify/functions/admin-corrections.js
 // Page « Corrections proposées » : complète des notices Zotero, après validation par un administrateur, et sait revenir en arrière.
-//   GET                                                   → { health, batches:[{ id, at, by, items:[{key,title,fields}], undone }] }   (20 derniers lots)
+//   GET                                                   → { health, batches:[{ id, at, by, items:[{key,title,fields}], undone }], suggestions:[{ key, at, from, set }] }   (20 derniers lots, compléments venus de la page Import)
 //   POST { action:"apply", items:[{ key, set }] }  → { id, results:[{ key, ok, message? }] }                     (20 notices au plus)
 //   POST { action:"undo", id }                            → { results:[…] }
+//   POST { action:"dismiss", key, fields:[…] }   → { ok:true }      écarte un complément venu de la page Import (Zotero n'est pas touché)
 // Garde-fous :
-// - champs autorisés (set) : language ; articles : ISSN, DOI, volume, issue, pages ; communications : place et les réponses X2HAL (TEX, dans Extra) ;
+// - champs autorisés (set, voir lib/corrections.js) : language ; articles : ISSN, DOI, volume, issue, pages ; livres et chapitres : publisher, ISBN (et pages d'un chapitre) ; communications : place et les réponses X2HAL (TEX, dans Extra) ;
 //   tous doivent être vides dans Zotero au moment de l'écriture (le lieu peut aussi être prolongé : « Lyon » → « Lyon, France ») ;
 // - seule valeur remplacée : un prénom abrégé, par un prénom qui commence par la même lettre (firstNames:[{ i, last, from, to }]) ;
 // - l'écriture porte la version lue : une modification faite entre-temps est refusée par Zotero (412), la notice reste intacte ;
@@ -18,57 +19,12 @@ const { record } = require("./lib/journal");
 const { openStore } = require("./lib/blobstore");
 const { readHealth } = require("./lib/backup-health");
 const { parseTex, setTex } = require("./lib/tex");
-const { issnOk } = require("../../assets/revues-core.js");
-const { abbreviated, expand } = require("../../assets/corrections-core.js");
+const { KEY_RE, TEX, cleanSet, taken, wrongType, labelOf, zotero, readItems, suggestions } = require("./lib/corrections");
 
 const MAX_ITEMS = 20, SHOWN = 20, TOP = 9999999999999;
-const KEY_RE = /^[A-Za-z0-9]{8}$/, ID_RE = /^\d{13}-[0-9a-f]{8}$/;
-const TYPES = ["journalArticle", "book", "bookSection", "conferencePaper"];
-const YN = /^(Yes|No)$/, NUM = /^[\p{L}\p{N} .,:()\/–-]{1,40}$/u, NAME = /^[\p{L}\p{M} .'’-]{2,100}$/u;
-const SIMPLE = {   // champ Zotero : [format, type de notice exigé, nom affiché]
-  language: [/^(fr|en|es)$/, "", "langue"],
-  DOI: [/^10\.\d{4,9}\/[^\s<>"]{1,180}$/, "journalArticle", "DOI"],
-  volume: [NUM, "journalArticle", "volume"], issue: [NUM, "journalArticle", "numéro"], pages: [NUM, "journalArticle", "pages"],
-  place: [/^[\p{L}\p{M}\p{N} .,'’()\/-]{2,100}, [\p{L}\p{M} .,'’()-]{2,60}$/u, "conferencePaper", "lieu"],
-};
-const TEX = {      // lignes « tex.… » du champ Extra
-  "x-country": [/^[A-Z]{2}$/, "pays"], "x-audience": [/^(International|National|Not set)$/, "public"],
-  "x-peerreviewing": [YN, "comité de lecture"], "x-invitedcommunication": [YN, "communication invitée"], "x-proceedings": [YN, "actes"],
-};
-const typeFor = (f) => (f === "ISSN" ? "journalArticle" : TEX[f] ? "conferencePaper" : f === "firstNames" ? "" : SIMPLE[f][1]);
-const labelOf = (f) => (f === "ISSN" ? "ISSN" : TEX[f] ? TEX[f][1] : SIMPLE[f][2]);
+const ID_RE = /^\d{13}-[0-9a-f]{8}$/;
 const tooMany = limiter(60000, 20);
 
-// → objet nettoyé, ou null si une valeur n'est pas exactement au format attendu
-function cleanSet(set) {
-  if (!set || typeof set !== "object" || Array.isArray(set)) return null;
-  const out = {};
-  for (const [f, raw] of Object.entries(set)) {
-    if (f === "firstNames") {
-      if (!Array.isArray(raw) || !raw.length || raw.length > 50) return null;
-      const l = raw.map((n) => ({ i: n && n.i, last: String((n && n.last) || ""), from: String((n && n.from) || ""), to: String((n && n.to) || "").trim() }));
-      if (!l.every((n) => Number.isInteger(n.i) && n.i >= 0 && n.last && NAME.test(n.to) && abbreviated(n.from) && expand(n.from, n.to) === n.to) || new Set(l.map((n) => n.i)).size !== l.length) return null;
-      out[f] = l; continue;
-    }
-    if (typeof raw !== "string") return null;
-    const v = raw;
-    if (f === "ISSN") { const l = v.split(", "); if (l.length > 3 || !l.every((i) => /^\d{4}-\d{3}[\dX]$/.test(i) && issnOk(i))) return null; }
-    else { const rule = Object.hasOwn(SIMPLE, f) ? SIMPLE[f] : Object.hasOwn(TEX, f) ? TEX[f] : null; if (!rule || !rule[0].test(v)) return null; }
-    out[f] = v;
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-// champs demandés mais déjà remplis dans la notice (ou prénom qui n'est plus celui qu'on voulait compléter)
-function taken(d, set) {
-  const tex = parseTex(d.extra);
-  return Object.keys(set).filter((f) => {
-    if (f === "firstNames") return !set[f].every((n) => { const c = (d.creators || [])[n.i]; return c && c.lastName === n.last && c.firstName === n.from; });
-    if (TEX[f]) return !!tex[f];
-    const cur = String(d[f] || "").trim();
-    return !!cur && !(f === "place" && !cur.includes(",") && set.place.startsWith(cur + ", "));
-  });
-}
 // ce qu'il faut envoyer à Zotero pour poser « set »
 function patchFor(d, set) {
   const p = {}, tex = {};
@@ -95,11 +51,6 @@ function unpatchFor(d, item) {
   return Object.keys(p).length ? p : null;
 }
 
-async function readItems(z, keys) {
-  const r = await fetch(`${z.url}?format=json&include=data&limit=50&itemKey=${keys.join(",")}`, { headers: z.headers, signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw Object.assign(new Error("lecture " + r.status), { status: r.status });
-  return new Map((await r.json()).map((i) => [i.key, i.data]));
-}
 // Zotero n'écrit que les propriétés envoyées ; chaque notice porte sa version
 async function writeItems(z, objs) {
   const out = new Map(); if (!objs.length) return out;
@@ -145,13 +96,12 @@ exports.handler = async (event, context) => {
 
     const st = openStore(event, "corrections");
     if (method === "GET") {
-      const [health, batches] = await Promise.all([readHealth(event).catch(() => ({ state: "unknown", latest: "" })), history(st)]);
-      return json(200, { health, batches });
+      const [health, batches, sug] = await Promise.all([readHealth(event).catch(() => ({ state: "unknown", latest: "" })), history(st), suggestions.list(event).catch((e) => { console.error("admin-corrections (compléments) :", e && e.message); return []; })]);
+      return json(200, { health, batches, suggestions: sug });
     }
 
-    const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, lib = process.env.ZOTERO_LIBRARY_ID;
-    if (!apiKey || !type || !lib) return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
-    const z = { url: `https://api.zotero.org/${type}/${lib}/items`, headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" } };
+    const z = zotero();
+    if (!z) return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
     let body; try { body = JSON.parse(event.body || "{}"); } catch (_) { body = null; }
     if (!body || typeof body !== "object") return json(400, { error: "bad_request", message: "Requête illisible." });
 
@@ -172,7 +122,7 @@ exports.handler = async (event, context) => {
       want.forEach((set, key) => {
         const d = cur.get(key);
         if (!d || d.deleted) { res.set(key, { ok: false, message: "Notice introuvable ou à la corbeille." }); return; }
-        if (!TYPES.includes(d.itemType) || Object.keys(set).some((f) => typeFor(f) && typeFor(f) !== d.itemType)) { res.set(key, { ok: false, message: "Champ sans objet pour ce type de notice." }); return; }
+        if (wrongType(set, d.itemType)) { res.set(key, { ok: false, message: "Champ sans objet pour ce type de notice." }); return; }
         const full = taken(d, set);
         if (full.includes("firstNames")) { res.set(key, { ok: false, message: "Auteurs modifiés dans Zotero depuis l'ouverture de la page : laissée intacte." }); return; }
         if (full.length) { res.set(key, { ok: false, message: "Déjà rempli dans Zotero (" + full.map(labelOf).join(", ") + ") : laissée intacte." }); return; }
@@ -189,6 +139,7 @@ exports.handler = async (event, context) => {
         const ok = items.filter((i) => res.get(i.key).ok);
         await st.setJSON("r/" + id, { ok: ok.map((i) => i.key) }).catch((e) => console.error("admin-corrections (résultat) :", e && e.message));
         if (ok.length) await record(event, auth, { action: "corrections", target: ok.map((i) => i.key).join(" "), label: ok.length + " notice(s) complétée(s)", detail: Object.entries(ok.flatMap((i) => Object.keys(i.fields)).reduce((n, f) => { const l = f === "firstNames" ? "prénoms" : labelOf(f); n[l] = (n[l] || 0) + 1; return n; }, {})).map(([l, n]) => l + " : " + n).join(" ; ") });
+        await Promise.all(ok.map((i) => suggestions.drop(event, i.key, Object.keys(i.fields)))).catch((e) => console.error("admin-corrections (compléments) :", e && e.message));
         if (!ok.length) id = null;
       }
       return json(200, { id, results: [...res].map(([key, v]) => ({ key, ...v })) });
@@ -213,6 +164,12 @@ exports.handler = async (event, context) => {
       if (![...res.values()].some((v) => !v.ok && /entre-temps|Refusée/.test(v.message))) await st.setJSON("u/" + id, { at: new Date().toISOString(), by: auth.email }).catch((e) => console.error("admin-corrections (annulation) :", e && e.message));
       if (n) await record(event, auth, { action: "corrections", target: objs.map((o) => o.key).join(" "), label: n + " notice(s) remise(s) à l'état précédent", detail: "annulation du lot du " + String(b.at).slice(0, 10) });
       return json(200, { results: [...res].map(([key, v]) => ({ key, ...v })) });
+    }
+    if (body.action === "dismiss") {
+      const key = String(body.key || ""), fields = Array.isArray(body.fields) ? body.fields.map(String).slice(0, 10) : [];
+      if (!KEY_RE.test(key) || !fields.length) return json(400, { error: "bad_request", message: "Demande invalide." });
+      await suggestions.drop(event, key, fields);
+      return json(200, { ok: true });
     }
     return json(400, { error: "bad_request", message: "Action inconnue." });
   } catch (err) {

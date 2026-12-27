@@ -65,7 +65,7 @@
     busy = true; $('analyse').disabled = true;
     say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
-    rows = []; skipped = []; editing = -1; $('cv-skipped').hidden = true;
+    rows = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', '');
     try {
       const kind = detect(text);
       if (kind === 'empty') { say('load-status', 'Le contenu est vide.', 'err'); return; }
@@ -88,7 +88,7 @@
       say('load-status', sourceLabel === 'CV' ? `${rows.length} publication(s) lue(s), ${skipped.length} ligne(s) écartée(s).` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
       renderSkipped();
       renderPreview(); if (sourceLabel === 'CV') saveDraft();
-      ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false));
+      ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); renderBilan();
       $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
@@ -125,9 +125,14 @@
   const known = (last) => last.split(' ').every((w) => NAMES.has(w) || w.length < 3);
   const asZotero = (it, key) => ({ key, itemType: it.pubType, title: it.title, date: it.date, doi: it.doi, halId: it.halId, publicationTitle: it.publication || it.bookTitle, creators: it.authors.map((a) => ({ ...a, creatorType: 'author' })) });
   const halPage = (id) => (id ? 'https://hal.science/' + encodeURIComponent(id) : '');
-  const ADDED = { DOI: 'doi', revue: 'publication', volume: 'articleVolume', numéro: 'articleIssue', pages: 'articlePages', éditeur: 'publisher', ouvrage: 'bookTitle', prénoms: 'authors', auteurs: 'authors' };
+  const ADDED = { titre: 'title', DOI: 'doi', revue: 'publication', volume: 'articleVolume', numéro: 'articleIssue', pages: 'articlePages', éditeur: 'publisher', ouvrage: 'bookTitle', prénoms: 'authors', auteurs: 'authors' };
   const wasAdded = (x, f) => !!x.cv && x.cv.added.some((l) => ADDED[l] === f || (l === 'pages' && f === 'pages'));
-  const freshCv = () => ({ found: '', added: [], url: '', near: null, reviewed: false, unchecked: false, badDoi: '' });
+  // asked / down : services interrogés avec succès / sans réponse ; cands : publications proches, à confirmer (« Est-ce celle-ci ? »)
+  const IN = (s) => ({ BnF: 'le catalogue de la BnF', Sudoc: 'le Sudoc' }[s] || s), many = (n, one, more) => n + ' ' + (n > 1 ? more : one);
+  const yearIn = (v) => (String(v || '').match(/(19|20)\d\d/) || [''])[0];
+  // livre trouvé d'une autre année que celle du CV : sans doute une autre édition, son ISBN n'est pas repris
+  const otherEdition = (it, c) => it.pubType === 'book' && !!c.rec && !!yearIn(it.date) && !!c.rec.years.length && !c.rec.years.includes(+yearIn(it.date));
+  const freshCv = () => ({ found: '', added: [], url: '', cands: [], asked: [], down: [], reviewed: false, badDoi: '' });
 
   async function fromCv(text) {
     const cv = CvParse.parse(text, known);
@@ -143,24 +148,32 @@
     if (!r.ok) throw new Error('hal');
     const m = (await r.json()).matches || {}, ids = new Map();
     part.forEach((it, k) => {
-      const h = m[k]; if (!h) return;
-      if (h.via === 'error') { it._cv.unchecked = true; return; }
+      const h = m[k], v = it._cv; if (h && h.via === 'error') { v.down.push('HAL'); return; }
+      v.asked.push('HAL'); if (!h) return;
       const z = asZotero(it, String(k)), judged = (h.candidates || [h]).map((d) => [HalStatus.judge(z, d), d]);
       const sure = judged.find((x) => x[0] === 'sure'), prob = judged.find((x) => x[0] === 'prob');
       if (sure) { it.halId = HalStatus.idN(sure[1].id); it._cv.found = 'HAL'; it._cv.url = sure[1].uri || halPage(it.halId); ids.set(it.halId, it); }
       else if (h.via === 'id' && !prob) { it._cv.badDoi = it.halId; it.halId = ''; }
-      else if (prob) it._cv.near = { title: prob[1].title, url: prob[1].uri || halPage(HalStatus.idN(prob[1].id)) };
+      else if (prob) { const d = prob[1], id = HalStatus.idN(d.id); it._cv.cands.push({ source: 'HAL', halId: id, title: d.title, who: (d.authors || []).slice(0, 6).join(', '), info: String(d.year || ''), url: d.uri || halPage(id) }); }
     });
     if (!ids.size) return;
-    // compléments (auteurs, ISSN, résumé…) : sans eux, la publication reste reconnue
-    const q = await fetch('/.netlify/functions/hal-notices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...ids.keys()] }) }).catch(() => null);
-    if (!q || !q.ok) return;
-    (await q.json()).items.forEach((x) => {
-      const it = x.ok && ids.get(HalStatus.idN(x.halId)); if (!it) return; const h = x.item;
-      it._cv.added = CorrectionsCore.enrich(it, { doi: h.doi, issn: h.issn, isbn: h.isbn, journal: h.publication || h.bookTitle, publisher: h.publisher, volume: h.articleVolume, issue: h.articleIssue, pages: h.articlePages || h.pages,
-        abstract: h.abstract, language: h.language, tags: h.tags, authors: (h.authors || []).map((a) => ({ given: a.firstName, family: a.lastName })) }, PEOPLE, match);
-    });
+    (await halRecords([...ids.keys()])).forEach((rec, id) => { const it = ids.get(id); if (it) it._cv.added = CorrectionsCore.enrich(it, rec, PEOPLE, match); });
   }
+  // compléments (auteurs, ISSN, résumé…) de notices HAL → Map(identifiant → notice) ; vide si HAL ne répond pas : la publication reste reconnue
+  async function halRecords(list) {
+    const out = new Map(), q = await fetch('/.netlify/functions/hal-notices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: list }) }).catch(() => null);
+    if (!q || !q.ok) return out;
+    (await q.json()).items.forEach((x) => {
+      if (!x.ok) return; const h = x.item;
+      out.set(HalStatus.idN(x.halId), { doi: h.doi, issn: h.issn, isbn: h.isbn, journal: h.publication || h.bookTitle, publisher: h.publisher, volume: h.articleVolume, issue: h.articleIssue, pages: h.articlePages || h.pages,
+        abstract: h.abstract, language: h.language, tags: h.tags, authors: (h.authors || []).map((a) => ({ given: a.firstName, family: a.lastName })) });
+    });
+    return out;
+  }
+  // notice proche (forme de CorrectionsCore.record) → ce que l'on montre à l'écran, avec de quoi compléter la ligne
+  const candOf = (rec, source) => ({ source: rec.source || source, rec, title: rec.title, who: rec.authors.slice(0, 6).map((a) => [a.family, a.given].filter(Boolean).join(' ')).join(', ') + (rec.authors.length > 6 ? ' et al.' : ''),
+    info: [rec.journal || rec.publisher, rec.volume && 'vol. ' + rec.volume, rec.issue && 'n° ' + rec.issue, rec.pages && 'p. ' + rec.pages, rec.years[0]].filter(Boolean).join(', '), url: rec.doi ? CollabCore.doiUrl(rec.doi) : rec.url || '' });
+  const found = (it, rec, source, match) => { const v = it._cv; v.found = rec.source || source; v.url = rec.doi ? CollabCore.doiUrl(rec.doi) : rec.url || ''; v.added = CorrectionsCore.enrich(it, rec, PEOPLE, match); v.cands = []; };
   async function search(items) {
     const match = CollabCore.creatorMatcher(PEOPLE);
     skipSearch = false; $('cv-skip').hidden = false;
@@ -168,23 +181,50 @@
       // 1. HAL : par paquets, rapide
       for (let i = 0; i < items.length; i += 20) {
         const part = items.slice(i, i + 20);
-        if (skipSearch) { part.forEach((it) => { it._cv.unchecked = true; }); continue; }
+        if (skipSearch) continue;
         say('load-status', `Recherche dans HAL… ${Math.min(i + 20, items.length)}/${items.length}`);
-        try { await searchHal(part, match); } catch (_) { part.forEach((it) => { it._cv.unchecked = true; }); }
+        try { await searchHal(part, match); } catch (_) { part.forEach((it) => { if (!it._cv.asked.includes('HAL') && !it._cv.down.includes('HAL')) it._cv.down.push('HAL'); }); }
       }
       // 2. Crossref : celles que HAL ne connaît pas (une recherche par seconde, limite du service)
       const rest = items.filter((it) => !it._cv.found && it.pubType !== 'conferencePaper');
       const cr = await CorrectionsCore.identify(rest.map((it, k) => asZotero(it, String(k))), (n, t) => say('load-status', `Recherche dans Crossref… ${n + 1}/${t}`), { stop: () => skipSearch, gap: window.CROSSREF_GAP });
       rest.forEach((it, k) => {
-        const rec = cr.recs.get(String(k)), v = it._cv;
-        if (rec) { v.found = 'Crossref'; v.url = CollabCore.doiUrl(rec.doi); v.added = CorrectionsCore.enrich(it, rec, PEOPLE, match); }
-        else if (cr.mismatch.has(String(k))) { v.badDoi = it.doi; it.doi = ''; }
-        else if (cr.failed.has(String(k))) v.unchecked = true;
+        const key = String(k), rec = cr.recs.get(key), v = it._cv;
+        if (cr.failed.has(key)) { if (!skipSearch) v.down.push('Crossref'); return; }
+        v.asked.push('Crossref');
+        if (rec) found(it, rec, 'Crossref', match);
+        else if (cr.mismatch.has(key)) { v.badDoi = it.doi; it.doi = ''; }
+        else (cr.close.get(key) || []).forEach((x) => v.cands.push(candOf(x, 'Crossref')));
       });
+      await secondChance(items.filter((it) => !it._cv.found), match);
     } finally { $('cv-skip').hidden = true; }
     items.forEach((it) => {      // prénoms des membres du laboratoire, même sans notice trouvée
       if (CorrectionsCore.enrich(it, { authors: [] }, PEOPLE, match).length && !it._cv.added.includes('prénoms')) it._cv.added.push('prénoms');
     });
+  }
+  // 3. Recherche de secours : articles et chapitres dans OpenAlex, livres dans les catalogues de la BnF et du Sudoc
+  async function secondChance(items, match) {
+    const add = (it, list, source) => list.forEach((x) => { const same = (c) => c.rec && ((c.rec.doi && c.rec.doi.toLowerCase() === x.doi.toLowerCase()) || (P.norm(c.title) === P.norm(x.title) && c.rec.years[0] === x.years[0])); if (it._cv.cands.length < 3 && !it._cv.cands.some(same)) it._cv.cands.push(candOf(x, source)); });
+    const arts = items.filter((it) => it.pubType === 'journalArticle' || it.pubType === 'bookSection');
+    const oa = await CorrectionsCore.openalex(arts.map((it, k) => asZotero(it, String(k))), (n, t) => say('load-status', `Recherche dans OpenAlex… ${n + 1}/${t}`), { stop: () => skipSearch });
+    arts.forEach((it, k) => {
+      const key = String(k), rec = oa.recs.get(key);
+      if (oa.failed.has(key)) { if (!skipSearch) it._cv.down.push('OpenAlex'); return; }
+      it._cv.asked.push('OpenAlex');
+      if (rec) found(it, rec, 'OpenAlex', match); else add(it, oa.close.get(key) || [], 'OpenAlex');
+    });
+    const books = items.filter((it) => it.pubType === 'book' && it.authors.length);
+    for (let i = 0; i < books.length && !skipSearch; i += 8) {
+      const part = books.slice(i, i + 8); let d = null;
+      say('load-status', `Recherche des livres (BnF, Sudoc)… ${Math.min(i + 8, books.length)}/${books.length}`);
+      try { const r = await fetch('/.netlify/functions/livres', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: part.map((it, k) => ({ k: String(k), title: CorrectionsCore.lead(it.title), author: it.authors[0].lastName })) }) }); if (r.ok) d = await r.json(); } catch (_) { /* sans réponse */ }
+      part.forEach((it, k) => {
+        const v = it._cv, down = d ? d.down || [] : ['BnF', 'Sudoc'], z = asZotero(it, String(k)), recs = ((d && d.books && d.books[k]) || []).map(CorrectionsCore.fromBook);
+        ['BnF', 'Sudoc'].forEach((s) => (down.includes(s) ? v.down : v.asked).push(s));
+        const rec = CorrectionsCore.sure(z, recs);
+        if (rec) found(it, rec, 'BnF', match); else add(it, CorrectionsCore.near(z, recs), 'BnF');
+      });
+    }
   }
   $('cv-skip').addEventListener('click', () => { skipSearch = true; $('cv-skip').hidden = true; });
 
@@ -193,9 +233,10 @@
     if (!x.cv || !['ok', 'warn'].includes(x.status)) return;
     const v = x.cv, base = x.status === 'warn' ? x.detail : '', bad = v.badDoi ? `L’identifiant du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
     if (v.ignored) { x.status = 'skip'; x.selected = false; x.detail = 'Mise de côté.'; return; }
-    if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `Reconnue dans ${v.found}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', bad, base].filter(Boolean).join(' '); return; }
+    if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `${v.confirmed ? 'Confirmée avec' : 'Reconnue dans'} ${IN(v.found)}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', bad, base].filter(Boolean).join(' '); return; }
     x.status = 'read'; x.selected = false;
-    x.detail = [v.near ? `Proche dans HAL : « ${String(v.near.title).slice(0, 90)} ».` : v.unchecked ? 'Recherche non faite ou sans réponse.' : x.item.pubType === 'conferencePaper' ? 'Non trouvée dans HAL.' : 'Non trouvée dans HAL ni Crossref.', bad, 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
+    const c = v.cands[0], and = (l) => l.join(', ').replace(/, ([^,]+)$/, ' et $1');
+    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} ». Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
   }
 
   function renderSkipped() {
@@ -211,7 +252,7 @@
     skipped = skipped.filter((z) => z !== x);
     const it = P.finish({ pubType: 'journalArticle', title: (rest.length > 8 ? rest : x.text).slice(0, 490), authors: a.authors, date: y ? y[0] : '', language: '', abstract: '', tags: [], doi: '', halId: '', publisher: '', place: '', pages: '', isbn: '', issn: '', publication: '', articleVolume: '', articleIssue: '', articlePages: '',
       bookTitle: '', series: '', volume: '', edition: '', conferenceName: '', conf: null, _badDates: [], _others: false, _src: 'Ligne ' + x.line, _raw: x.text });
-    rows.push({ n: rows.length + 1, ok: true, item: it, reason: '', cv: { ...freshCv(), unchecked: true }, label: it.title, src: it._src, status: '', detail: '', dupLink: '', selected: false, result: null });
+    rows.push({ n: rows.length + 1, ok: true, item: it, reason: '', cv: freshCv(), label: it.title, src: it._src, status: '', detail: '', dupLink: '', selected: false, result: null });
     rejudge(null); renderSkipped(); openEdit(rows.length - 1); saveDraft();
   });
 
@@ -232,11 +273,15 @@
     const left = rows.filter((x, k) => x.status === 'read' && k !== i).length;
     const it = rows[i].item, lg = LANGS.concat(it.language && !LANGS.some((l) => l[0] === it.language) ? [[it.language, it.language]] : []);
     const opts = (l, cur) => l.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
-    return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p>${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
+    const v = rows[i].cv, c = rows[i].status === 'read' ? v.cands[0] : null, more = left ? ', suivante' : '';
+    const ask = !c ? '' : `<div class="cand" role="group" aria-label="Publication proche trouvée dans ${esc(IN(c.source))}"><p><b>Est-ce celle-ci ?</b> Trouvée dans ${esc(IN(c.source))}${v.cands.length > 1 ? ` (${v.cands.length} propositions)` : ''}.</p>
+      <p class="t-title">${esc(c.title)}</p><p class="t-sub">${esc([c.who, c.info].filter(Boolean).join(' · '))}${/^https:\/\//.test(c.url || '') ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Voir la notice</a>` : ''}</p>${otherEdition(it, c) ? `<p class="status warn">L’année diffère de celle du CV (${esc(yearIn(it.date))}) : c’est peut-être une autre édition. Son ISBN ne sera pas repris.</p>` : ''}
+      <div class="row"><button type="button" class="btn-primary" data-yes="${i}">Oui, compléter${more}</button><button type="button" class="btn-secondary" data-no="${i}">Non</button></div></div>`;
+    return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p>${ask}${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
       <label><span>Type</span><select data-e="pubType">${opts(Object.entries(TYPE_LABEL), it.pubType)}</select></label>
       <label><span>Langue</span><select data-e="language">${opts(lg, it.language || '')}</select></label>
       ${fieldsOf(it).map(([f, l, v, w]) => `<label class="${w ? 'wide' : ''}${wasAdded(rows[i], f) ? ' added' : ''}"><span>${l}${wasAdded(rows[i], f) ? ' <em>ajouté par la recherche</em>' : ''}</span><input data-e="${f}" value="${esc(v || '')}" autocomplete="off"></label>`).join('')}</div>
-      <div class="row"><button type="button" class="btn-primary" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div></td></tr>`;
+      <div class="row"><button type="button" class="${c ? 'btn-secondary' : 'btn-primary'}" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div></td></tr>`;
   }
   let editing = -1;
   function readEdit(i) {
@@ -251,16 +296,33 @@
     } else it.conf = null;
     const pg = get('articlePages') !== null ? get('articlePages') : get('pages'); if (pg !== null) it.pages = it.articlePages = pg;      // gardées si l'on change de type
   }
-  function openEdit(i) { editing = i; renderPreview(); const el = $('edit-' + i); el.scrollIntoView({ block: 'center' }); el.querySelector('select').focus({ preventScroll: true }); }
+  function openEdit(i) { editing = i; renderPreview(); const el = $('edit-' + i); el.scrollIntoView({ block: el.offsetHeight > innerHeight ? 'start' : 'center' }); (el.querySelector('[data-yes]') || el.querySelector('select')).focus({ preventScroll: true }); }
   function closeEdit(i) { editing = -1; renderPreview(); const b = document.querySelector(`[data-edit="${i}"]`); if (b) b.focus(); }
   $('rows').addEventListener('click', (e) => {
     const d = e.target.dataset || {}; if (busy) return;
     if (d.edit != null) { if (+d.edit === editing) closeEdit(+d.edit); else openEdit(+d.edit); }
     else if (d.cancel != null) closeEdit(+d.cancel);
     else if (d.ok != null) { const x = rows[+d.ok]; readEdit(+d.ok); P.finish(x.item); x.cv.reviewed = true; x.cv.ignored = false; next(x, +d.ok); }
+    else if (d.yes != null) accept(+d.yes);
+    else if (d.no != null) { readEdit(+d.no); const x = rows[+d.no]; x.cv.cands.shift(); rejudge(x); saveDraft(); openEdit(+d.no); }
     else if (d.drop != null) { const x = rows[+d.drop]; readEdit(+d.drop); P.finish(x.item); x.cv.ignored = true; next(x, +d.drop); }
   });
+  // « Oui » : la ligne est complétée avec la notice trouvée. Son titre remplace celui du CV, c'est lui que l'on vient de confirmer.
+  async function accept(i) {
+    const x = rows[i], v = x.cv, c = v.cands[0]; if (!c) return;
+    readEdit(i); let rec = c.rec || null; if (rec && otherEdition(x.item, c)) rec = { ...rec, isbn: '', edition: '' };
+    if (c.halId) {
+      busy = true; $('edit-' + i).querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try { rec = (await halRecords([c.halId])).get(c.halId) || null; } catch (_) { rec = null; } finally { busy = false; }
+      x.item.halId = c.halId;
+    }
+    const newTitle = c.title && P.norm(c.title) !== P.norm(x.item.title); if (newTitle) x.item.title = c.title.slice(0, 490);
+    v.added = [...new Set((newTitle ? ['titre'] : []).concat(v.added, rec ? CorrectionsCore.enrich(x.item, rec, PEOPLE, CollabCore.creatorMatcher(PEOPLE)) : []))];
+    v.found = c.source; v.confirmed = true; v.ignored = false; v.url = c.url || ''; v.cands = [];
+    P.finish(x.item); next(x, i);
+  }
   $('rows').addEventListener('keydown', (e) => {            // Entrée dans un champ : même effet que « C'est correct »
+    if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return; }      // touche maintenue : ne valide pas les lignes suivantes à l'aveugle
     if (e.key === 'Enter' && e.target.matches('.edit-row input')) { e.preventDefault(); e.target.closest('.edit-row').querySelector('[data-ok]').click(); }
   });
   // Ligne suivante à relire, dans l'ordre affiché, en repartant du début à la fin de la liste
@@ -287,17 +349,18 @@
   function saveDraft() {
     if (sourceLabel !== 'CV' || !rows.length) return;
     const left = rows.filter((x) => !x.imported); if (!left.some((x) => x.selected || x.status === 'read')) { dropDraft(); return; }
-    safe.set(DRAFT, JSON.stringify({ at: Date.now(), skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected })) }));
+    safe.set(DRAFT, JSON.stringify({ at: Date.now(), skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested })) }));
   }
   function readDraft() {
-    try { const d = JSON.parse(safe.get(DRAFT) || 'null'); if (d && Array.isArray(d.rows) && d.rows.length && d.rows.every((x) => x.item && Array.isArray(x.item.authors) && x.cv && Array.isArray(x.cv.added)) && Date.now() - d.at < DRAFT_DAYS * 864e5) return d; } catch (_) { /* brouillon illisible */ }
+    try { const d = JSON.parse(safe.get(DRAFT) || 'null'); if (d && Array.isArray(d.rows) && d.rows.length && d.rows.every((x) => x.item && Array.isArray(x.item.authors) && x.cv && Array.isArray(x.cv.added)) && Date.now() - d.at < DRAFT_DAYS * 864e5) { d.rows.forEach((x) => { x.cv = { ...freshCv(), asked: ['HAL', 'Crossref'], ...x.cv }; }); return d; } }      // asked : brouillon d'une version précédente
+    catch (_) { /* brouillon illisible */ }
     return null;
   }
   async function resume(d) {
     busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = 'CV'; editing = -1;
     try {
       skipped = Array.isArray(d.skipped) ? d.skipped : [];
-      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null }; });
+      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested }; });
       say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe();
       rows.forEach((x, i) => { x.selected = !!d.rows[i].selected && ['ok', 'warn', 'read'].includes(x.status); });      // entrée dans Zotero depuis : décochée
       say('load-status', `Relecture reprise : ${rows.length} publication(s).`, 'ok'); renderSkipped(); renderPreview();
@@ -354,9 +417,10 @@
     } catch (_) { items = []; dupFailed = true; }
     LIB = items; judgeRows();
   }
+  const MORE = { volume: 'volume', issue: 'numéro', pages: 'pages', publisher: 'éditeur' };      // DOI, ISSN, ISBN : tels quels
   function judgeRows() {
     const items = LIB;
-    rows.forEach((x) => { if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
+    rows.forEach((x) => { x.dup = null; x.more = null; x.twin = false; if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
     const byDoi = new Map(), byHal = new Map(), inv = new Map();
     items.forEach((z, i) => {
       if (z.doi) byDoi.set(String(z.doi).toLowerCase(), z);
@@ -389,11 +453,15 @@
         if (best) { dup = best; sure = bv === 2 && best.itemType === it.pubType; }
       }
       const key = doi || it.halId || norm(it.title) + '|' + (String(it.date).slice(0, 4));
-      if (!dup && seen.has(key)) { x.status = 'dup'; x.detail = `Même notice que la ligne ${seen.get(key)} de ce fichier.`; return; }
+      if (!dup && seen.has(key)) { x.status = 'dup'; x.twin = true; x.detail = `Même notice que la ligne ${seen.get(key)} de ce fichier.`; return; }
       if (!seen.has(key)) seen.set(key, x.n);
       if (dup) {
         x.status = sure ? 'dup' : 'prob'; x.dupLink = dup.zoteroUrl || '';
         x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
+        if (sure) {
+          x.dup = dup; const more = CorrectionsCore.complement(it, dup), l = Object.keys(more);
+          if (l.length && x.suggested) x.detail += '. Compléments proposés.'; else if (l.length && dup.key) { x.more = more; x.detail += '. À compléter : ' + l.map((f) => MORE[f] || f).join(', ') + '.'; }
+        }
         return;
       }
       if (ck.missing.length) { x.status = 'warn'; x.detail = 'À compléter : ' + ck.missing.join(', ') + '.'; x.selected = true; return; }
@@ -416,7 +484,7 @@
     $('rows').innerHTML = order().map((i) => {
       const x = rows[i], b = BADGE[x.status], it = x.item;
       const disabled = x.status === 'err';
-      const see = x.dupLink || (x.cv && (x.cv.url || (x.cv.near && x.cv.near.url))) || '';
+      const see = x.dupLink || (x.cv && (x.cv.url || (x.cv.cands[0] && x.cv.cands[0].url))) || '';
       const link = /^https:\/\//.test(see) ? ` <a href="${esc(see)}" target="_blank" rel="noopener" aria-label="Voir la notice trouvée pour la ligne ${x.n}">Voir</a>` : '';
       const fix = x.cv ? `<div><button type="button" class="linkbtn" data-edit="${i}" aria-expanded="${i === editing}" aria-label="Relire ou corriger la ligne ${x.n}">Relire ou corriger</button></div>` : '';
       return `<tr class="${x.selected ? '' : 'off'}" data-i="${i}">
@@ -449,6 +517,7 @@
     $('go').disabled = busy || !n;
     $('go').textContent = n ? `Importer ${n} notice${n > 1 ? 's' : ''}` : 'Importer';
     $('go-hint').textContent = n ? '' : 'Cochez au moins une notice.';
+    renderMore(); renderBilan();
   }
 
   $('dup-retry').addEventListener('click', async () => {
@@ -457,6 +526,56 @@
     try { await dedupe(); renderPreview(); say('load-status', dupFailed ? 'La vérification a de nouveau échoué.' : 'Doublons vérifiés.', dupFailed ? 'err' : 'ok'); }
     finally { busy = false; $('dup-retry').disabled = false; updateCounts(); }
   });
+
+  // ───────────── notices déjà dans Zotero, à compléter ─────────────
+  // Rien n'est écrit dans Zotero : les compléments attendent un administrateur dans « Corrections proposées ».
+  function renderMore() {
+    const l = rows.filter((x) => x.more), n = {}; l.forEach((x) => Object.keys(x.more).forEach((f) => { n[f] = (n[f] || 0) + 1; }));
+    $('cv-more').hidden = !l.length && !$('cv-more-status').textContent; $('cv-more-go').hidden = !l.length; $('cv-more-go').disabled = busy;
+    $('cv-more-text').textContent = l.length ? `${many(l.length, 'notice déjà dans Zotero peut être complétée', 'notices déjà dans Zotero peuvent être complétées')} (${Object.entries(n).map(([f, k]) => (MORE[f] || f) + ' : ' + k).join(' ; ')}). Un administrateur vérifiera avant toute modification.` : '';
+  }
+  $('cv-more-go').addEventListener('click', async () => {
+    if (busy) return; busy = true; updateCounts(); say('cv-more-status', 'Envoi…');
+    const l = rows.filter((x) => x.more); let sent = 0, problem = '';
+    for (let i = 0; i < l.length && !problem; i += 50) {
+      const part = l.slice(i, i + 50);
+      try {
+        const r = await fetch('/.netlify/functions/suggestions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: sourceLabel, items: part.map((x) => ({ key: x.dup.key, set: x.more })) }) });
+        const d = await r.json().catch(() => ({})); if (!r.ok) { problem = d.message || 'Envoi impossible : réessayez plus tard.'; break; }
+        sent += d.saved || 0; part.forEach((x) => { x.suggested = true; });
+      } catch (_) { problem = 'Connexion impossible : réessayez.'; }
+    }
+    busy = false; say('cv-more-status', problem || (sent ? `${many(sent, 'notice envoyée, à valider', 'notices envoyées, à valider')} dans « Corrections proposées ».` : 'Ces notices ont été complétées entre-temps : rien à envoyer.'), problem ? 'err' : 'ok');
+    rejudge(null); saveDraft();
+  });
+
+  // ───────────── bilan du CV ─────────────
+  // Présence dans HAL : yes | maybe (notice proche à confirmer) | no | '' (HAL n'a pas répondu)
+  function inHal(x) {
+    if (x.item.halId || x.cv.found === 'HAL' || (x.dup && x.dup.halId)) return 'yes';
+    return x.cv.cands.some((c) => c.halId) ? 'maybe' : x.cv.asked.includes('HAL') ? 'no' : '';
+  }
+  const absent = () => rows.filter((x) => x.item && !x.twin && ['ok', 'warn', 'dup', 'prob'].includes(x.status) && inHal(x) === 'no');
+  function renderBilan() {
+    const box = $('card-bilan'), cv = sourceLabel === 'CV' && rows.length > 0 && !$('card-preview').hidden; box.hidden = !cv; if (!cv) return;
+    $('bilan-num').textContent = $('card-report').hidden ? 'V.' : 'VI.';
+    const l = rows.filter((x) => x.item && !x.twin && x.status !== 'skip'), n = (f) => l.filter(f).length, read = n((x) => x.status === 'read'), wait = n((x) => !x.imported && x.status !== 'dup'), gone = absent();
+    const unread = n((x) => x.status === 'read' && inHal(x) === 'no'), mute = n((x) => inHal(x) === '');
+    const word = (k, one, more) => [k, k > 1 ? more : one];
+    $('bilan').innerHTML = [word(l.length, 'publication dans ce CV', 'publications dans ce CV'), [n((x) => !x.imported && x.status === 'dup'), 'déjà dans Zotero'], word(n((x) => x.imported), 'ajoutée à l’instant', 'ajoutées à l’instant'), [wait, (wait > 1 ? 'pas encore importées' : 'pas encore importée') + (read ? `, dont ${read} à relire` : '')],
+      [gone.length, (gone.length > 1 ? 'semblent absentes de HAL' : 'semble absente de HAL') + (unread ? `, et ${many(unread, 'autre', 'autres')} à relire d’abord` : '') + (mute ? ` ; HAL n’a pas répondu pour ${mute}` : '')]].map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('');
+    $('bilan-list').innerHTML = gone.map((x) => `<li>${esc(x.item.title)}${x.item.date ? ' (' + esc(String(x.item.date).slice(0, 4)) + ')' : ''}</li>`).join('');
+    $('bilan-hal').hidden = !gone.length; $('bilan-dl').textContent = `Télécharger pour X2HAL (${gone.length})`;
+  }
+  // notice au format de l'export X2HAL ; pour un doublon, celle de Zotero, complétée par la ligne du CV
+  function forHal(x) {
+    if (x.dup) return { ...x.dup, ...Object.fromEntries([['doi', x.item.doi], ['issn', x.item.issn], ['isbn', x.item.isbn], ['volume', x.item.articleVolume], ['issue', x.item.articleIssue], ['pages', x.item.pages], ['language', x.item.language]].filter(([f, v]) => v && !x.dup[f])) };
+    const it = x.item, c = it.conf || {}, art = it.pubType === 'journalArticle';
+    return { ...asZotero(it, 'cv' + x.n), publicationTitle: it.publication, bookTitle: it.bookTitle, conferenceName: it.conferenceName, issn: it.issn, isbn: it.isbn, publisher: it.publisher, volume: art ? it.articleVolume : it.volume, issue: it.articleIssue,
+      pages: it.articlePages || it.pages, series: it.series, language: it.language, abstractNote: it.abstract, tags: it.tags, place: [c.city, c.countryName].filter(Boolean).join(', ') || it.place, date: c.startDate || it.date,
+      tex: { 'x-country': c.country, 'x-conferencestartdate': c.startDate, 'x-conferenceenddate': c.endDate, 'x-audience': c.audience, 'x-peerreviewing': c.peer, 'x-invitedcommunication': c.invited, 'x-proceedings': c.proceedings } };
+  }
+  $('bilan-dl').addEventListener('click', () => { const l = absent(); if (l.length) HalBib.save(l.map(forHal), 'cv-' + new Date().toISOString().slice(0, 10), { defaultLang: 'fr' }); });
 
   // ───────────── import ─────────────
   async function post(items, token) {
@@ -568,7 +687,7 @@
   });
   $('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) { $('paste').value = ''; await loadFile(f); } });
   $('reset').addEventListener('click', () => {
-    rows = []; lastList = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; dropDraft(); say('paste-status', ''); $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
+    rows = []; lastList = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', ''); dropDraft(); say('paste-status', ''); $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
   });
   // pré-remplissage depuis la page « Publications à examiner » : /import.html?hal=hal-01234567 (identifiants de forme stricte uniquement)
