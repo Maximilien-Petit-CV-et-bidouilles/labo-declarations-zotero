@@ -36,7 +36,10 @@
     const ka = journalKey(a), kb = journalKey(b);
     if (ka === kb) return true;
     const [s, l] = A.length <= B.length ? [A, B] : [B, A];
-    if (s.every((w) => l.includes(w))) return true;                                     // l'un contient l'autre
+    if (s.every((w) => l.includes(w))) return true;
+    // titre principal de l'un contenu dans l'autre, « revue » ignoré (« Hermès, La Revue » / « Hermès : cognition, communication, politique »)
+    const M = [a, b].map((v) => tokens(mainTitle(v)).filter((w) => w !== 'revue'));
+    if (M.some((x, i) => x.join('').length >= 5 && x.every((w) => (i ? A : B).includes(w)))) return true;                                     // l'un contient l'autre
     if (A.length === B.length && A.every((w, i) => w.startsWith(B[i]) || B[i].startsWith(w))) return true;   // abréviations
     const ini = (T) => T.map((w) => w[0]).join('');
     return (A.length === 1 && A[0].length > 2 && A[0] === ini(B)) || (B.length === 1 && B[0].length > 2 && B[0] === ini(A));
@@ -96,6 +99,8 @@
     // ISSN à proposer pour une notice qui n'en a pas → { issns, source } | null
     function suggest(it) {
       const g = ofItem.get(it); if (!g) return null;
+      const ends = g.mirabel && g.mirabel.to && yearOf(it) > g.mirabel.to;      // revue renommée : l'ISSN du titre suivant
+      if (ends) return g.mirabel.next && g.mirabel.next.issns.length ? { issns: g.mirabel.next.issns, source: 'Mir@bel, titre suivant' } : null;
       if (g.mirabel) return { issns: g.mirabel.issns.filter((i) => !bad(i)).map((i) => i.n), source: 'Mir@bel' };
       if (g.issns.size) return { issns: [...g.issns], source: 'vos autres notices de cette revue' };
       return g.known.length ? { issns: g.known, source: 'liste FNEGE' } : null;

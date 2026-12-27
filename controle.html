@@ -747,7 +747,7 @@
     (async () => {
       try {
         const r = await fetch('/.netlify/functions/public-suivi'); if (!r.ok) throw 0;
-        ITEMS = (await r.json()).items || [];
+        ITEMS = ((await r.json()).items || []).map(it => ({ ...it, creatorsText: it.creatorsText || (it.creators || []).map(CollabCore.creatorLabel).filter(Boolean).join(', ') }));
       } catch (e) { $('list').textContent = 'Impossible de charger les publications. Rechargez la page.'; return; }
       [...new Set(ITEMS.map(QC.yearOf).filter(Boolean))].sort().reverse().forEach(y => $('yr').add(new Option(y)));
       const match = CollabCore.matcher(CHERCHEURS);

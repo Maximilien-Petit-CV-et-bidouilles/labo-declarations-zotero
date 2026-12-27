@@ -125,11 +125,14 @@
           if (rev) rev.problems(it).forEach((p) => add(p.code, p.detail));
         }
       }
-      const abbr = creators.filter((x) => x.lastName && x.firstName && /^[A-Za-zÀ-ÿ]\.?$/.test(String(x.firstName).trim().split(/[\s-]+/)[0])).map((x) => `${x.lastName}, ${x.firstName}`);
+      const abbr = creators.filter((x) => x.lastName && x.firstName && /^[A-Za-zÀ-ÿ]\.?$/.test(String(x.firstName).trim().split(/[\s-]+/)[0])
+        && !String(x.firstName).split(/[\s.-]+/).some((w) => w.length > 1))   // « W. Gregory » : le prénom usuel est bien donné
+       .map((x) => `${x.lastName}, ${x.firstName}`);
       if (abbr.length) add("firstname", abbr.join(" ; "));
       if (creators.some((x) => !x.lastName && x.name)) add("onefield", creators.filter((x) => !x.lastName).map((x) => x.name).join(" ; "));
       if (it.doi && !/^10\.\d{4,9}\/\S+$/.test(doiN(it.doi))) add("doi", it.doi);
-      if (it.issn && !/^\d{4}-?\d{3}[\dXx]$/.test(String(it.issn).trim())) add("issn", it.issn);
+      // plusieurs ISSN (papier et électronique) séparés par une virgule, un point-virgule ou un espace : écriture normale dans Zotero
+      if (it.issn && !/^(ISSN:?\s*)?\d{4}-?\d{3}[\dXx]([\s,;\/]+\d{4}-?\d{3}[\dXx])*$/i.test(String(it.issn).trim())) add("issn", it.issn);
       const others = new Set();
       [byDoi.get(doiN(it.doi)), byTitle.get(norm(it.title) + "|" + yearOf(it))].forEach((g) => (g || []).forEach((x) => { if (x !== it) others.add(x); }));
       if (others.size) {

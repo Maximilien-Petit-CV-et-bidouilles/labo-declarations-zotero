@@ -38,9 +38,9 @@ test("noms de revues : écritures différentes acceptées, revues différentes d
   [["Management & Avenir", "Revue management & avenir"], ["Gestion et management public", "Gestion et management public : la Revue du RECEMAP"],
     ["Innovations", "Innovations. Cahiers d'économie de l'innovation"], ["Management & Prospective (Gestion 2000)", "Gestion 2000"],
     ["Management international/International Management/Gestiòn Internacional", "Management international"], ["Politiques et management public", "Politiques & management public"],
-    ["J. Bus. Ethics", "Journal of Business Ethics"], ["RFAP", "Revue française d'administration publique"], ["REVUE FRANÇAISE DE GESTION", "Revue française de gestion"]]
+    ["J. Bus. Ethics", "Journal of Business Ethics"], ["RFAP", "Revue française d'administration publique"], ["Hermès, La Revue", "Hermès : cognition, communication, politique"], ["REVUE FRANÇAISE DE GESTION", "Revue française de gestion"]]
     .forEach(([a, b]) => assert.ok(V.sameName(a, b), a + " / " + b));
-  [["Revue française de gestion", "Management international"], ["Santé Publique", "Vie sociale"], ["Business History", "European Management Journal"], ["Revue française de gestion", "Revue française d'administration publique"]]
+  [["Revue française de gestion", "Management international"], ["Santé Publique", "Vie sociale"], ["Journal de gestion et d'économie de la santé", "Journal de gestion et d'économie médicales"], ["Business History", "European Management Journal"], ["Revue française de gestion", "Revue française d'administration publique"]]
     .forEach(([a, b]) => assert.ok(!V.sameName(a, b), a + " / " + b));
 });
 
@@ -102,4 +102,15 @@ test("traduction probable : même article en plusieurs langues, sans confondre d
   assert.deepEqual(it.map((x) => T.has(x)), [true, true, true, false, false, false, false]);
   const c = QC.check(it, it).find((r) => r.it === it[0]).codes.find((x) => x.code === "translation");
   assert.match(c.detail, /espagnol, anglais/);
+});
+
+test("Contrôle : cas réels qui ne sont pas des erreurs (deux ISSN, prénom usuel après une initiale), revue renommée", async () => {
+  const codes = (it, rev) => (QC.check([it], [it], rev)[0] || { codes: [] }).codes.map((c) => c.code);
+  for (const i of ["1478-3363, 1478-3371", "0953-7287 1366-5871", "ISSN: 0936-9937", "0152-7401;1965-0620"]) assert.ok(!codes(art("R", i)).includes("issn"), i);
+  for (const i of ["1478-336", "abc", "1478-3363, xx"]) assert.ok(codes(art("R", i)).includes("issn"), i);
+  assert.ok(!codes(art("R", "", 2024, { creators: au("Voss, W. Gregory") })).includes("firstname"));
+  for (const n of ["Sebai, J.", "Szostak, B. L.", "Martin, J.-P."]) assert.ok(codes(art("R", "", 2024, { creators: au(n) })).includes("firstname"), n);
+  const it = art("Gestion 2000", "", 2024); mirabel();
+  const rev = V.build([it], await journals({ issn: "0773-0543" }), fn);
+  assert.deepEqual(rev.suggest(it), { issns: ["3000-0009"], source: "Mir@bel, titre suivant" });
 });

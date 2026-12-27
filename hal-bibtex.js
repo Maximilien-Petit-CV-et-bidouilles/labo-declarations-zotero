@@ -61,7 +61,7 @@
 
     if (type === "article") {
       add("journal", esc(it.publicationTitle)); if (!it.publicationTitle) missing.push("revue");
-      add("issn", esc(it.issn));
+      add("issn", esc((String(it.issn || "").match(/\d{4}-?\d{3}[\dXx]/) || [it.issn])[0]));   // un seul ISSN : Zotero en contient souvent deux
       add("volume", esc(it.volume)); add("number", esc(it.issue));
     } else if (type === "inproceedings") {
       const tex = it.tex || {};
