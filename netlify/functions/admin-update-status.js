@@ -9,6 +9,7 @@
 const { json, limiter } = require("./lib/guard");
 const { record } = require("./lib/journal");
 const { requireUser } = require("./lib/auth");
+const { parseFlags, upsertDLAB } = require("./lib/dlab");
 
 const tooMany = limiter(60000, 60);
 const KEY_RE = /^[A-Za-z0-9]{8}$/;
@@ -126,44 +127,6 @@ function normalizeBool(v) {
 
 function todayParis() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-}
-
-// Valeurs du bloc [DLAB] (même lecture que public-suivi)
-function parseFlags(extra) {
-  const s = String(extra || "");
-  const start = s.indexOf("[DLAB]"), end = s.indexOf("[/DLAB]");
-  const flags = {};
-  if (start === -1 || end === -1 || end <= start) return flags;
-  s.slice(start + 6, end).split("\n").forEach((line) => {
-    const m = line.match(/^\s*([^:]+?)\s*:\s*(.*?)\s*$/);
-    if (m && m[1]) flags[m[1].trim()] = m[2].trim();
-  });
-  return flags;
-}
-
-// Met à jour (ou ajoute) uniquement les lignes demandées ; valeur null = supprimer la ligne. Tout le reste est conservé tel quel.
-function upsertDLAB(extra, edits) {
-  const s = String(extra || "");
-  const start = s.indexOf("[DLAB]"), end = s.indexOf("[/DLAB]");
-  let before = s, lines = [], after = "";
-  if (start !== -1 && end !== -1 && end > start) {
-    before = s.slice(0, start);
-    after = s.slice(end + 7);
-    lines = s.slice(start + 6, end).split("\n").map((l) => l.replace(/\r$/, ""));
-    while (lines.length && !lines[0].trim()) lines.shift();
-    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  }
-  const keyOf = (l) => { const i = l.indexOf(":"); return i === -1 ? null : l.slice(0, i).trim(); };
-  for (const [k, v] of Object.entries(edits || {})) {
-    const idx = lines.findIndex((l) => keyOf(l) === k);
-    if (v === null || v === undefined) { if (idx !== -1) lines.splice(idx, 1); continue; }
-    if (idx !== -1) lines[idx] = `${k}: ${v}`; else lines.push(`${k}: ${v}`);
-  }
-  const parts = [];
-  if (before.trim()) parts.push(before.trimEnd());
-  parts.push(`[DLAB]\n${lines.join("\n")}\n[/DLAB]`);
-  if (after.trim()) parts.push(after.trimStart());
-  return parts.join("\n\n").trim() + "\n";
 }
 
 module.exports.__test = { upsertDLAB, parseFlags, normalizeBool };

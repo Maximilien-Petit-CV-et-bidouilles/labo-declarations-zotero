@@ -6,6 +6,7 @@
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 const { fetchAll } = require("./lib/zotero-all");
+const { parseFlags } = require("./lib/dlab");
 const tooMany = limiter(60000, 30);
 
 exports.handler = async (event, context) => {
@@ -86,31 +87,10 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
 
       creators: Array.isArray(d.creators) ? d.creators : [],
       extra: d.extra || "",
-      flags: parseDLABFlags(d.extra || ""),
+      flags: parseFlags(d.extra || ""),
 
       zoteroUrl: buildZoteroUrl(libraryType, libraryId, d.key)
     }));
-}
-
-function parseDLABFlags(extra) {
-  const s = String(extra || "");
-  const start = s.indexOf("[DLAB]");
-  const end = s.indexOf("[/DLAB]");
-  if (start === -1 || end === -1 || end <= start) return {};
-
-  const block = s.slice(start + 6, end).trim();
-  const flags = {};
-
-  block.split("\n").forEach((line) => {
-    const m = line.match(/^\s*([^:]+)\s*:\s*(.*?)\s*$/);
-    if (!m) return;
-    const key = m[1].trim();
-    const val = m[2].trim();
-    if (!key) return;
-    flags[key] = val;
-  });
-
-  return flags;
 }
 
 function buildZoteroUrl(libraryType, libraryId, itemKey) {

@@ -9,6 +9,7 @@
 
 // Garde-fous communs (lib/guard.js) : provenance de la requête et plafond par adresse IP
 const { sameSite, limiter } = require("./lib/guard");
+const { parseFlags } = require("./lib/dlab");
 const tooMany = limiter(10 * 60 * 1000, 240);
 
 exports.handler = async (event) => {
@@ -218,7 +219,7 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       tags: (Array.isArray(d.tags) ? d.tags : []).map((t) => (t && t.tag) || "").filter((t) => t && !/^HALID:/i.test(t)),
 
       creators: Array.isArray(d.creators) ? d.creators : [],
-      flags: parseDLABFlags(d.extra || ""),
+      flags: parseFlags(d.extra || ""),
       tex: parseTexLines(d.extra || ""),
       // résumé : seulement pour les communications (utile à l'export X2HAL, limite le poids de la réponse)
       abstractNote: d.itemType === "conferencePaper" ? String(d.abstractNote || "").slice(0, 3000) : "",
@@ -227,35 +228,6 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       zoteroUrl: buildZoteroUrl(libraryType, libraryId, d.key),
       key: d.key || ""
     }));
-}
-
-// Parse le bloc DLAB dans extra:
-// [DLAB]
-// hal_create: yes
-// comms_publish: no
-// hal_done: yes
-// comms_done: no
-// axes: PICMAP, MOPTIS
-// [/DLAB]
-function parseDLABFlags(extra) {
-  const s = String(extra || "");
-  const start = s.indexOf("[DLAB]");
-  const end = s.indexOf("[/DLAB]");
-  if (start === -1 || end === -1 || end <= start) return {};
-
-  const block = s.slice(start + 6, end).trim();
-  const flags = {};
-
-  block.split("\n").forEach((line) => {
-    const m = line.match(/^\s*([^:]+)\s*:\s*(.*?)\s*$/);
-    if (!m) return;
-    const key = m[1].trim();
-    const val = m[2].trim();
-    if (!key) return;
-    flags[key] = val;
-  });
-
-  return flags;
 }
 
 // Lignes « tex.nom: valeur » du champ Extra (convention Better BibTeX) → { nom: valeur }
