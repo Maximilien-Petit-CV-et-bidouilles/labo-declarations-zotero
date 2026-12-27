@@ -8,6 +8,7 @@
 // ✅ Ajout : inclut aussi les items "conferencePaper"
 
 // Garde-fous communs (lib/guard.js) : provenance de la requête et plafond par adresse IP
+const { parseTex } = require("./lib/tex");
 const { sameSite, limiter } = require("./lib/guard");
 const { parseFlags } = require("./lib/dlab");
 const tooMany = limiter(10 * 60 * 1000, 240);
@@ -220,7 +221,7 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
 
       creators: Array.isArray(d.creators) ? d.creators : [],
       flags: parseFlags(d.extra || ""),
-      tex: parseTexLines(d.extra || ""),
+      tex: parseTex(d.extra || ""),
       // résumé : seulement pour les communications (utile à l'export X2HAL, limite le poids de la réponse)
       abstractNote: d.itemType === "conferencePaper" ? String(d.abstractNote || "").slice(0, 3000) : "",
 
@@ -228,16 +229,6 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       zoteroUrl: buildZoteroUrl(libraryType, libraryId, d.key),
       key: d.key || ""
     }));
-}
-
-// Lignes « tex.nom: valeur » du champ Extra (convention Better BibTeX) → { nom: valeur }
-function parseTexLines(extra) {
-  const out = {};
-  String(extra || "").split("\n").forEach((line) => {
-    const m = line.match(/^\s*tex\.([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
-    if (m && m[2]) out[m[1].toLowerCase()] = m[2];
-  });
-  return out;
 }
 
 function buildZoteroUrl(libraryType, libraryId, itemKey) {

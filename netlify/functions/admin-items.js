@@ -7,6 +7,7 @@ const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 const { fetchAll } = require("./lib/zotero-all");
 const { parseFlags } = require("./lib/dlab");
+const { parseTex } = require("./lib/tex");
 const tooMany = limiter(60000, 30);
 
 exports.handler = async (event, context) => {
@@ -89,6 +90,7 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       // pour la page « Corrections proposées »
       issn: d.ISSN || "",
       language: d.language || "",
+      tex: parseTex(d.extra || ""),
 
       creators: Array.isArray(d.creators) ? d.creators : [],
       extra: d.extra || "",

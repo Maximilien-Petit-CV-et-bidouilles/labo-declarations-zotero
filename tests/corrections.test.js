@@ -67,7 +67,7 @@ test("rien n'est écrit : sans sauvegarde, sans trace possible, entrées invalid
   const good = [{ key: "AAAAAAAA", set: { language: "fr" } }];
   reset(); backup(false); assert.equal((await apply(good)).st, 409);
   backup(true); failSet = true; assert.equal((await apply(good)).st, 502); failSet = false;
-  for (const set of [{ title: "x" }, { extra: "x" }, { ISSN: "0152-7402" }, { ISSN: "" }, { language: "xx" }, { language: "" }, {}, null, { ISSN: "0152-7401", creators: [] }]) assert.equal((await apply([{ key: "AAAAAAAA", set }])).st, 400, JSON.stringify(set));
+  for (const set of [{ title: "x" }, { extra: "x" }, { creators: [] }, { constructor: "x" }, { DOI: "abc" }, { DOI: ["10.1000/a"] }, { volume: "<b>" }, { place: "Lyon" }, { place: "Lyon\ntex.x-audience: a, France" }, { "x-audience": "Yes" }, { "x-proceedings": "Yes\n[DLAB]" }, { "x-autre": "Yes" }, { firstNames: [] }, { firstNames: [{ i: 0, last: "Sebai", from: "Jihane", to: "Julie" }] }, { firstNames: [{ i: 0, last: "Sebai", from: "J.", to: "Stela" }] }, { ISSN: "0152-7402" }, { ISSN: "" }, { language: "xx" }, { language: "" }, {}, null, { ISSN: "0152-7401", creators: [] }]) assert.equal((await apply([{ key: "AAAAAAAA", set }])).st, 400, JSON.stringify(set));
   assert.equal((await apply([...good, ...good])).st, 400, "même notice deux fois"); assert.equal((await apply([{ key: "../x", set: { language: "fr" } }])).st, 400);
   assert.equal((await apply(Array.from({ length: 21 }, (_, i) => ({ key: "K" + String(i).padStart(7, "0"), set: { language: "fr" } })))).st, 400);
   assert.equal((await apply(good, { headers: { origin: "https://autre.fr" } })).st, 403); assert.equal((await apply(good, { email: "z@z.fr" })).st, 403);
@@ -80,4 +80,33 @@ test("liste des sauvegardes : ouvrir l'Admin plusieurs fois dans la minute ne la
   const { handler } = require(F("admin-backup.js"));
   const go = () => handler({ httpMethod: "GET", headers: { host: "x.fr", authorization: "Bearer t", "x-nf-client-connection-ip": "4.4.4.4" }, queryStringParameters: { list: "1" } }, { clientContext: { user: { email: "a@b.fr" } } });
   for (let i = 0; i < 12; i++) { const r = await go(); assert.equal(r.statusCode, 200); assert.equal(JSON.parse(r.body).health.state, "ok"); }
+});
+
+test("article : DOI, volume, numéro, pages et prénom ; annulation exacte", async () => {
+  reset(); const a = Z.get("AAAAAAAA"); a.volume = ""; a.creators = [{ creatorType: "author", firstName: "Aline", lastName: "Courie" }, { creatorType: "author", firstName: "J.", lastName: "Sebai" }];
+  const avant = JSON.stringify(a.creators), set = { DOI: "10.1000/x.1", volume: "12", issue: "3-4", pages: "45–67", firstNames: [{ i: 1, last: "Sebai", from: "J.", to: "Jihane" }] };
+  const r = await apply([{ key: "AAAAAAAA", set }]);
+  assert.equal(by(r).AAAAAAAA.ok, true); assert.equal(a.DOI, "10.1000/x.1"); assert.deepEqual(a.creators.map((c) => c.firstName), ["Aline", "Jihane"]); assert.equal(a.creators[0].creatorType, "author");
+  a.volume = "13";                                                                    // corrigé à la main entre-temps
+  assert.equal(by(await call("POST", { action: "undo", id: r.d.id })).AAAAAAAA.ok, true);
+  assert.equal(JSON.stringify(a.creators), avant); assert.equal(a.DOI, ""); assert.equal(a.volume, "13");
+});
+
+test("prénoms : refusés si les auteurs ont changé", async () => {
+  reset(); Z.get("AAAAAAAA").creators = [{ creatorType: "author", firstName: "Jean", lastName: "Sebai" }];
+  const r = await apply([{ key: "AAAAAAAA", set: { firstNames: [{ i: 0, last: "Sebai", from: "J.", to: "Jihane" }] } }]);
+  assert.match(by(r).AAAAAAAA.message, /Auteurs modifiés/); assert.equal(posts.length, 0);
+});
+
+test("communication : lieu et réponses HAL dans Extra, bloc [DLAB] intact, annulation ; refus sur un article", async () => {
+  reset(); const c = Z.get("CCCCCCCC"); c.place = "Lyon"; c.extra = "Declarant: X\n\n[DLAB]\nhal_create: yes\n[/DLAB]"; const src = c.extra;
+  const set = { place: "Lyon, France", "x-country": "FR", "x-audience": "International", "x-peerreviewing": "Yes" };
+  assert.equal(by(await apply([{ key: "AAAAAAAA", set }])).AAAAAAAA.ok, false);
+  const r = await apply([{ key: "CCCCCCCC", set }]); assert.equal(by(r).CCCCCCCC.ok, true);
+  assert.equal(c.place, "Lyon, France"); assert.ok(c.extra.startsWith(src)); assert.match(c.extra, /\ntex\.x-peerreviewing: Yes$/);
+  assert.equal(by(await apply([{ key: "CCCCCCCC", set: { "x-audience": "National" } }])).CCCCCCCC.ok, false);          // déjà rempli
+  assert.equal(by(await apply([{ key: "CCCCCCCC", set: { place: "Lyon, France, France" } }])).CCCCCCCC.ok, false);
+  c.extra = c.extra.replace("tex.x-audience: International", "tex.x-audience: National");
+  await call("POST", { action: "undo", id: r.d.id });
+  assert.equal(c.place, "Lyon"); assert.equal(c.extra, src + "\n\ntex.x-audience: National");
 });

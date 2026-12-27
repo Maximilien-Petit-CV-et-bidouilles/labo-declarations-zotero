@@ -24,7 +24,7 @@ Application web du laboratoire LAREQUOI (UVSQ / Université Paris-Saclay) pour *
 | Pour qui | Quoi |
 |---|---|
 | Les chercheurs (sans connexion) | Déclarer une publication ou une communication, importer un lot de notices (CSV, BibTeX, identifiants HAL), générer leur CV, consulter leur fiche et le suivi HAL / Communication, vérifier la qualité des notices avant dépôt, explorer les collaborations (internes et externes) |
-| L'administration du laboratoire (connexion) | Marquer les demandes HAL / Communication comme traitées, repérer les publications absentes de Zotero, gérer la liste des chercheurs, compléter les ISSN et langues manquants, consulter le journal des actions, télécharger les sauvegardes |
+| L'administration du laboratoire (connexion) | Marquer les demandes HAL / Communication comme traitées, repérer les publications absentes de Zotero, gérer la liste des chercheurs, compléter les champs manquants des notices, consulter le journal des actions, télécharger les sauvegardes |
 
 Le formulaire de déclaration reste **volontairement libre d'accès** (pas de compte à créer) ; des garde-fous limitent les abus (voir [Sécurité](#sécurité-et-vie-privée)).
 
@@ -43,7 +43,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
 | `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion |
-| `admin-corrections.html` | Corrections proposées : compléter les ISSN et langues vides, avec validation et annulation | connexion |
+| `admin-corrections.html` | Corrections proposées : compléter ISSN, langue, DOI, volume, numéro, pages, prénoms abrégés, et les communications (lieu, réponses HAL), avec validation et annulation | connexion |
 | `admin-journal.html` | Journal des actions du back-office, export CSV | connexion |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales ; la page Confidentialité reste à faire valider par le DPO | libre |
 | `auth.html`, `404.html` | Activation d'un compte invité (Netlify Identity), page d'erreur | libre |
@@ -77,7 +77,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `chercheurs.js` | Liste de secours des chercheurs (remplacée à l'exécution, voir plus bas) |
 | `hal-status.js`, `controle-qualite.js`, `depot-aide.js`, `hal-bibtex.js` | Modules partagés : statut HAL des notices, contrôle qualité, aide au dépôt, export BibTeX pour X2HAL |
 | `netlify/functions/` | Fonctions serveur (tableau ci-dessous) |
-| `netlify/functions/lib/` | Bibliothèques communes : `guard.js` (anti-abus, réponses JSON, origine), `auth.js` (authentification, `ADMIN_EMAILS`), `journal.js`, `blobstore.js`, `backup-health.js` (état de la sauvegarde), `budget.js` (budget d'écriture), `zotero-item.js` (construction des notices, `sanitizeExtra`), `zotero-all.js` (lecture paginée), `dlab.js` (bloc `[DLAB]`), `chercheurs.js` + `chercheurs-seed.json` |
+| `netlify/functions/lib/` | Bibliothèques communes : `guard.js` (anti-abus, réponses JSON, origine), `auth.js` (authentification, `ADMIN_EMAILS`), `journal.js`, `blobstore.js`, `backup-health.js` (état de la sauvegarde), `budget.js` (budget d'écriture), `zotero-item.js` (construction des notices, `sanitizeExtra`), `zotero-all.js` (lecture paginée), `dlab.js` (bloc `[DLAB]`), `tex.js` (lignes `tex.…`), `chercheurs.js` + `chercheurs-seed.json` |
 | `tests/` | Tests automatisés (`npm test`) |
 | `_headers`, `_redirects`, `robots.txt` | En-têtes de sécurité et de cache, redirections, robots |
 
@@ -96,7 +96,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
 | `admin-chercheurs` | connexion | Gestion de la liste des chercheurs |
-| `admin-corrections` | connexion | Remplit des champs vides (`ISSN`, `language`), 20 notices au plus par envoi, et annule un lot |
+| `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
 | `admin-journal`, `admin-backup` | connexion | Journal ; sauvegarde complète téléchargeable |
 | `backup-auto.mjs` | planifiée | Sauvegarde quotidienne |
 
@@ -156,7 +156,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` (champs vides seulement, conflits, annulation), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -178,7 +178,7 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 
 ### Corrections proposées
 
-Les propositions sont calculées dans le navigateur (`assets/revues-core.js` pour les ISSN, `controle-qualite.js` pour la langue). Le serveur revérifie tout : champs et valeurs autorisés, champ encore vide dans Zotero, version de la notice, sauvegarde de la nuit complète. Le lot est enregistré avant l'écriture. L'annulation ne vide un champ que s'il contient encore la valeur posée. L'outil ne supprime et ne fusionne jamais de notice.
+Les propositions sont calculées dans le navigateur (`assets/revues-core.js` pour les ISSN, `controle-qualite.js` pour la langue, `assets/corrections-core.js` pour les prénoms et Crossref). Crossref est interrogé depuis le navigateur, sur demande, une requête par seconde au plus (limite du service) ; un DOI n'est proposé que si le titre, l'année et le premier auteur concordent. Le lieu et les réponses HAL des communications se saisissent à la main (lignes `tex.x-…` du champ Extra). Le serveur revérifie tout : champs et valeurs autorisés, champ encore vide dans Zotero, version de la notice, sauvegarde de la nuit complète. Le lot est enregistré avant l'écriture. Seule valeur remplacée : un prénom abrégé. L'annulation ne touche un champ que s'il contient encore la valeur posée. L'outil ne supprime et ne fusionne jamais de notice.
 
 ### Liste des chercheurs (gestion depuis le back-office)
 

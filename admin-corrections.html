@@ -140,6 +140,13 @@
     #confirm:focus, #report:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
     #report ul { margin: 6px 0 0 20px; }
     .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .card { background: var(--page); border: 1px solid var(--rule); padding: 14px 18px; margin-bottom: 12px; }
+    .card h3 { font-size: 1rem; font-weight: 600; }
+    .card .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; align-items: end; }
+    .card label span { display: block; font-size: .82rem; color: var(--muted); margin-bottom: 3px; }
+    .card input, .card select { width: 100%; min-width: 0; }
+    .card .err { color: var(--bad); font-size: .85rem; margin-top: 8px; }
+    .after, #rows td:last-child { overflow-wrap: anywhere; }
     h2.sec { font-size: 1.15rem; margin: 28px 0 8px; }
     .table-wrap.full { border-top: 1px solid var(--rule); }
     @media (max-width: 740px) { td.pick { width: 100%; } }
@@ -171,7 +178,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
       <h1>Corrections <em>proposées</em></h1>
-      <p class="sh-desc">Cette page complète dans Zotero les ISSN et les langues qui manquent. Rien n’est modifié tant que vous n’avez pas coché et confirmé. Un champ déjà rempli n’est jamais remplacé. <a href="/admin.html">← Retour au back-office</a></p>
+      <p class="sh-desc">Cette page complète les notices de Zotero. Rien n’est modifié tant que vous n’avez pas confirmé. Un champ déjà rempli n’est jamais remplacé, sauf un prénom abrégé, écrit en entier (« J. » devient « Jihane »). <a href="/admin.html">← Retour au back-office</a></p>
       <div class="sh-rule"></div>
     </div>
 
@@ -194,10 +201,15 @@
         <div class="btns"><button type="button" class="primary" id="go">Écrire dans Zotero</button><button type="button" class="ghost" id="cancel">Annuler</button></div>
       </div>
 
+      <h2 class="sec">Propositions automatiques</h2>
       <div class="controls-block">
+        <div class="corr-tools" style="border-bottom:1px solid var(--rule)">
+          <button type="button" class="ghost" id="cr" hidden>Chercher dans Crossref</button>
+          <span class="mini" id="crInfo" role="status" aria-live="polite" style="flex:1 1 220px"></span>
+        </div>
         <div class="corr-tools">
           <label for="fField">Champ</label>
-          <select id="fField"><option value="">Tous</option><option value="ISSN">ISSN</option><option value="language">Langue</option></select>
+          <select id="fField"><option value="">Tous</option><option value="ISSN">ISSN</option><option value="language">Langue</option><option value="DOI">DOI</option><option value="biblio">Volume, numéro, pages</option><option value="firstNames">Prénoms abrégés</option></select>
           <button type="button" class="ghost" id="all">Tout cocher (20 notices au plus)</button>
           <button type="button" class="ghost" id="none">Tout décocher</button>
           <span class="grow"></span>
@@ -219,7 +231,11 @@
           </table>
         </div>
       </div>
-      <p class="mini" style="margin-top:8px">La langue est déduite des mots du titre : vérifiez-la si le texte n’est pas dans la langue du titre. Revues : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a> (Licence Ouverte) et liste FNEGE.</p>
+      <p class="mini" style="margin-top:8px">La langue est déduite des mots du titre : vérifiez-la si le texte n’est pas dans la langue du titre. Crossref est interrogé directement par votre navigateur. Revues : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a> (Licence Ouverte) et liste FNEGE.</p>
+
+      <h2 class="sec">Communications à compléter à la main</h2>
+      <p class="mini" style="margin-bottom:10px">Aucune source fiable ne donne ces informations. Répondez seulement à ce que vous savez : le reste ne sera pas modifié.</p>
+      <div id="man"></div>
 
       <h2 class="sec">Corrections déjà faites</h2>
       <div class="table-wrap full">
@@ -247,13 +263,24 @@
   <script src="/assets/fnege-core.js"></script>
   <script src="/assets/revues-core.js"></script>
   <script src="/controle-qualite.js"></script>
+  <script src="/assets/corrections-core.js"></script>
+  <script src="/assets/pays.js"></script>
+  <script src="/chercheurs.js"></script>
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const LIMIT = 20;                                  // notices par envoi (même limite que le serveur)
-    const FIELD = { ISSN: 'ISSN', language: 'Langue' }, LANG = { fr: 'fr (français)', en: 'en (anglais)', es: 'es (espagnol)' };
-    let PROPS = [], BATCHES = [], HEALTH = null, BUSY = false;
+    const FIELD = { ISSN: 'ISSN', language: 'Langue', DOI: 'DOI', biblio: 'Volume, numéro, pages', firstNames: 'Prénom', volume: 'volume', issue: 'numéro', pages: 'pages', place: 'Lieu',
+      'x-country': 'Pays', 'x-audience': 'Public', 'x-peerreviewing': 'Comité de lecture', 'x-invitedcommunication': 'Communication invitée', 'x-proceedings': 'Actes' };
+    const LANG = { fr: 'fr (français)', en: 'en (anglais)', es: 'es (espagnol)' };
+    const WORD = { Yes: 'oui', No: 'non', International: 'international', National: 'national', 'Not set': 'non spécifié' };
+    const YESNO = [['Yes', 'Oui'], ['No', 'Non']];
+    const ASK = [['x-audience', 'Public de la manifestation', [['International', 'International'], ['National', 'National'], ['Not set', 'Non spécifié']]],
+      ['x-peerreviewing', 'Comité de lecture ?', YESNO], ['x-invitedcommunication', 'Communication invitée ?', YESNO], ['x-proceedings', 'Publiée dans des actes ?', YESNO]];
+    const PEOPLE = typeof CHERCHEURS === 'undefined' ? [] : CHERCHEURS, COUNTRIES = PaysCore.list();
+    let PROPS = [], BATCHES = [], HEALTH = null, BUSY = false, ITEMS = [], REV = null, CR = null, PENDING = null;
+    const DRAFT = new Map();                           // saisies en cours : clé → { city, country, x-… }
     const PICKED = new Set();                          // identifiants « clé|champ » cochés
 
     let msgTimer = 0;
@@ -305,37 +332,86 @@
     const shown = () => PROPS.filter(p => !$('fField').value || p.field === $('fField').value);
     const pickedKeys = () => new Set([...PICKED].map(i => i.split('|')[0]));
 
-    // Propositions : seulement des champs vides, à partir de Mir@bel, de la liste FNEGE, des autres notices ou des mots du titre
-    function propose(items, rev){
-      const tr = QC.translations(items), out = [];
-      items.forEach(it => {
+    // « ISSN 1234-5678 », « J. Sebai → Jihane »…
+    const describe = (f, v) => f === 'firstNames' ? v.map(n => `${n.from} ${n.last} → ${n.to}`).join(', ') : FIELD[f] + ' ' + (WORD[v] || v);
+    const describeAll = o => Object.entries(o).filter(([f]) => f !== 'x-country').map(([f, v]) => describe(f, v)).join(', ');
+
+    // Propositions : champs vides (et prénoms abrégés), d'après Mir@bel, la liste FNEGE, les autres notices, le titre, la liste des chercheurs et Crossref
+    function propose(){
+      const tr = QC.translations(ITEMS), out = [], who = CollabCore.creatorMatcher(PEOPLE);
+      ITEMS.forEach(it => {
         const base = { key: it.key, title: it.title || '(sans titre)', url: it.zoteroUrl, sub: [QC.yearOf(it), it.publicationTitle || it.bookTitle || it.conferenceName].filter(Boolean).join(' · '), tr: tr.has(it) };
+        const add = (field, set, show, from, more) => out.push({ ...base, field, set, show, from, ...more });
+        const rec = CR && CR.recs.get(it.key), found = !!rec && CR.found.has(it.key);
         if (it.itemType === 'journalArticle' && !String(it.issn || '').trim()) {
-          const s = rev.suggest(it);
-          if (s && s.issns.length) out.push({ ...base, field: 'ISSN', value: s.issns.slice(0, 2).join(', '), show: s.issns.slice(0, 2).join(', '), from: s.source });
+          const s = REV.suggest(it), v = s ? s.issns.slice(0, 2).join(', ') : '';
+          if (v) add('ISSN', { ISSN: v }, v, s.source);
         }
         const lang = !String(it.language || '').trim() && QC.titleLang(it.title);
-        if (lang) out.push({ ...base, field: 'language', value: lang, show: LANG[lang], from: 'mots du titre' });
+        if (lang) add('language', { language: lang }, LANG[lang], 'mots du titre');
+        const seen = rec ? `« ${rec.title} », ${[rec.journal, rec.years[0]].filter(Boolean).join(', ')}` : '';
+        if (found && !it.doi) add('DOI', { DOI: rec.doi }, rec.doi, 'Crossref : ' + seen, { link: CollabCore.doiUrl(rec.doi) });
+        if (rec && it.itemType === 'journalArticle') {
+          const b = CorrectionsCore.biblio(it, rec);
+          if (Object.keys(b).length) add('biblio', b, describeAll(b), (found ? 'Crossref, avec le DOI trouvé : ' : 'Crossref, d’après le DOI : ') + seen);
+        }
+        const names = CorrectionsCore.firstNames(it, PEOPLE, who, rec);
+        if (names.length) add('firstNames', { firstNames: names.map(({ i, last, from, to }) => ({ i, last, from, to })) }, names.map(n => `${n.to} ${n.last}`).join(', '),
+          [...new Set(names.map(n => n.source))].join(', '), { before: names.map(n => `${n.from} ${n.last}`).join(', ') });
       });
-      return out.sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.field.localeCompare(b.field));
+      PROPS = out.sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.field.localeCompare(b.field));
+      const ids = new Set(PROPS.map(idOf)); [...PICKED].forEach(i => { if (!ids.has(i)) PICKED.delete(i); });
     }
+
+    // Communications : lieu et réponses demandées par HAL, saisis à la main
+    const missing = it => ({ place: !/,/.test(it.place || ''), ask: ASK.filter(([k]) => !(it.tex || {})[k]) });
+    // saisie en cours d'une notice → { set, error, empty }
+    function manualSet(it){
+      const d = DRAFT.get(it.key) || {}, m = missing(it), set = {};
+      let error = '';
+      m.ask.forEach(([f]) => { if (d[f]) set[f] = d[f]; });
+      const typed = (d.city || '').replace(/\s+/g, ' ').trim(), city = String(it.place || '').trim() || typed, c = COUNTRIES.find(x => x.c === d.country);
+      if (m.place && (typed || c)) {
+        if (!city) error = 'Indiquez aussi la ville.';
+        else if (!c) error = 'Choisissez aussi le pays.';
+        else if (!/^[\p{L}\p{M}\p{N} .'’()\/-]{2,90}$/u.test(city)) error = 'Ville : lettres, chiffres, espaces, tirets et apostrophes seulement, sans virgule.';
+        else { set.place = city + ', ' + c.n; if (c.c !== 'XK' && !(it.tex || {})['x-country']) set['x-country'] = c.c; }
+      }
+      return { set, error, empty: !error && !Object.keys(set).length };
+    }
+    function renderManual(){
+      const stop = !HEALTH || HEALTH.state !== 'ok', dis = stop || BUSY ? ' disabled' : '';
+      const list = ITEMS.filter(it => it.itemType === 'conferencePaper').map(it => ({ it, m: missing(it) })).filter(x => x.m.place || x.m.ask.length);
+      $('man').innerHTML = list.length ? list.map(({ it, m }) => {
+        const d = DRAFT.get(it.key) || {}, k = escapeHtml(it.key), t = escapeHtml(it.title || '(sans titre)');
+        const sel = (f, lab, opts, none) => `<label><span>${lab}</span><select data-man="${k}" data-f="${f}"${dis}><option value="">${none}</option>${opts.map(([v, l]) => `<option value="${v}"${d[f] === v ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></label>`;
+        const place = !m.place ? '' : (it.place ? `<div><span class="mini">Ville</span><br>${escapeHtml(it.place)}</div>`
+          : `<label><span>Ville</span><input data-man="${k}" data-f="city" maxlength="90" autocomplete="off" value="${escapeHtml(d.city || '')}"${dis}></label>`) + sel('country', 'Pays', COUNTRIES.map(c => [c.c, c.n]), '— Choisir —');
+        return `<div class="card" role="group" aria-label="${t}"><h3>${/^https:\/\//.test(it.zoteroUrl || '') ? `<a href="${escapeHtml(it.zoteroUrl)}" target="_blank" rel="noopener noreferrer">${t}</a>` : t}</h3>
+          <div class="mini">${escapeHtml([QC.yearOf(it), it.conferenceName, (it.creators || []).map(CollabCore.creatorLabel).join(', ')].filter(Boolean).join(' · '))}</div>
+          <div class="grid">${place}${m.ask.map(([f, lab, o]) => sel(f, lab, o, 'Je ne sais pas')).join('')}</div>
+          <p class="err" id="err-${k}" role="alert" hidden></p>
+          <div class="btns"><button type="button" class="primary rowbtn" data-save="${k}"${dis || (manualSet(it).empty ? ' disabled' : '')} aria-label="Enregistrer, ${t}">Enregistrer</button></div></div>`;
+      }).join('') : '<p class="muted">Aucune communication à compléter.</p>';
+    }
+
     function render(){
       const list = shown(), stop = !HEALTH || HEALTH.state !== 'ok';
       $('rows').innerHTML = list.length ? list.map(p => `<tr>
         <td class="pick" data-label="Sélection"><input type="checkbox" data-id="${escapeHtml(idOf(p))}"${PICKED.has(idOf(p)) ? ' checked' : ''}${stop ? ' disabled' : ''} aria-label="${escapeHtml(FIELD[p.field] + ' ' + p.show + ', ' + p.title)}"></td>
         <td class="td-title" data-label="Notice"><div class="title">${/^https:\/\//.test(p.url || '') ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</div><div class="mini">${escapeHtml(p.sub)}</div>${p.tr ? '<div class="mini"><span class="tag warn">Traduction probable</span> à trier avant de compléter</div>' : ''}</td>
         <td data-label="Champ">${FIELD[p.field]}</td>
-        <td data-label="Avant"><span class="empty">vide</span></td>
-        <td data-label="Après"><span class="after">${escapeHtml(p.show)}</span></td>
+        <td data-label="Avant">${p.before ? escapeHtml(p.before) : '<span class="empty">vide</span>'}</td>
+        <td data-label="Après"><span class="after">${p.link ? `<a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.show)}</a>` : escapeHtml(p.show)}</span></td>
         <td data-label="D’où ça vient">${escapeHtml(p.from)}</td></tr>`).join('')
         : '<tr><td colspan="6" class="muted">Aucune correction à proposer.</td></tr>';
       $('hist').innerHTML = BATCHES.length ? BATCHES.map(b => `<tr>
         <td class="when" data-label="Date et heure">${escapeHtml(fmtDate(b.at))}</td>
-        <td data-label="Notices"><details><summary>${b.items.length} notice(s)</summary><ul style="margin:6px 0 0 18px">${b.items.map(i => `<li>${escapeHtml(i.title)} : ${escapeHtml(Object.entries(i.fields).map(([f, v]) => FIELD[f] + ' ' + v).join(', '))}</li>`).join('')}</ul></details></td>
+        <td data-label="Notices"><details><summary>${b.items.length} notice(s)</summary><ul style="margin:6px 0 0 18px">${b.items.map(i => `<li>${escapeHtml(i.title)} : ${escapeHtml(describeAll(i.fields))}</li>`).join('')}</ul></details></td>
         <td data-label="Personne">${escapeHtml(b.by || '—')}</td>
         <td data-label="Annulation">${b.undone ? 'Annulé' : `<button type="button" class="ghost rowbtn" data-undo="${escapeHtml(b.id)}" aria-label="Annuler ce lot, corrections du ${escapeHtml(fmtDate(b.at))}">Annuler ce lot</button>`}</td></tr>`).join('')
         : '<tr><td colspan="4" class="muted">Aucune correction faite avec cet outil.</td></tr>';
-      count();
+      renderManual(); count();
     }
     function count(){
       const k = pickedKeys().size, over = k > LIMIT, a = $('apply');
@@ -343,16 +419,16 @@
       a.textContent = PICKED.size ? `Appliquer (${PICKED.size})` : 'Appliquer';
       $('info').textContent = `${PROPS.length} correction(s) proposée(s) sur ${new Set(PROPS.map(p => p.key)).size} notice(s). ${PICKED.size} cochée(s)` + (over ? `, sur ${k} notices : ${LIMIT} au plus par envoi, décochez-en ${k - LIMIT}.` : '.');
     }
-    function setBusy(v){ BUSY = v; ['all', 'none', 'go', 'cancel', 'fField'].forEach(i => { $(i).disabled = v; }); document.querySelectorAll('[data-undo]').forEach(b => { b.disabled = v; }); count(); }
+    function setBusy(v){ BUSY = v; ['all', 'none', 'go', 'cancel', 'fField', 'cr'].forEach(i => { $(i).disabled = v; }); document.querySelectorAll('[data-undo], [data-man]').forEach(b => { b.disabled = v; }); if (v) document.querySelectorAll('[data-save]').forEach(b => { b.disabled = true; }); count(); }
 
     async function load(keepReport){
-      if (BUSY) return; setBusy(true); setMsg('Lecture des notices…', 'info'); if (!keepReport) $('report').hidden = true; $('confirm').hidden = true;
+      if (BUSY) return; setBusy(true); setMsg('Lecture des notices…', 'info'); if (!keepReport) $('report').hidden = true; hideConfirm();
       try {
         const [d, h, f] = await Promise.all([api('/.netlify/functions/admin-items'), api(API), fetch('/assets/fnege.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
-        const items = d.items || [], FN = f ? FnegeCore.create(f) : null;
-        HEALTH = h.health; BATCHES = h.batches || [];
-        const m = await RevuesCore.load(items, FN);
-        PROPS = propose(items, RevuesCore.build(items, m.journals, FN)); PICKED.clear();
+        const FN = f ? FnegeCore.create(f) : null;
+        ITEMS = d.items || []; CR = null; DRAFT.clear(); HEALTH = h.health; BATCHES = h.batches || [];
+        const m = await RevuesCore.load(ITEMS, FN);
+        REV = RevuesCore.build(ITEMS, m.journals, FN); PICKED.clear(); propose(); crHint();
         const stop = $('backupStop'); stop.hidden = HEALTH.state === 'ok';
         stop.textContent = HEALTH.state === 'ok' ? '' : 'Corrections bloquées : la sauvegarde de la nuit manque ou est incomplète. Vous pouvez consulter les propositions, mais pas les appliquer.';
         setMsg(m.ok ? '' : 'Mir@bel ne répond pas : certains ISSN ne sont pas proposés. Rechargez la page plus tard.', m.ok ? 'info' : 'error');
@@ -364,46 +440,88 @@
       box.innerHTML = `<h2>${escapeHtml(title)}</h2><p>${ok} notice(s) modifiée(s)${ko.length ? `, ${ko.length} laissée(s) intacte(s) :` : '.'}</p>` + (ko.length ? '<ul>' + ko.map(r => `<li>${escapeHtml(names.get(r.key) || r.key)} : ${escapeHtml(r.message || '')}</li>`).join('') + '</ul>' : '');
       box.hidden = false; box.focus();
     }
+    // Reporte une correction acceptée sur la notice affichée (Zotero n'est pas relu)
+    function applyLocal(it, set){
+      Object.entries(set).forEach(([f, v]) => {
+        if (f === 'firstNames') it.creators = it.creators.map((c, i) => { const n = v.find(x => x.i === i); return n ? { ...c, firstName: n.to } : c; });
+        else if (f.startsWith('x-')) it.tex = { ...it.tex, [f]: v };
+        else it[{ ISSN: 'issn', DOI: 'doi' }[f] || f] = v;
+      });
+    }
     async function send(body, title, names){
-      setBusy(true); $('confirm').hidden = true; setMsg('Écriture dans Zotero…', 'info');
+      setBusy(true); hideConfirm(); setMsg('Écriture dans Zotero…', 'info');
       let d = null;
       try { d = await api(API, body); } catch (e) { problem(e); }
-      setBusy(false); if (!d) { render(); return; }
+      setBusy(false); if (!d) { render(); $('msg').scrollIntoView({ block: 'center' }); return; }
       setMsg('');
       const good = new Set(d.results.filter(r => r.ok).map(r => r.key));
       if (body.action === 'apply') {                  // affichage à jour sans relire toute la base (le stockage met jusqu'à une minute à suivre)
-        if (d.id) BATCHES.unshift({ id: d.id, at: new Date().toISOString(), by: 'vous', undone: false, items: body.items.filter(i => good.has(i.key)).map(i => ({ key: i.key, title: names.get(i.key), fields: i.set })) });
-        const done = new Set(body.items.filter(i => good.has(i.key)).flatMap(i => Object.keys(i.set).map(f => i.key + '|' + f)));
-        PROPS = PROPS.filter(p => !done.has(idOf(p))); PICKED.clear();
+        const done = body.items.filter(i => good.has(i.key));
+        if (d.id) BATCHES.unshift({ id: d.id, at: new Date().toISOString(), by: 'vous', undone: false, items: done.map(i => ({ key: i.key, title: names.get(i.key), fields: i.set })) });
+        done.forEach(i => { applyLocal(ITEMS.find(x => x.key === i.key), i.set); if (body.manual) DRAFT.delete(i.key); });
+        PICKED.clear(); propose();
       } else { const b = BATCHES.find(x => x.id === body.id); if (b && d.results.every(r => r.ok || !/entre-temps|Refusée/.test(r.message || ''))) b.undone = true; }
       render(); report(title, d.results, names);
     }
+    // Récapitulatif avant toute écriture ; back = bouton à retrouver si on renonce
+    function askConfirm(text, body, names, back){
+      PENDING = { body, names, back };
+      $('confirmText').textContent = text; $('confirm').hidden = false; $('confirm').focus();
+    }
+    function hideConfirm(){ PENDING = null; $('confirm').hidden = true; }
 
-    $('rows').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; if (e.target.checked) PICKED.add(id); else PICKED.delete(id); $('confirm').hidden = true; count(); });
+    function crHint(){
+      const n = CorrectionsCore.plan(ITEMS).jobs.length, s = Math.ceil(n * 2 / 10) * 10;
+      $('crInfo').textContent = n ? `Pour les DOI, les volumes, numéros et pages, et certains prénoms. Environ ${s < 60 ? s + ' secondes' : Math.ceil(s / 60) + ' minute(s)'}.` : 'Rien à chercher dans Crossref.';
+      $('cr').hidden = !n;
+    }
+    $('cr').addEventListener('click', async () => {
+      if (BUSY) return; setBusy(true); hideConfirm();
+      const before = PROPS.length;
+      try {
+        CR = await CorrectionsCore.crossref(ITEMS, (i, n) => { if (i % 5 === 0) $('crInfo').textContent = `Recherche dans Crossref : ${Math.round(100 * i / n)} %`; });
+        propose();
+        $('crInfo').textContent = `Recherche terminée : ${Math.max(0, PROPS.length - before)} proposition(s) de plus.`
+          + (CR.mismatch ? ` ${CR.mismatch} notice(s) mise(s) de côté : leur DOI mène à un autre titre dans Crossref.` : '')
+          + (CR.failed ? ` ${CR.failed} recherche(s) sans réponse : relancez plus tard.` : '');
+      } catch (e) { console.error(e); $('crInfo').textContent = 'La recherche dans Crossref a échoué : réessayez plus tard.'; }
+      finally { setBusy(false); render(); $('cr').focus(); }
+    });
+    const onManual = e => {
+      const key = e.target.dataset.man; if (!key) return;
+      DRAFT.set(key, { ...DRAFT.get(key), [e.target.dataset.f]: e.target.value });
+      document.querySelector(`[data-save="${key}"]`).disabled = manualSet(ITEMS.find(x => x.key === key)).empty;
+      $('err-' + key).hidden = true; hideConfirm();
+    };
+    $('man').addEventListener('input', onManual);
+    $('man').addEventListener('click', e => {
+      const key = e.target.dataset && e.target.dataset.save; if (!key || BUSY) return;
+      const it = ITEMS.find(x => x.key === key), r = manualSet(it), err = $('err-' + key);
+      err.hidden = !r.error; err.textContent = r.error; if (r.error || r.empty) return;
+      askConfirm(`Communication « ${it.title} ». Seront ajoutés dans Zotero : ${describeAll(r.set)}. Vous pourrez annuler ensuite.`, { action: 'apply', manual: true, items: [{ key, set: r.set }] }, new Map([[key, it.title]]), e.target);
+    });
+
+    $('rows').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; if (e.target.checked) PICKED.add(id); else PICKED.delete(id); hideConfirm(); count(); });
     $('all').addEventListener('click', () => {
       if (!HEALTH || HEALTH.state !== 'ok') return;
       PICKED.clear(); const keys = new Set();
-      shown().forEach(p => { if (p.tr) return; if (!keys.has(p.key) && keys.size >= LIMIT) return; keys.add(p.key); PICKED.add(idOf(p)); });   // les traductions probables restent à cocher une par une
-      $('confirm').hidden = true; render();
+      shown().forEach(p => { if (p.tr || p.field === 'firstNames') return; if (!keys.has(p.key) && keys.size >= LIMIT) return; keys.add(p.key); PICKED.add(idOf(p)); });   // traductions probables et prénoms remplacés : à cocher un par un
+      hideConfirm(); render();
     });
-    $('none').addEventListener('click', () => { PICKED.clear(); $('confirm').hidden = true; render(); });
-    $('fField').addEventListener('change', () => { PICKED.clear(); $('confirm').hidden = true; render(); });     // jamais de ligne cochée hors de l'écran
+    $('none').addEventListener('click', () => { PICKED.clear(); hideConfirm(); render(); });
+    $('fField').addEventListener('change', () => { PICKED.clear(); hideConfirm(); render(); });     // jamais de ligne cochée hors de l'écran
     $('apply').addEventListener('click', () => {
-      const ps = PROPS.filter(p => PICKED.has(idOf(p))), n = f => ps.filter(p => p.field === f).length;
-      $('confirmText').textContent = `${ps.length} champ(s) vont être remplis dans ${new Set(ps.map(p => p.key)).size} notice(s) de Zotero : ${n('ISSN')} ISSN et ${n('language')} langue(s). Vous pourrez annuler ce lot ensuite.`;
-      $('confirm').hidden = false; $('confirm').focus();
+      const ps = PROPS.filter(p => PICKED.has(idOf(p))), by = new Map(), names = new Map(), n = {};
+      ps.forEach(p => { if (!by.has(p.key)) by.set(p.key, { key: p.key, set: {} }); Object.assign(by.get(p.key).set, p.set); names.set(p.key, p.title); n[p.field] = (n[p.field] || 0) + 1; });
+      if (!by.size) return;
+      askConfirm(`${ps.length} correction(s) dans ${by.size} notice(s) de Zotero. ${Object.entries(n).map(([f, k]) => FIELD[f] + ' : ' + k).join(' ; ')}. Vous pourrez annuler ce lot ensuite.`, { action: 'apply', items: [...by.values()] }, names, $('apply'));
     });
-    $('cancel').addEventListener('click', () => { $('confirm').hidden = true; $('apply').focus(); });
-    $('go').addEventListener('click', () => {
-      if (BUSY) return;
-      const by = new Map(), names = new Map();
-      PROPS.filter(p => PICKED.has(idOf(p))).forEach(p => { if (!by.has(p.key)) by.set(p.key, { key: p.key, set: {} }); by.get(p.key).set[p.field] = p.value; names.set(p.key, p.title); });
-      if (by.size) send({ action: 'apply', items: [...by.values()] }, 'Corrections appliquées', names);
-    });
+    $('cancel').addEventListener('click', () => { const b = PENDING && PENDING.back; hideConfirm(); if (b && b.isConnected) b.focus(); });
+    $('go').addEventListener('click', () => { if (!BUSY && PENDING) send(PENDING.body, 'Corrections appliquées', PENDING.names); });
     $('hist').addEventListener('click', e => {
       const id = e.target.dataset && e.target.dataset.undo; if (!id || BUSY) return;
       const b = BATCHES.find(x => x.id === id);
-      if (!window.confirm(`Remettre ${b.items.length} notice(s) à l’état précédent ? Les champs remplis par ce lot seront vidés, sauf s’ils ont été modifiés depuis.`)) return;
+      if (!window.confirm(`Remettre ${b.items.length} notice(s) à l’état précédent ? Les champs remplis par ce lot seront vidés et les prénoms abrégés remis, sauf s’ils ont été modifiés depuis.`)) return;
       send({ action: 'undo', id }, 'Lot annulé', new Map(b.items.map(i => [i.key, i.title])));
     });
     $('loginBtn').addEventListener('click', openLogin);
@@ -412,7 +530,7 @@
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); });
-      window.netlifyIdentity.on('logout', () => { showAuthUI(null); PROPS = []; BATCHES = []; PICKED.clear(); render(); setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); PROPS = []; BATCHES = []; ITEMS = []; CR = null; DRAFT.clear(); PICKED.clear(); render(); setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
       setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');

@@ -1,26 +1,42 @@
 // netlify/functions/admin-corrections.js
-// Page « Corrections proposées » : remplit des champs VIDES de notices Zotero, après validation par un administrateur, et sait revenir en arrière.
+// Page « Corrections proposées » : complète des notices Zotero, après validation par un administrateur, et sait revenir en arrière.
 //   GET                                                   → { health, batches:[{ id, at, by, items:[{key,title,fields}], undone }] }   (20 derniers lots)
-//   POST { action:"apply", items:[{ key, set:{ ISSN?, language? } }] }  → { id, results:[{ key, ok, message? }] }                     (20 notices au plus)
+//   POST { action:"apply", items:[{ key, set }] }  → { id, results:[{ key, ok, message? }] }                     (20 notices au plus)
 //   POST { action:"undo", id }                            → { results:[…] }
 // Garde-fous :
-// - seuls ISSN (articles) et language sont modifiables, et seulement s'ils sont vides dans Zotero au moment de l'écriture ;
+// - champs autorisés (set) : language ; articles : ISSN, DOI, volume, issue, pages ; communications : place et les réponses X2HAL (TEX, dans Extra) ;
+//   tous doivent être vides dans Zotero au moment de l'écriture (le lieu peut aussi être prolongé : « Lyon » → « Lyon, France ») ;
+// - seule valeur remplacée : un prénom abrégé, par un prénom qui commence par la même lettre (firstNames:[{ i, last, from, to }]) ;
 // - l'écriture porte la version lue : une modification faite entre-temps est refusée par Zotero (412), la notice reste intacte ;
 // - pas d'écriture sans sauvegarde de la nuit complète ;
 // - le lot est enregistré AVANT l'écriture (magasin Blobs « corrections ») : l'annulation reste possible même si la réponse se perd ;
-// - l'annulation ne vide un champ que s'il contient encore la valeur posée par l'outil.
+// - l'annulation ne touche un champ que s'il contient encore la valeur posée par l'outil.
 const crypto = require("crypto");
 const { json, limiter, sameSite } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 const { record } = require("./lib/journal");
 const { openStore } = require("./lib/blobstore");
 const { readHealth } = require("./lib/backup-health");
+const { parseTex, setTex } = require("./lib/tex");
 const { issnOk } = require("../../assets/revues-core.js");
+const { abbreviated, expand } = require("../../assets/corrections-core.js");
 
 const MAX_ITEMS = 20, SHOWN = 20, TOP = 9999999999999;
 const KEY_RE = /^[A-Za-z0-9]{8}$/, ID_RE = /^\d{13}-[0-9a-f]{8}$/;
 const TYPES = ["journalArticle", "book", "bookSection", "conferencePaper"];
-const FIELD_LABEL = { ISSN: "ISSN", language: "langue" };
+const YN = /^(Yes|No)$/, NUM = /^[\p{L}\p{N} .,:()\/–-]{1,40}$/u, NAME = /^[\p{L}\p{M} .'’-]{2,100}$/u;
+const SIMPLE = {   // champ Zotero : [format, type de notice exigé, nom affiché]
+  language: [/^(fr|en|es)$/, "", "langue"],
+  DOI: [/^10\.\d{4,9}\/[^\s<>"]{1,180}$/, "journalArticle", "DOI"],
+  volume: [NUM, "journalArticle", "volume"], issue: [NUM, "journalArticle", "numéro"], pages: [NUM, "journalArticle", "pages"],
+  place: [/^[\p{L}\p{M}\p{N} .,'’()\/-]{2,100}, [\p{L}\p{M} .,'’()-]{2,60}$/u, "conferencePaper", "lieu"],
+};
+const TEX = {      // lignes « tex.… » du champ Extra
+  "x-country": [/^[A-Z]{2}$/, "pays"], "x-audience": [/^(International|National|Not set)$/, "public"],
+  "x-peerreviewing": [YN, "comité de lecture"], "x-invitedcommunication": [YN, "communication invitée"], "x-proceedings": [YN, "actes"],
+};
+const typeFor = (f) => (f === "ISSN" ? "journalArticle" : TEX[f] ? "conferencePaper" : f === "firstNames" ? "" : SIMPLE[f][1]);
+const labelOf = (f) => (f === "ISSN" ? "ISSN" : TEX[f] ? TEX[f][1] : SIMPLE[f][2]);
 const tooMany = limiter(60000, 20);
 
 // → objet nettoyé, ou null si une valeur n'est pas exactement au format attendu
@@ -28,13 +44,55 @@ function cleanSet(set) {
   if (!set || typeof set !== "object" || Array.isArray(set)) return null;
   const out = {};
   for (const [f, raw] of Object.entries(set)) {
-    const v = String(raw);
+    if (f === "firstNames") {
+      if (!Array.isArray(raw) || !raw.length || raw.length > 50) return null;
+      const l = raw.map((n) => ({ i: n && n.i, last: String((n && n.last) || ""), from: String((n && n.from) || ""), to: String((n && n.to) || "").trim() }));
+      if (!l.every((n) => Number.isInteger(n.i) && n.i >= 0 && n.last && NAME.test(n.to) && abbreviated(n.from) && expand(n.from, n.to) === n.to) || new Set(l.map((n) => n.i)).size !== l.length) return null;
+      out[f] = l; continue;
+    }
+    if (typeof raw !== "string") return null;
+    const v = raw;
     if (f === "ISSN") { const l = v.split(", "); if (l.length > 3 || !l.every((i) => /^\d{4}-\d{3}[\dX]$/.test(i) && issnOk(i))) return null; }
-    else if (f === "language") { if (!/^(fr|en|es)$/.test(v)) return null; }
-    else return null;
+    else { const rule = Object.hasOwn(SIMPLE, f) ? SIMPLE[f] : Object.hasOwn(TEX, f) ? TEX[f] : null; if (!rule || !rule[0].test(v)) return null; }
     out[f] = v;
   }
   return Object.keys(out).length ? out : null;
+}
+
+// champs demandés mais déjà remplis dans la notice (ou prénom qui n'est plus celui qu'on voulait compléter)
+function taken(d, set) {
+  const tex = parseTex(d.extra);
+  return Object.keys(set).filter((f) => {
+    if (f === "firstNames") return !set[f].every((n) => { const c = (d.creators || [])[n.i]; return c && c.lastName === n.last && c.firstName === n.from; });
+    if (TEX[f]) return !!tex[f];
+    const cur = String(d[f] || "").trim();
+    return !!cur && !(f === "place" && !cur.includes(",") && set.place.startsWith(cur + ", "));
+  });
+}
+// ce qu'il faut envoyer à Zotero pour poser « set »
+function patchFor(d, set) {
+  const p = {}, tex = {};
+  Object.entries(set).forEach(([f, v]) => {
+    if (f === "firstNames") p.creators = d.creators.map((c, i) => { const n = v.find((x) => x.i === i); return n ? { ...c, firstName: n.to } : c; });
+    else if (TEX[f]) tex[f] = v;
+    else p[f] = v;
+  });
+  if (Object.keys(tex).length) p.extra = setTex(d.extra, tex);
+  return p;
+}
+// et pour l'enlever, champ par champ, là où la valeur posée est encore en place ; null s'il ne reste rien à défaire
+function unpatchFor(d, item) {
+  const p = {}, tex = {}, cur = parseTex(d.extra);
+  Object.entries(item.fields).forEach(([f, v]) => {
+    if (f === "firstNames") {
+      let hit = false;
+      const creators = (d.creators || []).map((c, i) => { const n = v.find((x) => x.i === i && x.last === c.lastName && x.to === c.firstName); if (!n) return c; hit = true; return { ...c, firstName: n.from }; });
+      if (hit) p.creators = creators;
+    } else if (TEX[f]) { if (cur[f] === v) tex[f] = null; }
+    else if (d[f] === v) p[f] = (item.before && item.before[f]) || "";
+  });
+  if (Object.keys(tex).length) p.extra = setTex(d.extra, tex);
+  return Object.keys(p).length ? p : null;
 }
 
 async function readItems(z, keys) {
@@ -114,10 +172,14 @@ exports.handler = async (event, context) => {
       want.forEach((set, key) => {
         const d = cur.get(key);
         if (!d || d.deleted) { res.set(key, { ok: false, message: "Notice introuvable ou à la corbeille." }); return; }
-        if (!TYPES.includes(d.itemType) || (set.ISSN && d.itemType !== "journalArticle")) { res.set(key, { ok: false, message: "Champ sans objet pour ce type de notice." }); return; }
-        const full = Object.keys(set).filter((f) => String(d[f] || "").trim());
-        if (full.length) { res.set(key, { ok: false, message: "Déjà rempli dans Zotero (" + full.map((f) => FIELD_LABEL[f]).join(", ") + ") : laissée intacte." }); return; }
-        objs.push({ key, version: d.version, ...set }); items.push({ key, title: String(d.title || "").slice(0, 200), fields: set });
+        if (!TYPES.includes(d.itemType) || Object.keys(set).some((f) => typeFor(f) && typeFor(f) !== d.itemType)) { res.set(key, { ok: false, message: "Champ sans objet pour ce type de notice." }); return; }
+        const full = taken(d, set);
+        if (full.includes("firstNames")) { res.set(key, { ok: false, message: "Auteurs modifiés dans Zotero depuis l'ouverture de la page : laissée intacte." }); return; }
+        if (full.length) { res.set(key, { ok: false, message: "Déjà rempli dans Zotero (" + full.map(labelOf).join(", ") + ") : laissée intacte." }); return; }
+        objs.push({ key, version: d.version, ...patchFor(d, set) });
+        const it = { key, title: String(d.title || "").slice(0, 200), fields: set };
+        if (set.place && String(d.place || "").trim()) it.before = { place: d.place };
+        items.push(it);
       });
       let id = null;
       if (objs.length) {
@@ -126,7 +188,7 @@ exports.handler = async (event, context) => {
         (await writeItems(z, objs)).forEach((v, k) => res.set(k, v));
         const ok = items.filter((i) => res.get(i.key).ok);
         await st.setJSON("r/" + id, { ok: ok.map((i) => i.key) }).catch((e) => console.error("admin-corrections (résultat) :", e && e.message));
-        if (ok.length) await record(event, auth, { action: "corrections", target: ok.map((i) => i.key).join(" "), label: ok.length + " notice(s) complétée(s)", detail: "ISSN : " + ok.filter((i) => i.fields.ISSN).length + " ; langue : " + ok.filter((i) => i.fields.language).length });
+        if (ok.length) await record(event, auth, { action: "corrections", target: ok.map((i) => i.key).join(" "), label: ok.length + " notice(s) complétée(s)", detail: Object.entries(ok.flatMap((i) => Object.keys(i.fields)).reduce((n, f) => { const l = f === "firstNames" ? "prénoms" : labelOf(f); n[l] = (n[l] || 0) + 1; return n; }, {})).map(([l, n]) => l + " : " + n).join(" ; ") });
         if (!ok.length) id = null;
       }
       return json(200, { id, results: [...res].map(([key, v]) => ({ key, ...v })) });
@@ -142,9 +204,9 @@ exports.handler = async (event, context) => {
       b.items.forEach((i) => {
         const d = cur.get(i.key);
         if (!d || d.deleted) { res.set(i.key, { ok: false, message: "Notice introuvable ou à la corbeille." }); return; }
-        const same = Object.keys(i.fields).filter((f) => d[f] === i.fields[f]);
-        if (!same.length) { res.set(i.key, { ok: false, message: "Valeur changée depuis : laissée intacte." }); return; }
-        objs.push({ key: i.key, version: d.version, ...Object.fromEntries(same.map((f) => [f, ""])) });
+        const p = unpatchFor(d, i);
+        if (!p) { res.set(i.key, { ok: false, message: "Valeur changée depuis : laissée intacte." }); return; }
+        objs.push({ key: i.key, version: d.version, ...p });
       });
       (await writeItems(z, objs)).forEach((v, k) => res.set(k, v));
       const n = [...res.values()].filter((v) => v.ok).length;
