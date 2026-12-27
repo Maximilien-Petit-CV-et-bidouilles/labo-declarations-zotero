@@ -72,6 +72,13 @@
     #people li { padding: 4px 0; border-bottom: 1px solid var(--rule); }
     #people .m { color: var(--muted); font-size: .85rem; display: block; }
     .muted { color: var(--muted); }
+    .ext-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 12px; }
+    .ext-tools label { font-weight: 600; }
+    .ext-tools input[type=search] { padding: 9px 10px; border: 1px solid var(--rule-dark); background: var(--page); font: inherit; min-width: 220px; }
+    #ext details { margin: 0; border-bottom: 1px solid var(--rule); padding: 6px 0; }
+    #ext summary { display: flex; justify-content: space-between; gap: 12px; }
+    #ext summary .n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #ext .with { color: var(--muted); font-size: .85rem; margin: 4px 0 6px; }
 
     @media (max-width: 740px) {
       .institution-bar { padding: 0 16px; }
@@ -135,6 +142,21 @@
     <section aria-labelledby="h-top">
       <h2 id="h-top">Collaborations les plus fréquentes</h2>
       <div id="top"></div>
+    </section>
+
+    <section aria-labelledby="h-ext">
+      <h2 id="h-ext">Collaborateurs externes</h2>
+      <p class="muted" id="ext-intro" style="margin-bottom:10px">Auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres. Une même personne signée sous plusieurs formes (« Jean Dupont », « J. Dupont ») est regroupée lorsque aucun doute n’est possible.</p>
+      <div class="ext-tools">
+        <label for="ext-min">Au moins</label>
+        <select id="ext-min"><option value="2" selected>2 publications</option><option value="3">3 publications</option><option value="5">5 publications</option></select>
+        <label for="ext-q">Rechercher</label>
+        <input type="search" id="ext-q" placeholder="Nom d’un auteur" autocomplete="off">
+        <button type="button" class="ghost" id="ext-csv">Exporter en CSV</button>
+      </div>
+      <div id="ext-count" class="muted" role="status" aria-live="polite" style="margin-bottom:6px"></div>
+      <div id="ext"></div>
+      <div id="ext-warn" class="muted" hidden></div>
     </section>
 
     <section aria-labelledby="h-people">
@@ -254,7 +276,7 @@
         g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } });
         svg.append(g); return g;
       });
-      renderTop(); renderPeople(); applyHighlight(); renderDetail();
+      renderTop(); renderPeople(); applyHighlight(); renderDetail(); renderExternal();
 
       const nPubs = new Set(nodes.flatMap(n => n.list)).size;
       $('status').textContent = `${plural(nPubs, 'publication', 'publications')} avec au moins un membre du laboratoire, ${plural(edges.length, 'paire de chercheurs', 'paires de chercheurs')} en collaboration.`;
@@ -278,6 +300,56 @@
     $('reset').addEventListener('click', () => { select(null); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && DATA && (SEL.i != null || SEL.pair)) select(null); });
     $('yr').addEventListener('change', () => { if (DATA) draw(); });
+
+
+    // ── Collaborateurs externes ──
+    // Anciens membres ou personnes à ne pas compter comme externes (nom complet, comme dans chercheurs.js)
+    const EXTERNAL_EXCLUDE = [];
+    let EXT = null, EXT_SHOW_ALL = false;
+
+    function renderExternal(){
+      EXT = CollabCore.externals(ITEMS, CHERCHEURS, { year: $('yr').value, min: +$('ext-min').value, exclude: EXTERNAL_EXCLUDE });
+      const q = CollabCore.norm($('ext-q').value);
+      const list = EXT.list.filter(a => !q || CollabCore.norm(a.name).includes(q));
+      const rows = EXT_SHOW_ALL ? list : list.slice(0, 20);
+      const min = +$('ext-min').value;
+      $('ext-count').textContent = EXT.list.length
+        ? (q ? plural(list.length, 'auteur trouvé', 'auteurs trouvés') + ' sur ' + EXT.list.length : plural(EXT.list.length, 'collaborateur externe', 'collaborateurs externes')) + ' avec au moins ' + min + ' publications.'
+        : '';
+      const box = $('ext');
+      if (!EXT.list.length) box.innerHTML = '<p>Aucun auteur externe n’a cosigné au moins ' + min + ' publications avec le laboratoire sur cette période.</p>';
+      else if (!list.length) box.innerHTML = '<p>Aucun résultat pour cette recherche.</p>';
+      else box.innerHTML = rows.map(a => `<details><summary><span>${esc(a.name)}</span><span class="n">${plural(a.n, 'publication', 'publications')}</span></summary>`
+          + `<p class="with">Avec : ${a.lab.map(l => esc(l.nom) + ' (' + l.n + ')').join(', ')}</p>${pubsHtml(a.pubs)}</details>`).join('')
+        + (list.length > 20 ? `<p style="margin-top:10px"><button type="button" class="ghost" id="ext-toggle" aria-expanded="${EXT_SHOW_ALL}">${EXT_SHOW_ALL ? 'Réduire aux 20 premiers' : 'Afficher les ' + list.length + ' auteurs'}</button></p>` : '');
+      const w = $('ext-warn');
+      if (EXT.unresolved.length) {
+        w.hidden = false;
+        w.innerHTML = `<b>Signatures non regroupées :</b> ` + EXT.unresolved.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
+          + '. Renseignez le prénom complet dans Zotero pour les attribuer.';
+      } else w.hidden = true;
+    }
+
+    function csvCell(v){
+      let t = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ');
+      if (/^[=+\-@\t]/.test(t.trimStart())) t = "'" + t;   // neutralise les formules Excel
+      return /[";]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    }
+    $('ext-csv').addEventListener('click', () => {
+      if (!EXT || !EXT.list.length) return;
+      const rows = [['Auteur externe', 'Publications', 'Chercheurs du laboratoire', 'Titres']].concat(EXT.list.map(a =>
+        [a.name, a.n, a.lab.map(l => l.nom + ' (' + l.n + ')').join(', '), a.pubs.map(p => (p.year ? p.year + ' ' : '') + p.title).join(' | ')]));
+      const blob = new Blob(['\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'collaborateurs-externes-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    document.addEventListener('click', e => {
+      if (e.target.id === 'ext-toggle') { EXT_SHOW_ALL = !EXT_SHOW_ALL; renderExternal(); const t = $('ext-toggle'); if (t) t.focus(); }
+    });
+    $('ext-min').addEventListener('change', () => { if (DATA) renderExternal(); });
+    $('ext-q').addEventListener('input', () => { if (DATA) renderExternal(); });
 
     async function load(){
       $('status').textContent = 'Chargement des publications…';

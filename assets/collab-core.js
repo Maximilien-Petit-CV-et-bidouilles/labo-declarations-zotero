@@ -78,6 +78,12 @@
     return (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim();
   }
 
+  // titre long = identifiant fiable d'un même travail ; titre court/générique : il faut aussi la même année
+  function groupKey(it, n) {
+    const tk = titleKey(it.title), y = yearOf(it);
+    return tk.length >= 20 ? tk : (tk || 'k' + n) + '|' + y;
+  }
+
   const MEMO = new WeakMap(); // reconnaissance des signatures conservée d'un calcul à l'autre (changement d'année)
 
   // researchers : [{nom}] ; opts.year : '' ou 'AAAA'
@@ -105,9 +111,7 @@
         }
       });
       if (!ids.size) return;
-      const y = yearOf(it), tk = titleKey(it.title);
-      // titre long = identifiant fiable d'un même travail ; titre court/générique : il faut aussi la même année
-      const key = tk.length >= 20 ? tk : (tk || 'k' + n) + '|' + y;
+      const y = yearOf(it), key = groupKey(it, n);
       let g = groups.get(key);
       if (!g) { g = { title: it.title || '(sans titre)', year: y, ids: new Set(), n: 0 }; groups.set(key, g); }
       ids.forEach((i) => g.ids.add(i));
@@ -139,6 +143,122 @@
       nodes, edges: edgeList, years,
       ambiguous: [...ambiguous.entries()].map(([name, cand]) => ({ name, candidates: cand })),
     };
+  }
+
+
+  // ── Collaborateurs externes ──────────────────────────────────────────────────
+  // Signature d'un auteur Zotero → { last: [mots], given: [mots], display } ; null pour une signature inexploitable
+  // (nom d'organisme sans prénom, mot unique).
+  function extSignature(c) {
+    let last = words(c.lastName), given = words(c.firstName);
+    if (!(last.length && given.length)) {
+      const raw = String(c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim();
+      if (!raw) return null;
+      const comma = raw.indexOf(',');
+      if (comma > 0) { last = words(raw.slice(0, comma)); given = words(raw.slice(comma + 1)); }
+      else { const w = words(raw); if (w.length < 2) return null; last = w.slice(-1); given = w.slice(0, -1); }
+    }
+    if (!last.length || !given.length) return null;
+    const display = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || sigName(c);
+    return { last, given, display };
+  }
+
+  const isInitialOnly = (g) => g.every((w) => w.length === 1);
+  // prénoms compatibles : l'un est le début de l'autre (initiale ou prénom composé tronqué)
+  const givenCompat = (a, b) => (a.length <= b.length ? givenScore(b, a) : givenScore(a, b)) > 0;
+
+  // items : notices ; researchers : [{nom}] ; opts : { year, min (défaut 2), exclude: [noms à ne pas compter] }
+  // → { list: [{ name, n, pubs, lab: [{ nom, n }] }], unresolved: [{ name, candidates }], totalExternal }
+  function externals(items, researchers, opts) {
+    opts = opts || {};
+    const year = opts.year || '', min = Math.max(1, +opts.min || 2);
+    let memo = MEMO.get(researchers);
+    if (!memo) { memo = { TT: researchers.map((r) => words(r.nom)), byCreator: new Map() }; MEMO.set(researchers, memo); }
+    const TT = memo.TT;
+    const matchMemo = (c) => {
+      const k = (c.firstName || '') + '|' + (c.lastName || '') + '|' + (c.name || '');
+      let m = memo.byCreator.get(k); if (!m) { m = matchCreator(c, TT); memo.byCreator.set(k, m); }
+      return m;
+    };
+    const excluded = new Set((opts.exclude || []).map((n) => words(n).join(' ')));
+
+    // 1) un « travail » (article + communication de même titre comptés une fois) : ses membres du labo et ses signatures externes
+    const groups = new Map();
+    (items || []).forEach((it, n) => {
+      const lab = new Set(), ext = new Map();
+      authorsOf(it).forEach((c) => {
+        const m = matchMemo(c);
+        if (m.ids.length) { m.ids.forEach((i) => lab.add(i)); return; }
+        if (m.ambiguous.length) return;                       // probablement un membre du labo : jamais « externe »
+        const sg = extSignature(c); if (!sg) return;
+        if (excluded.has(sg.given.concat(sg.last).join(' ')) || excluded.has(sg.last.concat(sg.given).join(' '))) return;
+        ext.set(sg.given.join(' ') + '|' + sg.last.join(' '), sg);
+      });
+      if (!lab.size) return;                                  // pas une publication du laboratoire
+      const y = yearOf(it), key = groupKey(it, n);
+      let g = groups.get(key);
+      if (!g) { g = { title: it.title || '(sans titre)', year: y, lab: new Set(), ext: new Map() }; groups.set(key, g); }
+      lab.forEach((i) => g.lab.add(i));
+      ext.forEach((sg, k) => g.ext.set(k, sg));
+      if (y && (!g.year || y < g.year)) g.year = y;
+    });
+
+    // 2) regroupement des signatures d'une même personne (même nom de famille, prénoms compatibles)
+    const sigs = new Map();                                    // clé de signature -> sg
+    groups.forEach((g) => g.ext.forEach((sg, k) => { if (!sigs.has(k)) sigs.set(k, sg); }));
+    const byLast = new Map();
+    sigs.forEach((sg, k) => { const l = sg.last.join(' '); if (!byLast.has(l)) byLast.set(l, []); byLast.get(l).push({ k, sg }); });
+    const cluster = new Map();                                 // clé de signature -> id de personne (ou null si ambigu)
+    const people = new Map();                                  // id -> { name, given, ... }
+    const unresolved = [];
+    byLast.forEach((arr, last) => {
+      const full = arr.filter((x) => !isInitialOnly(x.sg.given)).sort((a, b) => b.sg.given.length - a.sg.given.length);
+      const reps = [];                                         // personnes à prénom complet
+      full.forEach((x) => {
+        let r = reps.find((q) => givenCompat(q.given, x.sg.given));
+        if (!r) { r = { id: last + '#' + reps.length, given: x.sg.given, display: x.sg.display }; reps.push(r); }
+        cluster.set(x.k, r.id);
+        if (x.sg.display.length > r.display.length) r.display = x.sg.display;
+      });
+      reps.forEach((r) => people.set(r.id, { name: r.display }));
+      const inits = arr.filter((x) => isInitialOnly(x.sg.given));
+      const initReps = [];
+      inits.forEach((x) => {
+        const cands = reps.filter((q) => givenCompat(x.sg.given, q.given));
+        if (cands.length === 1) { cluster.set(x.k, cands[0].id); return; }
+        if (cands.length > 1) {                                 // « J. Martin » peut être Jean ou Julie Martin : on ne tranche pas
+          cluster.set(x.k, null);
+          unresolved.push({ name: x.sg.display, candidates: cands.map((q) => q.display) });
+          return;
+        }
+        let r = initReps.find((q) => givenCompat(q.given, x.sg.given));
+        if (!r) { r = { id: last + '#i' + initReps.length, given: x.sg.given, display: x.sg.display }; initReps.push(r); people.set(r.id, { name: r.display }); }
+        cluster.set(x.k, r.id);
+      });
+    });
+
+    // 3) comptage par personne
+    const acc = new Map();
+    groups.forEach((g) => {
+      if (year && g.year !== year) return;
+      const seen = new Set();
+      g.ext.forEach((sg, k) => {
+        const id = cluster.get(k); if (!id || seen.has(id)) return; seen.add(id);
+        let a = acc.get(id); if (!a) { a = { name: people.get(id).name, pubs: [], lab: new Map() }; acc.set(id, a); }
+        a.pubs.push({ title: g.title, year: g.year });
+        g.lab.forEach((i) => a.lab.set(i, (a.lab.get(i) || 0) + 1));
+      });
+    });
+    const sortPubs = (l) => l.sort((p, q) => (q.year || '').localeCompare(p.year || '') || p.title.localeCompare(q.title, 'fr'));
+    const all = [...acc.values()].map((a) => ({
+      name: a.name, n: a.pubs.length, pubs: sortPubs(a.pubs),
+      lab: [...a.lab.entries()].map(([i, n]) => ({ nom: researchers[i].nom, n }))
+        .sort((p, q) => q.n - p.n || p.nom.localeCompare(q.nom, 'fr')),
+    }));
+    const list = all.filter((a) => a.n >= min)
+      .sort((p, q) => q.n - p.n || p.name.localeCompare(q.name, 'fr'));
+    const years = [...new Set([...groups.values()].map((g) => g.year).filter(Boolean))].sort().reverse();
+    return { list, unresolved, totalExternal: all.length, years };
   }
 
   // Pour un filtre « chercheur » : it -> Set des indices de chercheurs reconnus parmi les auteurs de la notice
@@ -175,7 +295,7 @@
     };
   }
 
-  const api = { norm, matchCreator, authorsOf, compute, yearOf, matcher, forResearcher };
+  const api = { norm, matchCreator, authorsOf, compute, externals, yearOf, matcher, forResearcher };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CollabCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
