@@ -74,3 +74,10 @@ test("rien n'est écrit : sans sauvegarde, sans trace possible, entrées invalid
   assert.equal((await call("POST", { action: "undo", id: "../../x" })).st, 400);
   assert.equal(posts.length, 0);
 });
+
+test("liste des sauvegardes : ouvrir l'Admin plusieurs fois dans la minute ne la bloque pas", async () => {
+  reset();
+  const { handler } = require(F("admin-backup.js"));
+  const go = () => handler({ httpMethod: "GET", headers: { host: "x.fr", authorization: "Bearer t", "x-nf-client-connection-ip": "4.4.4.4" }, queryStringParameters: { list: "1" } }, { clientContext: { user: { email: "a@b.fr" } } });
+  for (let i = 0; i < 12; i++) { const r = await go(); assert.equal(r.statusCode, 200); assert.equal(JSON.parse(r.body).health.state, "ok"); }
+});

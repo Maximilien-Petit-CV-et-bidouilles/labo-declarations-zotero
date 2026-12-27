@@ -10,7 +10,8 @@ const { openStore } = require("./lib/blobstore");
 const { backupHealth } = require("./lib/backup-health");
 
 const AUTO_RE = /^zotero-\d{4}-\d{2}-\d{2}\.json\.gz$/;
-const tooMany = limiter(60000, 5);
+const tooMany = limiter(60000, 5);        // sauvegarde complète et téléchargements
+const tooManyLists = limiter(60000, 30);  // simple liste, demandée à chaque ouverture de l'Admin
 
 const MAX_BYTES = 5500000; // les réponses d'une fonction Netlify sont limitées à ~6 Mo
 
@@ -27,7 +28,8 @@ exports.handler = async (event, context) => {
 
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+    const listOnly = !!((event && event.queryStringParameters) || {}).list;
+    if (listOnly ? tooManyLists(event) : tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, id = process.env.ZOTERO_LIBRARY_ID;
     if (!apiKey || !type || !id) return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });

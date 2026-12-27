@@ -640,7 +640,10 @@
       box.hidden = !txt;
       if (txt) box.innerHTML = `<strong>Attention, sauvegarde :</strong> ${escapeHtml(txt)} Téléchargez une sauvegarde maintenant, puis consultez la cause dans le <a href="/admin-journal.html">journal des actions</a>.`;
     }
+    let backupsLoading = false;          // le module de connexion peut signaler plusieurs fois la même connexion
     async function loadAutoBackups(){
+      if (backupsLoading) return;
+      backupsLoading = true;
       const sel = $('autoBackups'), dl = $('autoBackupDl');
       try {
         const r = await authedFetch('/.netlify/functions/admin-backup?list=1');
@@ -652,7 +655,8 @@
           ? names.map(n => { const day = (n.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]; return `<option value="${escapeHtml(n)}">Sauvegarde automatique du ${escapeHtml(day.split('-').reverse().join('/'))}</option>`; }).join('')
           : '<option value="">Aucune sauvegarde automatique pour l’instant</option>';
         dl.disabled = !names.length;
-      } catch (e) { sel.innerHTML = '<option value="">Liste indisponible</option>'; dl.disabled = true; }
+      } catch (e) { sel.innerHTML = '<option value="">Liste momentanément indisponible : rechargez la page dans une minute</option>'; dl.disabled = true; }
+      finally { backupsLoading = false; }
     }
     $('autoBackupDl').addEventListener('click', async () => {
       const name = $('autoBackups').value; if (!name) return;
