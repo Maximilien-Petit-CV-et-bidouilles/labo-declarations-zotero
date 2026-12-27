@@ -425,8 +425,10 @@
       if (BUSY) return; BUSY = true; render(); setMsg('');
       try {
         const r = await api(Object.assign({ base: BASE }, body));
-        setMsg(okMsg + (r.version && r.version.summary ? ' (' + r.version.summary + ')' : ''), 'ok');
-        await reload(true);
+        setMsg(okMsg + (r.version && r.version.summary ? ' (' + r.version.summary + ')' : '') + ' Le site met jusqu’à une minute à en tenir compte.', 'ok');
+        // on s'appuie sur la réponse (une relecture immédiate peut encore renvoyer l'ancien état : écriture visible après ~1 min)
+        BASE = r.version.key; SAVED = clone(r.list); DRAFT = clone(r.list); FROM_BACKUP = false;
+        HIST = [r.version].concat(HIST.filter(h => h.key !== r.version.key)); renderHist();
       } catch (e) {
         if (e.status === 409) { setMsg(e.message, 'error'); } else if (e.status === 422 && e.data && e.data.errors) setMsg(e.data.errors.join(' · '), 'error'); else problem(e);
       } finally { BUSY = false; render(); }

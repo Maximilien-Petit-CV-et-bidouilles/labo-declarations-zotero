@@ -149,3 +149,15 @@ test("_redirects : la règle passe avant le fichier du dépôt", () => {
   const t = require("fs").readFileSync(path.join(__dirname, "..", "_redirects"), "utf8");
   assert.match(t, /^\/chercheurs\.js\s+\/\.netlify\/functions\/chercheurs-js\s+200!/m);
 });
+
+test("lecture en retard (stockage à cohérence éventuelle) : pas de faux conflit", async () => {
+  const C = require(F("lib/chercheurs.js"));
+  const auth = { email: "a@b.fr" };
+  const cur = await C.getCurrent({});
+  const newer = "v/0000000000001-aaaa";                    // version de départ plus récente que celle que la lecture en retard montre
+  const r1 = await C.saveVersion({}, auth, C.SEED, { base: newer, note: "" });
+  assert.equal(r1.ok, true);
+  const r2 = await C.saveVersion({}, auth, C.SEED, { base: null, note: "" });   // base inconnue alors qu'une version existe : conflit
+  assert.equal(r2.ok, false);
+  assert.ok(cur);
+});

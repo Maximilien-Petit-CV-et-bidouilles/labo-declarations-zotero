@@ -201,7 +201,11 @@ async function saveVersion(event, auth, list, o) {
   const st = store(event);
   const cur = await getCurrent(event, st);
   const curKey = cur ? cur.key : null;
-  if ((o.base || null) !== curKey) return { ok: false, conflict: true, current: cur };
+  // Conflit seulement si une version plus récente que celle de départ existe. Les clés trient les plus récentes en premier ;
+  // une lecture en retard (cohérence éventuelle des Blobs : une écriture met jusqu'à ~1 min à être visible) renvoie une version
+  // plus ancienne que la base, voire aucune : ce n'est pas un conflit.
+  const base = o.base || null;
+  if (curKey !== null && (base === null || curKey < base)) return { ok: false, conflict: true, current: cur };
   const now = Date.now();
   const key = "v/" + String(TOP - now).padStart(13, "0") + "-" + crypto.randomBytes(2).toString("hex");
   const before = cur ? cur.list : SEED;
