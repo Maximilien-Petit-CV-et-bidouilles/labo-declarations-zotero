@@ -11,21 +11,21 @@
   // sev : 1 = à corriger avant export, 2 = à vérifier, 3 = information
   const PROBLEMS = {
     title: { sev: 1, label: "Titre manquant" },
-    authors: { sev: 1, label: "Aucun auteur (les directeurs d'ouvrage ne suffisent pas pour un article, une communication ou un chapitre)" },
+    authors: { sev: 1, label: "Aucun auteur (les directeurs d’ouvrage ne suffisent pas pour un article, une communication ou un chapitre)" },
     year: { sev: 1, label: "Date de publication manquante" },
     venue: { sev: 1, label: "Revue, conférence ou ouvrage non renseigné" },
     language: { sev: 2, label: "Langue absente ou non reconnue" },
     firstname: { sev: 2, label: "Prénom abrégé (X2HAL recommande les prénoms en entier)" },
-    onefield: { sev: 2, label: "Nom d'auteur saisi en un seul champ" },
-    place: { sev: 2, label: "Lieu de conférence sans pays (format « ville, pays » attendu)" },
-    confdate: { sev: 3, label: "Communication : date de début de la conférence (jour exact) absente, ou dans un format non reconnu (utiliser AAAA-MM-JJ)" },
-    confmeta: { sev: 3, label: "Communication : public, comité de lecture, invitation ou actes non renseignés (à compléter dans X2HAL)" },
+    onefield: { sev: 2, label: "Nom d’auteur saisi en un seul champ" },
+    place: { sev: 2, label: "Lieu de conférence sans pays (format « ville, pays » attendu)" },
+    confdate: { sev: 3, label: "Communication : date de début de la conférence (jour exact) absente, ou dans un format non reconnu (utiliser AAAA-MM-JJ)" },
+    confmeta: { sev: 3, label: "Communication : public, comité de lecture, invitation ou actes non renseignés (à compléter dans X2HAL)" },
     doi: { sev: 2, label: "DOI mal formé" },
     issn: { sev: 2, label: "ISSN mal formé" },
     dup: { sev: 2, label: "Doublon possible dans Zotero" },
     nodoi: { sev: 3, label: "Article sans DOI (X2HAL pourra moins compléter la notice)" },
     noissn: { sev: 3, label: "Article sans ISSN (la revue sera créée par son nom dans HAL)" },
-    type: { sev: 3, label: "Type de document non géré par l'export X2HAL (à déposer à la main)" },
+    type: { sev: 3, label: "Type de document non géré par l’export X2HAL (à déposer à la main)" },
   };
 
   // « fr », « FR », « fr-FR », « fre », « Français », « fr, en » (la première langue suffit) : même règle que l'export (hal-bibtex.js)
@@ -69,7 +69,7 @@
       const creators = (Array.isArray(it.creators) ? it.creators : []).filter((x) => !x.creatorType || x.creatorType === "author" || x.creatorType === "editor");
       // un livre peut n'avoir que des directeurs d'ouvrage ; article, communication et chapitre ont besoin d'au moins un auteur
       const hasAuthor = creators.some((x) => !x.creatorType || x.creatorType === "author");
-      if (type === "book" ? !creators.length : !hasAuthor) add("authors", creators.length ? "directeurs d'ouvrage seulement" : "");
+      if (type === "book" ? !creators.length : !hasAuthor) add("authors", creators.length ? "directeurs d’ouvrage seulement" : "");
       if (!yearOf(it)) add("year");
       if (!EXPORTABLE.has(type)) add("type", type);
       else {
@@ -79,7 +79,7 @@
         if (type === "conferencePaper" && !/,/.test(it.place || "")) add("place", it.place || "");
         if (type === "conferencePaper") {
           const tex = it.tex || {};
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(tex["x-conferencestartdate"] || "") && !isoDay(it.date)) add("confdate", it.date ? "date saisie : " + it.date : "");
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(tex["x-conferencestartdate"] || "") && !isoDay(it.date)) add("confdate", it.date ? "date saisie : " + it.date : "");
           const miss = ["x-audience", "x-peerreviewing", "x-invitedcommunication", "x-proceedings"].filter((k) => !tex[k]);
           if (miss.length) add("confmeta", miss.map((k) => k.replace("x-", "")).join(", "));
         }
@@ -97,7 +97,7 @@
       [byDoi.get(doiN(it.doi)), byTitle.get(norm(it.title) + "|" + yearOf(it))].forEach((g) => (g || []).forEach((x) => { if (x !== it) others.add(x); }));
       if (others.size) {
         const o = [...others];
-        add("dup", "autre notice : " + o.map((x) => [yearOf(x), TYPE_LAB[x.itemType] || x.itemType].filter(Boolean).join(", ")).join(" ; "),
+        add("dup", "autre notice : " + o.map((x) => [yearOf(x), TYPE_LAB[x.itemType] || x.itemType].filter(Boolean).join(", ")).join(" ; "),
           o.filter((x) => /^https:\/\//.test(x.zoteroUrl || "")).map((x) => ({ label: x.title || "(sans titre)", url: x.zoteroUrl })));
       }
       if (c.length) out.push({ it, codes: c });

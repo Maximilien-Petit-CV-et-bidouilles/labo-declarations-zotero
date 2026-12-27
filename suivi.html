@@ -651,6 +651,7 @@
     a.lab-author { font-weight: 600; color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
     a.lab-author:hover { color: var(--accent); text-decoration-style: solid; }
     .mini a { color: var(--accent); }
+    html { scroll-padding-bottom: 76px; }   /* un élément qui reçoit le focus n'est pas caché par les boutons flottants */
     /* Navigation haut / bas de page */
     .pagejump { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; gap: 8px; }
     .pagejump button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--accent); background: #fff; color: var(--accent); font-size: 1.25rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(44,38,32,.18); display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -722,7 +723,7 @@
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — <em>Tableau de bord</em></h1>
         <p class="sub">Cette page présente un tableau de bord des notices de la «&nbsp;moulinette&nbsp;» du LAREQUOI. Vous pouvez utiliser des options de tri, exporter les résultats et afficher certaines visualisations de données.</p>
-        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques et revues</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
+        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques et revues</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
         <div class="page-rule"></div>
       </div>
       <div id="lastUpdate">Chargement…</div>
@@ -732,9 +733,9 @@
     <div class="controls-block">
 
       <div class="controls-block-head">
-        <span class="controls-block-title">Filtres &amp; Recherche</span>
+        <h2 class="controls-block-title">Filtres et recherche</h2>
         <div class="controls-block-actions">
-          <button class="primary" id="x2hal" title="Fichier BibTeX prêt à importer dans X2HAL : notices « À déposer » de la sélection actuelle">Exporter pour X2HAL</button>
+          <button class="primary" id="x2hal" title="Fichier BibTeX prêt à importer dans X2HAL : notices « À déposer » de la sélection actuelle">Exporter pour X2HAL</button>
           <button class="ghost" id="csv" title="Toutes les lignes de la sélection actuelle, ouvrable dans Excel">Exporter en CSV</button>
           <button class="ghost" id="reset">Réinitialiser</button>
           <button class="ghost" id="refresh" title="Recharge les données depuis Zotero et refait les vérifications HAL">Rafraîchir</button>
@@ -798,11 +799,11 @@
             <option value="AMB">Revue à vérifier</option>
           </select>
           <select id="sortSel" class="sort-mobile" aria-label="Trier les publications par">
-            <option value="year:desc">Tri : année, récentes d’abord</option>
-            <option value="year:asc">Tri : année, anciennes d’abord</option>
-            <option value="title:asc">Tri : titre (A → Z)</option>
-            <option value="authors:asc">Tri : auteurs (A → Z)</option>
-            <option value="rank:asc">Tri : rang FNEGE</option>
+            <option value="year:desc">Tri : année, récentes d’abord</option>
+            <option value="year:asc">Tri : année, anciennes d’abord</option>
+            <option value="title:asc">Tri : titre (A → Z)</option>
+            <option value="authors:asc">Tri : auteurs (A → Z)</option>
+            <option value="rank:asc">Tri : rang FNEGE</option>
           </select>
           <select id="fnegeEd" aria-label="Édition du classement FNEGE à appliquer">
             <option value="latest">FNEGE : édition 2025</option>
@@ -824,7 +825,7 @@
       <div class="stats-grid hal-stats" role="group" aria-label="Présence sur HAL">
         <button type="button" class="stat hstat" data-hal="coll" aria-pressed="false"><b id="hColl">—</b><span>sur HAL (labo)</span></button>
         <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false"><b id="hHal">—</b><span>HAL, hors labo</span></button>
-        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false"><b id="hProb">—</b><span>HAL : à vérifier</span></button>
+        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false"><b id="hProb">—</b><span>HAL : à vérifier</span></button>
         <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false"><b id="hTodo">—</b><span>à déposer</span></button>
         <button type="button" class="stat hstat" data-hal="err" aria-pressed="false"><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
@@ -844,21 +845,23 @@
 
     <!-- TABLE -->
     <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:62px" data-sortcol="year" aria-sort="descending"><button type="button" class="thsort" data-sort="year">Année</button></th>
-            <th style="width:112px">Type</th>
-            <th style="min-width:260px" data-sortcol="title" aria-sort="none"><button type="button" class="thsort" data-sort="title">Titre</button></th>
-            <th style="width:170px" data-sortcol="authors" aria-sort="none"><button type="button" class="thsort" data-sort="authors">Auteur(s)</button></th>
-            <th style="width:92px" data-sortcol="rank" aria-sort="none"><button type="button" class="thsort" data-sort="rank">Rang FNEGE</button></th>
-            <th style="width:104px">Demande HAL</th>
-            <th style="width:112px">Dans HAL ?</th>
-            <th style="width:116px">Communication</th>
-            <th style="width:104px">Traitement</th>
+      <h2 class="visually-hidden">Liste des publications</h2>
+      <table role="table">
+        <caption class="visually-hidden">Publications déclarées, présence dans HAL et état de traitement. Les colonnes Année, Titre, Auteurs et Rang FNEGE peuvent être triées.</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" style="width:62px" data-sortcol="year" aria-sort="descending"><button type="button" class="thsort" data-sort="year">Année</button></th>
+            <th scope="col" role="columnheader" style="width:112px">Type</th>
+            <th scope="col" role="columnheader" style="min-width:260px" data-sortcol="title" aria-sort="none"><button type="button" class="thsort" data-sort="title">Titre</button></th>
+            <th scope="col" role="columnheader" style="width:170px" data-sortcol="authors" aria-sort="none"><button type="button" class="thsort" data-sort="authors">Auteur(s)</button></th>
+            <th scope="col" role="columnheader" style="width:92px" data-sortcol="rank" aria-sort="none"><button type="button" class="thsort" data-sort="rank">Rang FNEGE</button></th>
+            <th scope="col" role="columnheader" style="width:104px">Demande HAL</th>
+            <th scope="col" role="columnheader" style="width:112px">Dans HAL ?</th>
+            <th scope="col" role="columnheader" style="width:116px">Communication</th>
+            <th scope="col" role="columnheader" style="width:104px">Traitement</th>
           </tr>
         </thead>
-        <tbody id="rows">
+        <tbody id="rows" role="rowgroup">
           <tr><td colspan="9">
             <span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span>
           </td></tr>
@@ -870,8 +873,8 @@
       <div class="pager-bar">
         <div class="pager_allowwrap">
           <div class="pager_side">
-            <button class="ghost" id="prev">←</button>
-            <button class="ghost" id="next">→</button>
+            <button class="ghost" id="prev" aria-label="Page précédente">←</button>
+            <button class="ghost" id="next" aria-label="Page suivante">→</button>
             <span class="muted" id="pageInfo" style="font-size:.83rem">—</span>
           </div>
           <div class="pager_side">
@@ -914,7 +917,7 @@
     <details class="fold" id="foldWords"><summary>Mots-clés des titres</summary>
       <div style="padding:0 24px 18px">
         <p class="muted" style="font-size:.88rem">Taille : fréquence. Couleur : du plus ancien (gris) au plus récent (bordeaux). Suit les filtres ci-dessus. Cliquez sur un mot pour voir les publications.</p>
-        <div id="cloud" class="cloud" aria-live="polite"></div>
+        <div id="cloud" class="cloud"></div>
         <div id="wordList"></div>
       </div>
     </details>
@@ -958,6 +961,7 @@
 
 
   <script src="/chercheurs.js"></script>
+  <script src="/assets/chart-alt.js"></script>
   <script src="/assets/collab-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
@@ -1112,10 +1116,10 @@
     }
     function fnegeCell(it){
       const r = it.fnr;
-      if (!r) return it.itemType === 'journalArticle' && !FN ? '<span class="muted">…</span>' : '<span class="muted">—</span>';
+      if (!r) return it.itemType === 'journalArticle' && !FN ? '<span class="muted">…</span>' : '<span class="muted" aria-hidden="true">—</span><span class="visually-hidden">Sans objet</span>';
       const cls = r.code === '1*' || r.code === '1' ? 'ok' : r.code === 'AMB' ? 'warn' : '';
       let tip = '';
-      if (r.code === 'AMB') tip = 'Plusieurs revues de la liste FNEGE correspondent à cet ISSN : ' + (r.options || []).join(' / ') + '. Renseignez le titre exact de la revue dans Zotero.';
+      if (r.code === 'AMB') tip = 'Plusieurs revues de la liste FNEGE correspondent à cet ISSN : ' + (r.options || []).join(' / ') + '. Renseignez le titre exact de la revue dans Zotero.';
       else if (r.journal) tip = r.journal.t + ' — édition ' + r.edition + (r.kind === 'title' ? ' (rapprochée par le titre de la revue)' : '');
       else tip = 'Revue absente de la liste FNEGE (ou ISSN / titre différent dans Zotero), édition ' + r.edition + '.';
       const txt = FN_LABEL[r.code] || r.code;
@@ -1123,7 +1127,7 @@
     }
     fetch('/assets/fnege.json').then(r => r.ok ? r.json() : Promise.reject(new Error('fnege ' + r.status)))
       .then(d => { FN = FnegeCore.create(d); fnegeApply(); if (ALL.length) render({ keepPage:true }); })
-      .catch(e => { console.error(e); $('fnegeErr').textContent = '— Le classement FNEGE n’a pas pu être chargé : rechargez la page.'; });
+      .catch(e => { console.error(e); $('fnegeErr').textContent = '— Le classement FNEGE n’a pas pu être chargé : rechargez la page.'; });
 
     let HAL = new Map();
     function halCell(it){
@@ -1211,8 +1215,8 @@
           ...commonOpts,
           plugins: { legend: { display: false } },
           scales: {
-            y: { beginAtZero: true, ticks: { precision: 0, color: '#a09890', font: { size: 11 } }, grid: { color: '#d9d2c8' } },
-            x: { ticks: { color: '#a09890', font: { size: 11 } }, grid: { display: false } }
+            y: { beginAtZero: true, ticks: { precision: 0, color: '#6b6457', font: { size: 11 } }, grid: { color: '#d9d2c8' } },
+            x: { ticks: { color: '#6b6457', font: { size: 11 } }, grid: { display: false } }
           }
         }
       });
@@ -1225,6 +1229,9 @@
         },
         options: commonOpts
       });
+
+      ChartAlt.set($('chartYear'), 'Déclarations par année', ['Année', 'Déclarations'], years.map((y, i) => [y === '—' ? 'Sans date' : y, yearCounts[i]]));
+      ChartAlt.set($('chartType'), 'Répartition par type de publication', ['Type', 'Déclarations'], typeLabels.map((t, i) => [t, typeCounts[i]]));
 
       renderSourcesLists(items);
     }
@@ -1439,29 +1446,30 @@
 
         let extraMini = '';
         if (it.itemType === 'bookSection' && it.bookTitle) {
-          extraMini += `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
+          extraMini += `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
         } else if (it.itemType === 'journalArticle' && it.publicationTitle) {
-          extraMini += `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
+          extraMini += `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
         } else if (it.itemType === 'conferencePaper' && it.conferenceName) {
-          extraMini += `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
+          extraMini += `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
         }
-        if (it.doi) extraMini += `<div class="mini">DOI : ${doiLink(it.doi)}</div>`;
+        if (it.doi) extraMini += `<div class="mini">DOI : ${doiLink(it.doi)}</div>`;
 
         const ddrsHtml = !it.dd.on ? ''
           : it.dd.manual
-            ? `<div class="axes"><span class="chip chip-ddrs chip-ddrs-ok" title="Thème DDRS confirmé par l'administration">DDRS</span><span class="visually-hidden"> thème DDRS confirmé</span></div>`
-            : `<div class="axes"><span class="chip chip-ddrs" title="Suggestion automatique d'après le titre. Mots repérés : ${escapeHtml(it.ddrs.join(', '))}">DDRS ?</span><span class="visually-hidden"> thème DDRS repéré dans le titre : ${escapeHtml(it.ddrs.join(', '))}</span></div>`;
+            ? `<div class="axes"><span class="chip chip-ddrs chip-ddrs-ok" title="Thème DDRS confirmé par l’administration">DDRS</span><span class="visually-hidden"> thème DDRS confirmé</span></div>`
+            : `<div class="axes"><span class="chip chip-ddrs" title="Suggestion automatique d’après le titre. Mots repérés : ${escapeHtml(it.ddrs.join(', '))}">DDRS ?</span><span class="visually-hidden"> thème DDRS repéré dans le titre : ${escapeHtml(it.ddrs.join(', '))}</span></div>`;
 
         const axes = parseAxes(it.flags || {});
         const axesHtml = axes.length
           ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>`
           : it.axs.suggested.length
-            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique d'après le titre, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) d'après le titre : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
+            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique d’après le titre, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) d’après le titre : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
             : '';
 
         const authorsHtml = authorsCell(it);
 
         const tr = document.createElement('tr');
+        tr.setAttribute('role', 'row');                  // sur mobile les lignes deviennent des cartes : les rôles gardent la structure du tableau
         tr.innerHTML = `
           <td class="right" data-label="Année">${escapeHtml(it.year || '')}</td>
           <td data-label="Type"><span class="tag">${escapeHtml(typeLabel(it.itemType))}</span></td>
@@ -1473,6 +1481,7 @@
           <td data-label="Communication"><span class="tag ${comms.cls}">${comms.txt}</span></td>
           <td data-label="Traitement"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>
         `;
+        tr.querySelectorAll('td').forEach(td => td.setAttribute('role', 'cell'));
         tbody.appendChild(tr);
       }
     }
@@ -1507,7 +1516,7 @@
         HAL = res; clearTimeout(halTimer); render({ keepPage: true });
         const bad = [...res.values()].filter(x => x.s === 'err').length;
         $('msg').textContent = bad
-          ? `HAL n’a pas pu être interrogé pour ${bad} notice(s) : statut « Non vérifié ». Cliquez sur « Rafraîchir » pour réessayer.`
+          ? `HAL n’a pas pu être interrogé pour ${bad} notice(s) : statut « Non vérifié ». Cliquez sur « Rafraîchir » pour réessayer.`
           : 'Vérification HAL terminée.';
       });
     }
@@ -1577,7 +1586,7 @@
 
         if (!r.ok) {
           if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (erreur serveur)'); startHal(false); return; }
-          showLoadError('Les données n\'ont pas pu être chargées : le serveur a renvoyé une erreur.');
+          showLoadError('Les données n’ont pas pu être chargées : le serveur a renvoyé une erreur.');
           return;
         }
 
@@ -1592,7 +1601,7 @@
       } catch(err){
         console.error(err);
         if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (réseau)'); startHal(false); return; }
-        showLoadError('Les données n\'ont pas pu être chargées : vérifiez votre connexion.');
+        showLoadError('Les données n’ont pas pu être chargées : vérifiez votre connexion.');
       }
     }
 
@@ -1643,7 +1652,7 @@
         return b;
       }));
       const cur = stats.get(shownWord);
-      $('wordList').innerHTML = cur ? `<h3>« ${escapeHtml(bestForm(cur))} » : ${cur.n} publication(s)</h3><ul>` + cur.items.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
+      $('wordList').innerHTML = cur ? `<h3>« ${escapeHtml(bestForm(cur))} » : ${cur.n} publication(s)</h3><ul>` + cur.items.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
         `<li>${escapeHtml(it.title)}<div class="mini">${escapeHtml(it.year || '')} · ${escapeHtml(it.creatorsText || '')}</div></li>`).join('') + '</ul>' : '';
     }
     // Chart.js (205 Ko) n'est chargé qu'à la première ouverture des graphiques

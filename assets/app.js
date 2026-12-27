@@ -195,7 +195,7 @@
     Object.entries(BLOCKS).forEach(([k, id]) => { $(id).hidden = k !== t; });
     // le DOI ne concerne que les articles de revue
     $('doi-wrap').hidden = t !== 'journalArticle';
-    $('doi-hint').textContent = 'Collez un DOI (ou un lien doi.org) puis cliquez sur « Préremplir » : titre, auteurs, revue, ISSN, résumé… seront récupérés.';
+    $('doi-hint').textContent = 'Collez un DOI (ou un lien doi.org) puis cliquez sur « Préremplir » : titre, auteurs, revue, ISSN, résumé… seront récupérés.';
   }
   pubTypeSelect.addEventListener('change', () => { togglePubType(pubTypeSelect.value); clearAllErrors(); setStatus(''); });
   togglePubType(pubTypeSelect.value);
@@ -247,12 +247,12 @@
     if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
     DATE_FIELDS.forEach((n) => {
       const v = val(n);
-      if (v && !errors.some((e) => e.name === n) && !normalizeDate(v).ok) errors.push({ name: n, msg: 'Format attendu : 2024, 2024-06 ou 2024-06-15 (ou 15/06/2024).' });
+      if (v && !errors.some((e) => e.name === n) && !normalizeDate(v).ok) errors.push({ name: n, msg: 'Format attendu : 2024, 2024-06 ou 2024-06-15 (ou 15/06/2024).' });
     });
     const doi = t === 'journalArticle' ? normalizeDoi(val('doi')) : '';
-    if (doi && !/^10\.\d{4,9}\/\S+$/.test(doi)) errors.push({ name: 'doi', msg: 'DOI invalide : il commence par « 10. » (ex. 10.1000/xyz123).' });
+    if (doi && !/^10\.\d{4,9}\/\S+$/.test(doi)) errors.push({ name: 'doi', msg: 'DOI invalide : il commence par « 10. » (ex. 10.1000/xyz123).' });
     const issn = val('articleIssn');
-    if (t === 'journalArticle' && issn && !/^\d{4}-?\d{3}[\dXx]$/.test(issn)) errors.push({ name: 'articleIssn', msg: 'ISSN invalide : 8 chiffres, ex. 1234-5678.' });
+    if (t === 'journalArticle' && issn && !/^\d{4}-?\d{3}[\dXx]$/.test(issn)) errors.push({ name: 'articleIssn', msg: 'ISSN invalide : 8 chiffres, ex. 1234-5678.' });
     if (val('halId') && !parseHalId(val('halId'))) errors.push({ name: 'halId', msg: 'Identifiant HAL non reconnu (ex. hal-01234567 ou lien hal.science/hal-01234567).' });
     return errors;
   }
@@ -334,13 +334,13 @@
   $('doi-prefill').addEventListener('click', async () => {
     const doi = normalizeDoi(val('doi'));
     if (!doi) { showErrors([{ name: 'doi', msg: 'Collez d’abord un DOI.' }]); return; }
-    if (!/^10\.\d{4,9}\/\S+$/.test(doi)) { showErrors([{ name: 'doi', msg: 'DOI invalide : il commence par « 10. ».' }]); return; }
+    if (!/^10\.\d{4,9}\/\S+$/.test(doi)) { showErrors([{ name: 'doi', msg: 'DOI invalide : il commence par « 10. ».' }]); return; }
     const btn = $('doi-prefill');
     btn.disabled = true; setStatus('⏳ Récupération des informations…');
     try {
       const m = await fetchDoiMetadata(doi);
       if (m.type && m.type !== 'journalArticle') {
-        const nom = { conferencePaper: 'une communication : utilisez plutôt la page « Conférence »', bookSection: 'un chapitre d’ouvrage : choisissez ce type et saisissez la notice à la main', book: 'un livre : choisissez ce type et saisissez la notice à la main' }[m.type];
+        const nom = { conferencePaper: 'une communication : utilisez plutôt la page « Conférence »', bookSection: 'un chapitre d’ouvrage : choisissez ce type et saisissez la notice à la main', book: 'un livre : choisissez ce type et saisissez la notice à la main' }[m.type];
         setStatus('ℹ️ Ce DOI correspond à ' + nom + '.', 'err');
         return;
       }
@@ -404,7 +404,7 @@
         d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}</li>`).join('') + '</ul>');
     }
     if (d.hal) {
-      const l = { coll: 'Elle est déjà sur HAL, dans la collection du laboratoire.', hal: 'Elle est déjà sur HAL, mais hors de la collection du laboratoire (le rattachement est à demander au référent HAL).', prob: 'Une notice HAL ressemble à celle-ci : à vérifier.' }[d.hal.s];
+      const l = { coll: 'Elle est déjà sur HAL, dans la collection du laboratoire.', hal: 'Elle est déjà sur HAL, mais hors de la collection du laboratoire (le rattachement est à demander au référent HAL).', prob: 'Une notice HAL ressemble à celle-ci : à vérifier.' }[d.hal.s];
       parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + (val('optHal') === 'yes' && d.hal.s !== 'prob' ? ' Inutile alors de demander la création d’une notice HAL.' : '') + '</p>');
     }
     if (!parts.length) { dupBox.hidden = true; dupBox.innerHTML = ''; return; }
@@ -505,7 +505,7 @@
         r = await fetch('/.netlify/functions/zotero-create-item', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         body = await r.text();
       } catch (_) {
-        setStatus('❌ Connexion impossible. Votre saisie est conservée : réessayez dans un instant.', 'err');
+        setStatus('❌ Connexion impossible. Votre saisie est conservée : réessayez dans un instant.', 'err');
         return;
       }
       let res = null;

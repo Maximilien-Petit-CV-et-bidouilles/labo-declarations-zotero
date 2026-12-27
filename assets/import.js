@@ -72,10 +72,10 @@
         const csv = P.parseCSV(text);
         if (csv.headers.includes('halid_s')) { sourceLabel = 'CSV HAL'; built = await fromHal(csv.rows.map((r) => P.parseHalId(r.halid_s)).filter(Boolean)); }
         else if (csv.headers.includes('titre') || csv.headers.includes('title')) { sourceLabel = 'CSV'; built = csv.rows.map((r) => P.fromTemplateRow(r)); }
-        else { say('load-status', 'Fichier non reconnu : il faut un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
+        else { say('load-status', 'Fichier non reconnu : il faut un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
       }
       if (!built || !built.length) { say('load-status', 'Aucune notice trouvée dans ce contenu.', 'err'); return; }
-      if (built.length > MAX_ROWS) { say('load-status', `Fichier trop long : ${built.length} notices (${MAX_ROWS} au plus). Découpez-le en plusieurs fichiers.`, 'err'); return; }
+      if (built.length > MAX_ROWS) { say('load-status', `Fichier trop long : ${built.length} notices (${MAX_ROWS} au plus). Découpez-le en plusieurs fichiers.`, 'err'); return; }
       rows = built.map((b, i) => ({ n: i + 1, ok: b.ok, item: b.item || null, reason: b.reason || '', label: b.label || (b.item && b.item.title) || '', src: b.item ? b.item._src : '', status: '', detail: '', dupLink: '', selected: false, result: null }));
       say('load-status', 'Vérification des doublons dans Zotero…');
       await dedupe();
@@ -85,7 +85,7 @@
       $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
-      say('load-status', 'Impossible de lire ce contenu : ' + (e && e.message ? e.message : e), 'err');
+      say('load-status', 'Impossible de lire ce contenu : ' + (e && e.message ? e.message : e), 'err');
     } finally { busy = false; $('analyse').disabled = false; if (rows.length) updateCounts(); }
   }
 
@@ -133,7 +133,7 @@
     rows.forEach((x) => {
       if (!x.ok) { x.status = 'err'; x.detail = x.reason; return; }
       const it = x.item, ck = it._check;
-      if (ck.fatal.length) { x.status = 'err'; x.detail = 'Impossible à importer : ' + ck.fatal.join(', ') + ' manquant.'; return; }
+      if (ck.fatal.length) { x.status = 'err'; x.detail = 'Impossible à importer : ' + ck.fatal.join(', ') + ' manquant.'; return; }
       let dup = null, sure = false;
       const doi = String(it.doi || '').toLowerCase();
       if (doi && byDoi.has(doi)) { dup = byDoi.get(doi); sure = true; }
@@ -154,10 +154,10 @@
       if (!seen.has(key)) seen.set(key, x.n);
       if (dup) {
         x.status = sure ? 'dup' : 'prob'; x.dupLink = dup.zoteroUrl || '';
-        x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
+        x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
         return;
       }
-      if (ck.missing.length) { x.status = 'warn'; x.detail = 'À compléter : ' + ck.missing.join(', ') + '.'; x.selected = true; return; }
+      if (ck.missing.length) { x.status = 'warn'; x.detail = 'À compléter : ' + ck.missing.join(', ') + '.'; x.selected = true; return; }
       x.status = 'ok'; x.selected = true;
     });
   }
@@ -234,9 +234,9 @@
       say('go-status', `Import en cours… ${Math.min(i + CHUNK, list.length)}/${list.length}`);
       const res = await post(payloads.slice(i, i + CHUNK), randomToken());
       if (res.ok) part.forEach((x, k) => { x.result = res.data.results[k] || { ok: false, error: 'Pas de réponse pour cette notice.' }; });
-      else part.forEach((x) => { x.result = { ok: false, error: res.status === 409 ? res.message : 'Paquet non envoyé : ' + res.message, retry: res.status !== 409 }; });
+      else part.forEach((x) => { x.result = { ok: false, error: res.status === 409 ? res.message : 'Paquet non envoyé : ' + res.message, retry: res.status !== 409 }; });
       done += part.length; $('bar').value = done;
-      if (!res.ok && res.status === 429) { part.length && list.slice(i + CHUNK).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : trop de requêtes. Patientez puis « Réessayer les échecs ».', retry: true }; }); break; }
+      if (!res.ok && res.status === 429) { part.length && list.slice(i + CHUNK).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : trop de requêtes. Patientez puis « Réessayer les échecs ».', retry: true }; }); break; }
       await sleep(300);
     }
     $('bar').hidden = true; busy = false; $('analyse').disabled = false; $('dup-retry').disabled = false;
@@ -267,7 +267,7 @@
     }).join('');
     $('rep-retry').hidden = !ko.some((x) => x.result && x.result.retry !== false);
     $('card-report').hidden = false;
-    say('go-status', okN ? `${okN} notice(s) créée(s) dans Zotero.` + (ko.length ? ` ${ko.length} échec(s) : voir le rapport.` : '') : 'Aucune notice créée : voir le rapport.', ko.length ? 'err' : 'ok');
+    say('go-status', okN ? `${okN} notice(s) créée(s) dans Zotero.` + (ko.length ? ` ${ko.length} échec(s) : voir le rapport.` : '') : 'Aucune notice créée : voir le rapport.', ko.length ? 'err' : 'ok');
     $('card-report').scrollIntoView({ behavior: 'smooth', block: 'start' });
     // les notices créées ne doivent pas être renvoyées par erreur
     list.forEach((x) => { if (x.result && x.result.ok) { x.selected = false; x.status = 'dup'; x.detail = 'Importée à l’instant.'; x.dupLink = x.result.url || ''; } });
@@ -300,7 +300,7 @@
     const buf = await f.arrayBuffer();
     try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), warn: '' }; }
     catch (e) {
-      return { text: new TextDecoder('windows-1252').decode(buf), warn: ' Attention : ce fichier n\u2019est pas en UTF-8, il a été lu en Windows-1252 (Excel). Vérifiez les accents dans l\u2019aperçu.' };
+      return { text: new TextDecoder('windows-1252').decode(buf), warn: ' Attention : ce fichier n\u2019est pas en UTF-8, il a été lu en Windows-1252 (Excel). Vérifiez les accents dans l\u2019aperçu.' };
     }
   }
   async function loadFile(f) {

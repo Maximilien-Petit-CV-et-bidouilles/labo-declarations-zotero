@@ -224,16 +224,16 @@
     if (!carbonData) { carbonOut.textContent = 'Calcul en cours…'; await loadCarbonData(); }
     if (!carbonData) { lastCarbon = null; carbonOut.textContent = 'Estimation indisponible pour le moment.'; return; }
     const e = lastCarbon = currentCarbon();
-    if (!e) { carbonOut.textContent = 'Lieu non reconnu : pas d’estimation.'; return; }
+    if (!e) { carbonOut.textContent = 'Lieu non reconnu : pas d’estimation.'; return; }
     const F = CarbonCore.format, who = e.persons > 1 ? e.persons + ' personnes' : '1 personne';
     let t;
-    if (e.impossible) t = 'Trajet de ' + e.km.toLocaleString('fr-FR') + '\u202fkm : ' + ({ train: 'le train', voiture: 'la voiture', commun: 'le bus ou l’autocar' }[e.mode] || 'ce mode') + ' n’est pas envisageable pour cette destination. Choisissez l’avion, ou « Je ne sais pas encore ».';
-    else if (e.mode === 'aucun') t = 'Participation à distance : aucune émission de déplacement.';
+    if (e.impossible) t = 'Trajet de ' + e.km.toLocaleString('fr-FR') + '\u202fkm : ' + ({ train: 'le train', voiture: 'la voiture', commun: 'le bus ou l’autocar' }[e.mode] || 'ce mode') + ' n’est pas envisageable pour cette destination. Choisissez l’avion, ou « Je ne sais pas encore ».';
+    else if (e.mode === 'aucun') t = 'Participation à distance : aucune émission de déplacement.';
     else {
       const trip = 'Trajet Guyancourt → ' + (e.approx ? e.place.replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : val('city')) + ' : environ ' + e.km.toLocaleString('fr-FR') + '\u202fkm à vol d’oiseau. ';
       if (e.range) t = trip + 'Estimation aller-retour pour ' + who + ' : entre ' + F(e.kg) + ' (' + modeLabel(e.minMode) + ') et ' + F(e.kgMax) + ' (' + modeLabel(e.maxMode) + '). Choisissez le mode de transport pour affiner.';
-      else t = trip + 'Estimation aller-retour pour ' + who + ' (' + modeLabel(e.mode === 'inconnu' ? e.suggested : e.mode) + ') : ' + F(e.kg) + '.';
-      if (e.approx) t += ' Ville non trouvée : position approchée (capitale du pays).';
+      else t = trip + 'Estimation aller-retour pour ' + who + ' (' + modeLabel(e.mode === 'inconnu' ? e.suggested : e.mode) + ') : ' + F(e.kg) + '.';
+      if (e.approx) t += ' Ville non trouvée : position approchée (capitale du pays).';
     }
     carbonOut.textContent = t;
   }
@@ -296,8 +296,8 @@
     if (decl.value === '__other' && !val('declarantOther')) errors.push({ name: 'declarantOther', msg: 'Indiquez votre nom.' });
     if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
     const sd = fullDate(val('startDate')), ed = fullDate(val('endDate'));
-    if (val('startDate') && !errors.some((e) => e.name === 'startDate') && !sd) errors.push({ name: 'startDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
-    if (val('endDate') && !ed) errors.push({ name: 'endDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
+    if (val('startDate') && !errors.some((e) => e.name === 'startDate') && !sd) errors.push({ name: 'startDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
+    if (val('endDate') && !ed) errors.push({ name: 'endDate', msg: 'Date invalide : choisissez-la dans le calendrier (jour, mois et année).' });
     if (sd && ed && ed < sd) errors.push({ name: 'endDate', msg: 'La date de fin est antérieure à la date de début.' });
     if (val('halId') && !parseHalId(val('halId'))) errors.push({ name: 'halId', msg: 'Identifiant HAL non reconnu (ex. hal-01234567 ou lien hal.science/hal-01234567).' });
     // ordre d'apparition dans la page
@@ -355,7 +355,7 @@
     }
     if (d.hal) {
       // La recherche HAL ne distingue pas le type de document : simple mention, jamais bloquante
-      const l = { coll: 'Un document de même titre figure déjà dans la collection du laboratoire sur HAL (il peut s’agir de l’article tiré de cette communication).', hal: 'Un document de même titre existe sur HAL, hors de la collection du laboratoire (il peut s’agir de l’article tiré de cette communication).', prob: 'Un document HAL a un titre proche : à vérifier (il peut s’agir de l’article tiré de cette communication).' }[d.hal.s];
+      const l = { coll: 'Un document de même titre figure déjà dans la collection du laboratoire sur HAL (il peut s’agir de l’article tiré de cette communication).', hal: 'Un document de même titre existe sur HAL, hors de la collection du laboratoire (il peut s’agir de l’article tiré de cette communication).', prob: 'Un document HAL a un titre proche : à vérifier (il peut s’agir de l’article tiré de cette communication).' }[d.hal.s];
       parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + '</p>');
     }
     if (!parts.length) { dupBox.hidden = true; dupBox.innerHTML = ''; return; }
@@ -480,7 +480,7 @@
         r = await fetch('/.netlify/functions/zotero-create-item', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         body = await r.text();
       } catch (_) {
-        setStatus('❌ Connexion impossible. Votre saisie est conservée : réessayez dans un instant.', 'err');
+        setStatus('❌ Connexion impossible. Votre saisie est conservée : réessayez dans un instant.', 'err');
         return;
       }
       let res = null;

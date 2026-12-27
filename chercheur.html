@@ -700,6 +700,7 @@
   </footer>
   <script src="/assets/vendor/chart-4.4.1.umd.min.js"></script>
   <script src="/chercheurs.js"></script>
+  <script src="/assets/chart-alt.js"></script>
   <script src="/assets/collab-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
@@ -749,8 +750,13 @@
       $('viz').hidden = false;
       const years = [...new Set(mine.map(year))].sort();
       const colors = ['#8b1a2a','#c98a2b','#1a6b3c','#3b5b92','#8a8178'];
+      const kinds = [...new Set(mine.map(it => TYPES[it.itemType] || 'Autres'))];
+      ChartAlt.set($('chart'), 'Publications par année et par type', ['Année', ...kinds, 'Total'], years.map(y => {
+        const n = kinds.map(k => mine.filter(it => year(it) === y && (TYPES[it.itemType] || 'Autres') === k).length);
+        return [y, ...n, n.reduce((a, b) => a + b, 0)];
+      }));
       new Chart($('chart'), { type:'bar',
-        data:{ labels: years, datasets: [...new Set(mine.map(it => TYPES[it.itemType] || 'Autres'))].map((t,i) => ({
+        data:{ labels: years, datasets: kinds.map((t,i) => ({
           label: t, backgroundColor: colors[i], data: years.map(y => mine.filter(it => year(it) === y && (TYPES[it.itemType] || 'Autres') === t).length) })) },
         options:{ maintainAspectRatio:false, scales:{ x:{ stacked:true }, y:{ stacked:true, ticks:{ precision:0 } } } } });
     }
@@ -759,7 +765,7 @@
     async function halExtra(ch, items){
       const slug = String(ch.idhal || '').replace(/\/+$/, '').split('/').pop();
       const box = $('halx');
-      if (!slug){ box.hidden = false; box.innerHTML = '<h2>Notices HAL</h2><p class="legend">Pas d’idHAL renseigné pour ce chercheur : la recherche de ses notices dans HAL n’est pas possible.</p>'; return; }
+      if (!slug){ box.hidden = false; box.innerHTML = '<h2>Notices HAL</h2><p class="legend">Pas d’idHAL renseigné pour ce chercheur : la recherche de ses notices dans HAL n’est pas possible.</p>'; return; }
       let docs;
       try { docs = await HalStatus.author(slug); } catch (e) { return; }
       const inZotero = d => items.some(it => (it.halId && HalStatus.idN(it.halId) === HalStatus.idN(d.id)) || (d.doi && HalStatus.doiN(it.doi) === d.doi) || HalStatus.judge(it, d));

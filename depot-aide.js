@@ -42,9 +42,9 @@
   function analyse(it, a, sherpa, now) {
     now = now || new Date();
     if (it.itemType !== "journalArticle")
-      return { kind: "other", text: "Ce n'est pas un article de revue : le droit de déposer le manuscrit accepté prévu par la loi ne s'applique pas. Tout dépend du contrat d'édition et de la politique de l'éditeur ; en cas de doute, demandez au référent HAL." };
+      return { kind: "other", text: "Ce n’est pas un article de revue : le droit de déposer le manuscrit accepté prévu par la loi ne s’applique pas. Tout dépend du contrat d’édition et de la politique de l’éditeur ; en cas de doute, demandez au référent HAL." };
     if (a.manuscript === "no")
-      return { kind: "no", text: "Il faut disposer du manuscrit accepté (version après relecture, avant mise en page). Sans lui, regardez si l'éditeur autorise le dépôt de son PDF (ci-dessous)." };
+      return { kind: "no", text: "Il faut disposer du manuscrit accepté (version après relecture, avant mise en page). Sans lui, regardez si l’éditeur autorise le dépôt de son PDF (ci-dessous)." };
 
     const pub = pubDate(it.date);
     const lawYes = a.funding === "yes" && a.coauth === "yes";
@@ -54,17 +54,17 @@
     const pubrDate = pub && acc ? plus(pub, acc.embargoMonths) : null;
     const routes = [];
     if (lawDate) routes.push({ date: lawDate, src: "la loi (12 mois maximum en sciences humaines et sociales)" });
-    if (pubrDate) routes.push({ date: pubrDate, src: "la politique de l'éditeur" + (acc.embargoMonths ? ` (embargo de ${acc.embargoMonths} mois)` : "") });
+    if (pubrDate) routes.push({ date: pubrDate, src: "la politique de l’éditeur" + (acc.embargoMonths ? ` (embargo de ${acc.embargoMonths} mois)` : "") });
     if (routes.length) {
       const r = routes.reduce((x, y) => (y.date < x.date ? y : x));
       return now >= r.date
-        ? { kind: "ok", text: `Dépôt du manuscrit accepté possible avec diffusion immédiate, d'après ${r.src}.` }
-        : { kind: "wait", text: `Dépôt du manuscrit accepté possible dès maintenant, avec diffusion différée jusqu'au ${fmt(r.date)} au plus tard (à indiquer dans HAL), d'après ${r.src}.` };
+        ? { kind: "ok", text: `Dépôt du manuscrit accepté possible avec diffusion immédiate, d’après ${r.src}.` }
+        : { kind: "wait", text: `Dépôt du manuscrit accepté possible dès maintenant, avec diffusion différée jusqu’au ${fmt(r.date)} au plus tard (à indiquer dans HAL), d’après ${r.src}.` };
     }
-    if (!pub) return { kind: "ask", text: "La date de publication manque dans Zotero : impossible de calculer l'échéance." };
-    if (lawNo) return { kind: "no", text: "Les conditions de la loi ne sont pas réunies (financement public ou accord des coauteurs) et la politique de l'éditeur n'ouvre pas ce dépôt. Voyez avec le référent HAL." };
-    if (!lawYes) return { kind: "ask", text: "Répondez aux deux questions ci-dessus pour savoir si la loi s'applique à ce dépôt." };
-    return { kind: "no", text: "Aucune voie de dépôt n'apparaît. Voyez avec le référent HAL." };
+    if (!pub) return { kind: "ask", text: "La date de publication manque dans Zotero : impossible de calculer l’échéance." };
+    if (lawNo) return { kind: "no", text: "Les conditions de la loi ne sont pas réunies (financement public ou accord des coauteurs) et la politique de l’éditeur n’ouvre pas ce dépôt. Voyez avec le référent HAL." };
+    if (!lawYes) return { kind: "ask", text: "Répondez aux deux questions ci-dessus pour savoir si la loi s’applique à ce dépôt." };
+    return { kind: "no", text: "Aucune voie de dépôt n’apparaît. Voyez avec le référent HAL." };
   }
 
   const KIND = { ok: "#1a6b3c", wait: "#a8660c", no: "#8b1a2a", ask: "#555", other: "#555" };
@@ -87,26 +87,26 @@
 
   const sel = (id, v) => `<select data-q="${id}">${[["?", "Je ne sais pas"], ["yes", "Oui"], ["no", "Non"]].map(([k, l]) => `<option value="${k}"${k === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
   function pathLine(p, label) {
-    if (!p) return `<li>${label} : aucune autorisation de dépôt en archive ouverte (sans frais) trouvée.</li>`;
-    return `<li>${label} : autorisé en archive ouverte, ${p.embargoMonths ? "embargo de " + p.embargoMonths + " mois" : "sans embargo"}${p.licenses.length ? ", licence " + esc(p.licenses.join("/")) : ""}${p.conditions.length ? ". Conditions : " + esc(p.conditions.join(" ; ")) : ""}.</li>`;
+    if (!p) return `<li>${label} : aucune autorisation de dépôt en archive ouverte (sans frais) trouvée.</li>`;
+    return `<li>${label} : autorisé en archive ouverte, ${p.embargoMonths ? "embargo de " + p.embargoMonths + " mois" : "sans embargo"}${p.licenses.length ? ", licence " + esc(p.licenses.join("/")) : ""}${p.conditions.length ? ". Conditions : " + esc(p.conditions.join(" ; ")) : ""}.</li>`;
   }
 
   function view(it, st) {
     const q = it.itemType === "journalArticle" ? `
-      <label>Recherche financée au moins pour moitié par des fonds publics ? ${sel("funding", st.funding)}</label>
-      <label>Accord de tous les coauteurs ? ${sel("coauth", st.coauth)}</label>
-      <label>Vous avez le manuscrit accepté (après relecture, avant mise en page) ? ${sel("manuscript", st.manuscript)}</label>` : "";
+      <label>Recherche financée au moins pour moitié par des fonds publics ? ${sel("funding", st.funding)}</label>
+      <label>Accord de tous les coauteurs ? ${sel("coauth", st.coauth)}</label>
+      <label>Vous avez le manuscrit accepté (après relecture, avant mise en page) ? ${sel("manuscript", st.manuscript)}</label>` : "";
     const v = analyse(it, st, st.sherpa && st.sherpa.found ? st.sherpa : null);
     let pol = "";
     if (it.itemType === "journalArticle") {
       const s = st.sherpa;
-      if (!s) pol = '<p class="small">Consultation de la politique de l\'éditeur…</p>';
-      else if (s.error) pol = `<p class="small">Politique de l'éditeur indisponible ${s.error === "no_key" ? "(clé Open Policy Finder non configurée)" : s.error === "bad_key" ? "(clé refusée par Open Policy Finder)" : ""} : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">consulter Open Policy Finder</a>.</p>`;
-      else if (!s.found) pol = '<p class="small">Revue introuvable dans Open Policy Finder : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">chercher à la main</a>.</p>';
-      else pol = `<p><b>${esc(s.title)}</b>${s.publisher ? " (" + esc(s.publisher) + ")" : ""}${s.prohibited ? " — une des politiques interdit l'accès ouvert" : ""}</p><ul>${pathLine(bestAccepted(s), "Manuscrit accepté")}${pathLine(bestPublished(s), "PDF éditeur")}</ul><p class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">Détail sur Open Policy Finder</a></p>`;
+      if (!s) pol = '<p class="small">Consultation de la politique de l’éditeur…</p>';
+      else if (s.error) pol = `<p class="small">Politique de l’éditeur indisponible ${s.error === "no_key" ? "(clé Open Policy Finder non configurée)" : s.error === "bad_key" ? "(clé refusée par Open Policy Finder)" : ""} : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">consulter Open Policy Finder</a>.</p>`;
+      else if (!s.found) pol = '<p class="small">Revue introuvable dans Open Policy Finder : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">chercher à la main</a>.</p>';
+      else pol = `<p><b>${esc(s.title)}</b>${s.publisher ? " (" + esc(s.publisher) + ")" : ""}${s.prohibited ? " — une des politiques interdit l’accès ouvert" : ""}</p><ul>${pathLine(bestAccepted(s), "Manuscrit accepté")}${pathLine(bestPublished(s), "PDF éditeur")}</ul><p class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">Détail sur Open Policy Finder</a></p>`;
     }
     return `<div class="aidebox">${q}<div class="verdict" style="color:${KIND[v.kind]}">${esc(v.text)}</div>${pol}
-      <p class="small">Information indicative, pas un avis juridique. Textes : <a href="https://www.legifrance.gouv.fr/eli/loi/2016/10/7/2016-1321/jo/article_30" target="_blank" rel="noopener">article 30 de la loi pour une République numérique</a>. En cas de doute, contactez le référent HAL.</p></div>`;
+      <p class="small">Information indicative, pas un avis juridique. Textes : <a href="https://www.legifrance.gouv.fr/eli/loi/2016/10/7/2016-1321/jo/article_30" target="_blank" rel="noopener">article 30 de la loi pour une République numérique</a>. En cas de doute, contactez le référent HAL.</p></div>`;
   }
 
   // Ajoute l'aide sous chaque publication portant un <div class="aide" data-k="clé">
@@ -116,7 +116,7 @@
       const it = items.find((x) => x.key === box.dataset.k); if (!it) return;
       const st = state.get(it.key) || { open: false, funding: "?", coauth: "?", manuscript: "?" }; state.set(it.key, st);
       const d = document.createElement("details"); d.className = "aide"; d.open = st.open;
-      d.innerHTML = '<summary>Puis-je déposer le texte intégral ?</summary><div class="body"></div>';
+      d.innerHTML = '<summary>Puis-je déposer le texte intégral ?</summary><div class="body"></div>';
       const body = d.querySelector(".body");
       const draw = () => { body.innerHTML = view(it, st); };
       d.addEventListener("toggle", async () => {

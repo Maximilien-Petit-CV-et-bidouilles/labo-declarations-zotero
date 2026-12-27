@@ -233,7 +233,7 @@
     }
     function showAuthUI(user){
       const logged = !!user;
-      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
       $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
       $('gate').hidden = logged; $('app').hidden = !logged;
     }
@@ -248,13 +248,13 @@
     }
     function failure(status, data){
       const e = new Error((data && data.message) || ({
-        401:'Votre session a expiré : reconnectez-vous.',
-        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
-        429:'Trop de requêtes : patientez quelques secondes.'
-      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
       e.status = status; return e;
     }
-    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
     async function api(url){
       let r; try { r = await authedFetch(url); } catch (e) { throw networkError(); }
       const data = await r.json().catch(() => ({}));
@@ -292,7 +292,7 @@
         $('info').textContent = 'Lecture du journal…';
         const d = await api(query(reset ? '' : NEXT));
         ROWS = ROWS.concat(d.events || []); NEXT = d.next || null;
-        $('info').textContent = NEXT ? 'Il reste des actions plus anciennes : « Afficher les suivantes ».' : 'Fin du journal.';
+        $('info').textContent = NEXT ? 'Il reste des actions plus anciennes : « Afficher les suivantes ».' : 'Fin du journal.';
         render();
       } catch (e) { problem(e); $('info').textContent = 'Lecture interrompue.'; }
       finally { BUSY = false; $('apply').disabled = $('more').disabled = false; }
@@ -313,7 +313,7 @@
         a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }));
         a.download = 'journal-actions-' + new Date().toISOString().slice(0, 10) + '.csv';
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        $('info').textContent = all.length + ' action(s) exportée(s)' + (next ? ' (export limité : affinez les dates).' : '.');
+        $('info').textContent = all.length + ' action(s) exportée(s)' + (next ? ' (export limité : affinez les dates).' : '.');
         setMsg('Export téléchargé.', 'ok');
       } catch (e) { problem(e); }
       finally { BUSY = false; $('csv').disabled = false; }
@@ -327,7 +327,7 @@
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
 
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(true); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(true); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(true); });
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); ROWS = []; NEXT = null; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();

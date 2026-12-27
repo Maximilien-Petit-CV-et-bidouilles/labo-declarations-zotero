@@ -253,9 +253,9 @@
     const TYPES = { ART:'Article', COMM:'Communication', COUV:'Chapitre', OUV:'Ouvrage' };
     const NOTES = {
       todo: 'Publications trouvées dans la source choisie, absentes de Zotero (ni par identifiant HAL, ni par DOI, ni par titre).',
-      probable: 'Le titre est très proche d’une notice Zotero (traduction, sous-titre, faute de frappe…). Vérifiez avant de déclarer : ce n’est probablement pas un doublon à créer.',
-      known: 'Déjà déclarées : rapprochées par identifiant HAL, DOI ou titre identique.',
-      ignored: 'Publications que vous avez écartées (autre personne du même nom, publication d’avant l’arrivée au laboratoire…). « Rétablir » les remet dans la liste. Un changement peut mettre jusqu’à une minute à être pris en compte après un rechargement.'
+      probable: 'Le titre est très proche d’une notice Zotero (traduction, sous-titre, faute de frappe…). Vérifiez avant de déclarer : ce n’est probablement pas un doublon à créer.',
+      known: 'Déjà déclarées : rapprochées par identifiant HAL, DOI ou titre identique.',
+      ignored: 'Publications que vous avez écartées (autre personne du même nom, publication d’avant l’arrivée au laboratoire…). « Rétablir » les remet dans la liste. Un changement peut mettre jusqu’à une minute à être pris en compte après un rechargement.'
     };
     let DOCS = [], IGNORED = {}, IGNORED_OK = true, SHOWN = 100, RUNNING = false;
 
@@ -267,7 +267,7 @@
     }
     function showAuthUI(user){
       const logged = !!user;
-      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
       $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
       $('gate').hidden = logged; $('app').hidden = !logged;
     }
@@ -282,13 +282,13 @@
     }
     function failure(status, data){
       const e = new Error((data && data.message) || ({
-        401:'Votre session a expiré : reconnectez-vous.',
-        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
-        429:'Trop de requêtes : patientez quelques secondes.'
-      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
       e.status = status; return e;
     }
-    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
     async function api(url, opts){
       let r; try { r = await authedFetch(url, opts); } catch (e) { throw networkError(); }
       const data = await r.json().catch(() => ({}));
@@ -320,7 +320,7 @@
       const c = (typeof CHERCHEURS !== 'undefined' ? CHERCHEURS : []).find(x => x.nom === name);
       const links = c ? LINKS.filter(([k]) => /^https:\/\//.test(c[k] || '')).map(([k, label]) => `<a href="${escapeHtml(c[k])}" target="_blank" rel="noopener noreferrer">${label}<span class="sr"> (nouvel onglet)</span></a>`) : [];
       $('manual').hidden = !links.length;
-      $('manual').innerHTML = links.length ? `Vérifier à la main pour <strong>${escapeHtml(name)}</strong> : ${links.join('')}` : '';
+      $('manual').innerHTML = links.length ? `Vérifier à la main pour <strong>${escapeHtml(name)}</strong> : ${links.join('')}` : '';
     }
 
     // ── analyse ──
@@ -358,7 +358,7 @@
                 byId.set(key, cur);
               });
             } catch (e) { if (e.status === 401 || e.status === 403) throw e; failed.push(r.nom); }
-            done++; $('progress').textContent = `Interrogation de HAL : ${done} chercheur(s) sur ${list.length}…`;
+            done++; $('progress').textContent = `Interrogation de HAL : ${done} chercheur(s) sur ${list.length}…`;
           }
         };
         await Promise.all([worker(), worker(), worker()]);
@@ -369,7 +369,7 @@
           const need = DOCS.filter(d => d.doi && d.match.status !== 'known');
           try {
             for (let i = 0; i < need.length; i += 60) {
-              $('progress').textContent = `Croisement avec HAL : ${Math.min(i + 60, need.length)} sur ${need.length}…`;
+              $('progress').textContent = `Croisement avec HAL : ${Math.min(i + 60, need.length)} sur ${need.length}…`;
               const chunk = need.slice(i, i + 60);
               const res = await fetch('/.netlify/functions/hal-check', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ items: chunk.map(d => ({ k: d.halId, doi: d.doi })) }) });
               if (!res.ok) throw new Error('hal-check');
@@ -379,12 +379,12 @@
           } catch (e) { halCross = false; }
         }
         const bits = [`${DOCS.length} publication(s) ${oa ? 'OpenAlex' : 'HAL'} analysée(s) pour ${list.length - failed.length} chercheur(s), depuis ${from}.`];
-        if (failed.length) bits.push(`Échec pour : ${failed.join(', ')} — relancez l’analyse pour ces chercheurs.`);
-        if (missing.length) bits.push(oa ? `Sans ORCID (non analysés) : ${missing.join(', ')}.` : `Sans identifiant HAL exploitable : ${missing.join(', ')}.`);
-        if (truncated.length) bits.push(`Liste incomplète (trop de publications sur la période) pour : ${truncated.join(', ')} — réduisez la période.`);
-        if (oa && !halCross) bits.push('Le croisement avec HAL a échoué : « déjà dans HAL » n’est pas indiqué.');
-        if (oa) bits.push('OpenAlex peut attribuer à tort la publication d’un homonyme : vérifiez les auteurs avant de déclarer.');
-        if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
+        if (failed.length) bits.push(`Échec pour : ${failed.join(', ')} — relancez l’analyse pour ces chercheurs.`);
+        if (missing.length) bits.push(oa ? `Sans ORCID (non analysés) : ${missing.join(', ')}.` : `Sans identifiant HAL exploitable : ${missing.join(', ')}.`);
+        if (truncated.length) bits.push(`Liste incomplète (trop de publications sur la période) pour : ${truncated.join(', ')} — réduisez la période.`);
+        if (oa && !halCross) bits.push('Le croisement avec HAL a échoué : « déjà dans HAL » n’est pas indiqué.');
+        if (oa) bits.push('OpenAlex peut attribuer à tort la publication d’un homonyme : vérifiez les auteurs avant de déclarer.');
+        if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
         $('progress').textContent = bits.join(' ');
         $('results').hidden = false;
         fillYears(); SHOWN = 100; render();
@@ -433,7 +433,7 @@
       if (it && (g === 'probable' || g === 'known')) {
         const zu = safeUrl(it.zoteroUrl);
         const t = escapeHtml(it.title || '');
-        extra = `<span class="dnote">${g === 'probable' ? 'Ressemble à : ' : 'Notice Zotero : '}${zu ? `<a href="${escapeHtml(zu)}" target="_blank" rel="noopener noreferrer">${t}<span class="sr"> (nouvel onglet)</span></a>` : t}</span>`;
+        extra = `<span class="dnote">${g === 'probable' ? 'Ressemble à : ' : 'Notice Zotero : '}${zu ? `<a href="${escapeHtml(zu)}" target="_blank" rel="noopener noreferrer">${t}<span class="sr"> (nouvel onglet)</span></a>` : t}</span>`;
       }
       if (g === 'ignored') { const m = IGNORED[String(d.halId).toLowerCase()] || {}; extra = `<span class="dnote">Écartée${m.at ? ' le ' + escapeHtml(m.at.split('-').reverse().join('/')) : ''}${m.by ? ' par ' + escapeHtml(m.by) : ''}</span>`; }
       return `<div class="actions">${out.join('')}</div>${extra}`;
@@ -481,7 +481,7 @@
     $('rows').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-act]'); if (b) toggle(b.dataset.id, b.dataset.act, b); });
 
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (!user) setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (!user) setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); setMsg(''); });
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); DOCS = []; $('results').hidden = true; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();

@@ -93,3 +93,28 @@ body.tool .ghost, body.tool .bar > button, body.tool .toolbar > button, body.too
 .load-error[hidden] { display: none; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── animations : supprimées si le visiteur a demandé à les réduire ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ── valeurs des graphiques (assets/chart-alt.js) ── */
+.chartCard, .chartWrap { min-width: 0; max-width: 100%; }
+.chart-data { margin-top: 10px; font-size: .84rem; }
+.chart-data summary { padding: 5px 0; cursor: pointer; font-weight: 600; color: #6b6457; }
+.chart-data-scroll { max-height: 260px; overflow: auto; }
+.chart-data table { display: table; width: 100%; min-width: 0; border-collapse: collapse; }
+.chart-data thead { display: table-header-group; }
+.chart-data tbody { display: table-row-group; }
+.chart-data tr { display: table-row; padding: 0; border: 0; }
+.chart-data th, .chart-data td { display: table-cell; width: auto; }
+.chart-data td::before { content: none; }
+.chart-data tr, .chart-data th:first-child, .chart-data tbody tr:hover, .chart-data tbody tr:hover th { box-shadow: none; border-left: 0; }
+.chart-data th, .chart-data td { padding: 5px 8px; border-bottom: 1px solid #d9d2c8; text-align: right; font-size: .84rem; background: none; position: static; }
+.chart-data th:first-child { text-align: left; font-weight: 600; }
+
+/* ── cases à cocher : au moins 18 px, et 24 px lorsqu'elles sont seules dans une cellule ── */
+main .check input[type=checkbox], main .axbox input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+main .axbox { padding: 3px 0; }
+main td.sel input[type=checkbox] { width: 24px; height: 24px; }

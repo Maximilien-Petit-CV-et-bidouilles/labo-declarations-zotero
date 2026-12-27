@@ -104,7 +104,7 @@
     } else if (it.itemType === 'book') {
       const s = bits([it.place, it.publisher, it.isbn && 'ISBN ' + it.isbn]); if (s) add(s + '. ');
     } else if (it.itemType === 'bookSection') {
-      if (it.bookTitle) { add('Dans : '); add(it.bookTitle, { i: true }); add(', '); }
+      if (it.bookTitle) { add('Dans : '); add(it.bookTitle, { i: true }); add(', '); }
       const s = bits([it.place, it.publisher, it.pages && 'pp. ' + it.pages]); if (s) add(s + '. '); else if (it.bookTitle) { R[R.length - 1].t = '. '; }
     } else if (it.itemType === 'conferencePaper') {
       const when = fullDate(tex['x-conferencestartdate']) || fullDate(it.date);
@@ -112,8 +112,8 @@
       const s = bits([it.place, when, it.pages && 'pp. ' + it.pages]); if (s) add(s + '. ');
       else if (it.conferenceName) R[R.length - 1].t = '. ';
     }
-    if (CollabCore.doiClean(it.doi)) { add('DOI : '); add(CollabCore.doiClean(it.doi), { href: CollabCore.doiUrl(it.doi) }); add('. '); }
-    if (it.halId) { add('HAL : '); add(it.halId, { href: 'https://hal.science/' + it.halId }); add('.'); }
+    if (CollabCore.doiClean(it.doi)) { add('DOI : '); add(CollabCore.doiClean(it.doi), { href: CollabCore.doiUrl(it.doi) }); add('. '); }
+    if (it.halId) { add('HAL : '); add(it.halId, { href: 'https://hal.science/' + it.halId }); add('.'); }
     if (R.length) R[R.length - 1].t = R[R.length - 1].t.replace(/\s+$/, '');
     return R;
   }
@@ -250,7 +250,7 @@
       if (typeof d.contact === 'string') state.contact = d.contact;
       save(); toForm(); renderCv();
       $('txt-status').className = 'status ok'; $('txt-status').textContent = 'Textes chargés.';
-    } catch (e) { $('txt-status').className = 'status err'; $('txt-status').textContent = 'Fichier illisible : ' + e.message; }
+    } catch (e) { $('txt-status').className = 'status err'; $('txt-status').textContent = 'Fichier illisible : ' + e.message; }
     $('txt-file').value = '';
   });
 
@@ -292,7 +292,7 @@
       const blob = await Packer.toBlob(new Document({ title: 'CV ' + name, sections: [{ children: kids }] }));
       download('cv-' + fileBase() + '.docx', blob);
       st.className = 'status ok'; st.textContent = 'Fichier Word généré.';
-    } catch (e) { st.className = 'status err'; st.textContent = 'Export Word impossible : ' + (e && e.message ? e.message : e); }
+    } catch (e) { st.className = 'status err'; st.textContent = 'Export Word impossible : ' + (e && e.message ? e.message : e); }
   });
 
   // ───────────── démarrage ─────────────

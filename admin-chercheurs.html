@@ -181,7 +181,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
       <h1>Liste des <em>chercheurs</em></h1>
-      <p class="sh-desc">Ajoutez un nouveau membre, complétez ses identifiants (IdRef, ORCID, IdHAL, HAL, Google Scholar, Cairn) ou archivez un départ. Un membre archivé reste reconnu comme membre du laboratoire dans les calculs (jamais compté comme « externe »), mais disparaît des menus de saisie et des recherches HAL / OpenAlex. Chaque enregistrement crée une version restaurable et une ligne dans le journal.</p>
+      <p class="sh-desc">Ajoutez un nouveau membre, complétez ses identifiants (IdRef, ORCID, IdHAL, HAL, Google Scholar, Cairn) ou archivez un départ. Un membre archivé reste reconnu comme membre du laboratoire dans les calculs (jamais compté comme « externe »), mais disparaît des menus de saisie et des recherches HAL / OpenAlex. Chaque enregistrement crée une version restaurable et une ligne dans le journal.</p>
       <div class="sh-rule"></div>
     </div>
 
@@ -202,15 +202,15 @@
         <div id="edWarns" class="warns" role="status" hidden></div>
         <form id="edForm" novalidate>
           <div class="grid2">
-            <div class="field"><label for="f_nom">Nom complet (prénom puis nom)</label><input id="f_nom" type="text" autocomplete="off" required aria-describedby="h_nom"><div class="hint" id="h_nom">Tel qu’il apparaît dans les menus, par exemple « Marie Dupont ».</div></div>
+            <div class="field"><label for="f_nom">Nom complet (prénom puis nom)</label><input id="f_nom" type="text" autocomplete="off" required aria-describedby="h_nom"><div class="hint" id="h_nom">Tel qu’il apparaît dans les menus, par exemple « Marie Dupont ».</div></div>
             <div class="field"><label for="f_variantes">Anciens noms ou autres orthographes (un par ligne, 5 maximum)</label><textarea id="f_variantes" rows="3" aria-describedby="h_var"></textarea><div class="hint" id="h_var">Sert à reconnaître les signatures d’avant un changement de nom.</div></div>
             <div class="field"><label for="f_idref">IdRef</label><input id="f_idref" type="text" inputmode="text" autocomplete="off" aria-describedby="h_idref"><div class="hint" id="h_idref">Numéro (9 caractères) ou lien idref.fr.</div></div>
             <div class="field"><label for="f_orcid">ORCID</label><input id="f_orcid" type="text" autocomplete="off" aria-describedby="h_orcid"><div class="hint" id="h_orcid">0000-0000-0000-0000, avec clé de contrôle vérifiée.</div></div>
-            <div class="field"><label for="f_idhal">IdHAL</label><input id="f_idhal" type="text" autocomplete="off" aria-describedby="h_idhal"><div class="hint" id="h_idhal">Identifiant (par exemple « marie-dupont ») ou lien cv.hal.science.</div></div>
+            <div class="field"><label for="f_idhal">IdHAL</label><input id="f_idhal" type="text" autocomplete="off" aria-describedby="h_idhal"><div class="hint" id="h_idhal">Identifiant (par exemple « marie-dupont ») ou lien cv.hal.science.</div></div>
             <div class="field"><label for="f_hal">Page HAL</label><input id="f_hal" type="text" autocomplete="off" aria-describedby="h_hal"><div class="hint" id="h_hal">Lien hal.science uniquement.</div></div>
             <div class="field"><label for="f_scholar">Google Scholar</label><input id="f_scholar" type="text" autocomplete="off" aria-describedby="h_scholar"><div class="hint" id="h_scholar">Lien scholar.google.* uniquement.</div></div>
             <div class="field"><label for="f_cairn">Cairn</label><input id="f_cairn" type="text" autocomplete="off" aria-describedby="h_cairn"><div class="hint" id="h_cairn">Lien cairn.info ou cairn-int.info (https).</div></div>
-            <div class="field"><label class="check"><input id="f_actif" type="checkbox"> Membre actif du laboratoire</label><div class="hint">Décochez pour archiver : le membre reste reconnu mais n’apparaît plus dans les menus de saisie.</div></div>
+            <div class="field"><label class="check"><input id="f_actif" type="checkbox"> Membre actif du laboratoire</label><div class="hint">Décochez pour archiver : le membre reste reconnu mais n’apparaît plus dans les menus de saisie.</div></div>
             <div class="field"><label for="f_depart">Année de départ (si archivé)</label><input id="f_depart" type="text" inputmode="numeric" autocomplete="off" maxlength="4"></div>
           </div>
           <div class="btnrow">
@@ -287,17 +287,17 @@
     }
     function showAuthUI(user){
       const logged = !!user;
-      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
       $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
       $('gate').hidden = logged; $('app').hidden = !logged;
     }
     const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
     function failure(status, data){
       const e = new Error((data && data.message) || ({
-        401:'Votre session a expiré : reconnectez-vous.',
-        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
-        429:'Trop de requêtes : patientez quelques secondes.'
-      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
       e.status = status; e.data = data; return e;
     }
     async function api(body){
@@ -306,7 +306,7 @@
       const token = await user.jwt();
       const opts = { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' };
       if (body) { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-      let r; try { r = await fetch(API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
+      let r; try { r = await fetch(API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw failure(r.status, data);
       return data;
@@ -343,7 +343,7 @@
         const c = DRAFT[i], was = savedEntry(c.nom), dirty = !was || sig(was) !== sig(c), off = c.actif === false;
         const chips = IDS.filter(([k]) => c[k]).map(([k, l]) => `<span class="chip">${l}</span>`).join('');
         return `<tr class="${dirty ? 'dirty' : ''}">
-          <td class="td-title" data-label="Nom"><div class="title">${escapeHtml(c.nom)}</div>${(c.variantes || []).length ? `<div class="mini">Aussi : ${escapeHtml(c.variantes.join(' ; '))}</div>` : ''}${dirty ? '<div class="mini">Modifié, non enregistré</div>' : ''}</td>
+          <td class="td-title" data-label="Nom"><div class="title">${escapeHtml(c.nom)}</div>${(c.variantes || []).length ? `<div class="mini">Aussi : ${escapeHtml(c.variantes.join(' ; '))}</div>` : ''}${dirty ? '<div class="mini">Modifié, non enregistré</div>' : ''}</td>
           <td data-label="Identifiants"><div class="ids">${chips || '<span class="mini">aucun</span>'}</div></td>
           <td data-label="Statut"><span class="tag ${off ? 'off' : 'ok'}">${off ? 'Archivé' + (c.depart ? ' (' + escapeHtml(c.depart) + ')' : '') : 'Actif'}</span></td>
           <td data-label="Actions"><div class="actions">
@@ -352,14 +352,14 @@
           </div></td></tr>`;
       }).join('') : '<tr><td colspan="4" class="muted">Aucun chercheur pour ces critères.</td></tr>';
       const act = DRAFT.filter(c => c.actif !== false).length;
-      $('info').textContent = DRAFT.length + ' chercheur(s) : ' + act + ' actif(s), ' + (DRAFT.length - act) + ' archivé(s).';
+      $('info').textContent = DRAFT.length + ' chercheur(s) : ' + act + ' actif(s), ' + (DRAFT.length - act) + ' archivé(s).';
       const b = $('banner');
-      if (FROM_BACKUP) { b.hidden = false; b.className = 'banner'; b.textContent = 'Aucune version n’est encore enregistrée : la liste affichée est celle du site (liste de secours). Cliquez sur « Initialiser à partir de la liste actuelle » pour la prendre comme point de départ, puis modifiez-la.'; }
+      if (FROM_BACKUP) { b.hidden = false; b.className = 'banner'; b.textContent = 'Aucune version n’est encore enregistrée : la liste affichée est celle du site (liste de secours). Cliquez sur « Initialiser à partir de la liste actuelle » pour la prendre comme point de départ, puis modifiez-la.'; }
       else b.hidden = true;
       $('initBtn').hidden = !FROM_BACKUP;
       const dirty = isDirty();
       $('pending').hidden = !dirty;
-      if (dirty) $('pendingTxt').textContent = 'Modifications non enregistrées : ' + summarize();
+      if (dirty) $('pendingTxt').textContent = 'Modifications non enregistrées : ' + summarize();
       $('add').disabled = $('save').disabled = BUSY;
     }
     function summarize(){
@@ -410,11 +410,11 @@
         const norm = EDIT >= 0 ? r.list[EDIT] : r.list[r.list.length - 1];
         const warn = collisions(norm);
         if (warn.length && !$('edWarns').dataset.ok) {
-          $('edWarns').innerHTML = '<strong>Attention, risque de confusion de signatures.</strong> Une signature abrégée (par exemple « K. Nom ») pourrait correspondre aussi à : ' + warn.map(escapeHtml).join(', ') + '. Dans ce cas, la signature n’est attribuée à personne (et signalée dans Contrôle). Cliquez de nouveau sur « Valider la fiche » pour confirmer.';
+          $('edWarns').innerHTML = '<strong>Attention, risque de confusion de signatures.</strong> Une signature abrégée (par exemple « K. Nom ») pourrait correspondre aussi à : ' + warn.map(escapeHtml).join(', ') + '. Dans ce cas, la signature n’est attribuée à personne (et signalée dans Contrôle). Cliquez de nouveau sur « Valider la fiche » pour confirmer.';
           $('edWarns').hidden = false; $('edWarns').dataset.ok = '1'; return;
         }
         delete $('edWarns').dataset.ok; DRAFT = r.list; closeEditor($('add')); render();
-        setMsg('Fiche validée. Cliquez sur « Enregistrer » pour publier la liste.', 'ok');
+        setMsg('Fiche validée. Cliquez sur « Enregistrer » pour publier la liste.', 'ok');
       } catch (er) {
         if (er.status === 422 && er.data && er.data.errors) { $('edErrs').innerHTML = '<ul>' + er.data.errors.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'; $('edErrs').hidden = false; }
         else problem(er);
@@ -476,7 +476,7 @@
     window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); reload(); });
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); SAVED = DRAFT = []; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();

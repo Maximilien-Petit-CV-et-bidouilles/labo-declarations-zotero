@@ -52,9 +52,15 @@
     svg.hl .edge:not(.on) { opacity: .04; }
     .node { cursor: pointer; outline: none; }
     .node text { font-size: 13px; fill: #1a1814; }
-    svg.hl .node:not(.on) { opacity: .35; }
-    .node:focus-visible circle { stroke: var(--focus); stroke-width: 4; }
-    .node[aria-pressed="true"] circle { stroke: var(--ink); stroke-width: 3; }
+    svg.hl .node:not(.on) circle.dot { opacity: .3; }
+    svg.hl .node:not(.on) text { fill: #6b6457; }          /* estompé mais lisible (plus de 5:1) */
+    svg.hl .node.on text { font-weight: 700; }
+    .node .hit { fill: transparent; stroke: none; }          /* zone de clic d'au moins 24 px */
+    .node:focus-visible .hit { stroke: var(--focus); stroke-width: 3; }
+    .node:focus-visible text { fill: var(--focus); text-decoration: underline; }
+    .jump { display: inline-block; padding: 4px 0; margin-bottom: 6px; }
+    .jump:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: 0; }
+    .node[aria-pressed="true"] circle.dot { stroke: var(--ink); stroke-width: 3; }
 
     #detail { min-height: 3em; }
     #detail ul, .pubs { list-style: none; }
@@ -115,7 +121,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Collaborations</span></p>
       <h1>Qui collabore <em>avec qui ?</em></h1>
-      <p class="sh-desc">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. La page présente également les collaborateurs externes : auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres.</p>
+      <p class="sh-desc">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. La page présente également les collaborateurs externes : auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres.</p>
       <div class="sh-rule"></div>
     </div>
 
@@ -130,13 +136,15 @@
     <section aria-labelledby="h-net">
       <h2 id="h-net">Réseau</h2>
       <p class="hint">Faites défiler le schéma horizontalement, ou choisissez un chercheur dans la liste plus bas.</p>
+      <a class="jump" href="#h-people">Passer le schéma et aller à la liste des chercheurs</a>
       <div class="netwrap"><svg id="svg" viewBox="0 0 900 900" role="group" aria-label="Réseau de collaborations entre chercheurs du laboratoire"></svg></div>
       <p class="muted" style="margin-top:6px">Cliquez, touchez ou appuyez sur Entrée sur un nom pour le sélectionner ; Échap retire la sélection.</p>
     </section>
 
     <section aria-labelledby="h-det">
       <h2 id="h-det">Détail</h2>
-      <div id="detail" aria-live="polite"></div>
+      <div id="detail"></div>
+      <div id="detail-say" class="visually-hidden" role="status"></div>
     </section>
 
     <section aria-labelledby="h-top">
@@ -146,7 +154,7 @@
 
     <section aria-labelledby="h-ext">
       <h2 id="h-ext">Collaborateurs externes</h2>
-      <p class="muted" id="ext-intro" style="margin-bottom:10px">Auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres. Une même personne signée sous plusieurs formes (« Jean Dupont », « J. Dupont ») est regroupée lorsque aucun doute n’est possible.</p>
+      <p class="muted" id="ext-intro" style="margin-bottom:10px">Auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres. Une même personne signée sous plusieurs formes (« Jean Dupont », « J. Dupont ») est regroupée lorsque aucun doute n’est possible.</p>
       <div class="ext-tools">
         <label for="ext-min">Au moins</label>
         <select id="ext-min"><option value="2" selected>2 publications</option><option value="3">3 publications</option><option value="5">5 publications</option></select>
@@ -160,7 +168,7 @@
     </section>
 
     <section aria-labelledby="h-people">
-      <h2 id="h-people">Chercheurs</h2>
+      <h2 id="h-people" tabindex="-1">Chercheurs</h2>
       <ul id="people"></ul>
     </section>
   </main>
@@ -229,6 +237,8 @@
     function select(i, pair){
       SEL = { i: pair ? null : i, pair: pair || null };
       applyHighlight(); renderDetail();
+      const N = DATA.nodes;
+      $('detail-say').textContent = pair ? `${N[pair[0]].nom} et ${N[pair[1]].nom} : détail affiché sous le schéma.` : i != null ? `${N[i].nom} : ${plural(N[i].pubs, 'publication', 'publications')}, détail affiché sous le schéma.` : 'Sélection retirée.';
     }
 
     function renderTop(){
@@ -246,6 +256,14 @@
         .map(({ n, i }) => `<li><button type="button" data-i="${i}">${esc(n.nom)}</button><span class="m">${plural(n.pubs, 'publication', 'publications')} · ${plural(Object.keys(n.links).length, 'collaborateur', 'collaborateurs')}</span></li>`).join('');
     }
 
+    // cadre ajusté au contenu : les noms longs ne sont plus coupés au bord du schéma
+    function fitView(){
+      let b; try { b = svg.getBBox(); } catch (e) { return; }
+      if (!b.width) return;
+      const m = 10, x = Math.min(60, b.x - m), y = Math.min(60, b.y - m), X = Math.max(840, b.x + b.width + m), Y = Math.max(840, b.y + b.height + m);
+      svg.setAttribute('viewBox', [x, y, X - x, Y - y].map(v => Math.round(v)).join(' '));
+    }
+
     function draw(){
       DATA = CollabCore.compute(ITEMS, CHERCHEURS, { year: $('yr').value });
       const { nodes, edges } = DATA, cx = 450, cy = 450, R = 250;
@@ -259,15 +277,15 @@
       eEls = edges.map(e => {
         const A = nodes[e.a], B = nodes[e.b];
         const p = el('path', { class: 'edge', 'aria-hidden': 'true', d: `M${A.x},${A.y} Q${cx},${cy} ${B.x},${B.y}`, 'stroke-width': 1.5 + 6 * e.pubs.length / max });
-        const t = el('title'); t.textContent = `${A.nom} et ${B.nom} : ${plural(e.pubs.length, 'publication', 'publications')}`; p.append(t);
+        const t = el('title'); t.textContent = `${A.nom} et ${B.nom} : ${plural(e.pubs.length, 'publication', 'publications')}`; p.append(t);
         svg.append(p); return p;
       });
       nEls = nodes.map((n, i) => {
         const nl = Object.keys(n.links).length, r = 5 + Math.min(14, Math.sqrt(n.pubs) * 2.5);
         const g = el('g', { class: 'node', tabindex: 0, role: 'button', 'aria-pressed': 'false',
-          'aria-label': `${n.nom} : ${plural(n.pubs, 'publication', 'publications')}, ${plural(nl, 'collaborateur', 'collaborateurs')}` });
-        const lx = n.x + (r + 6) * Math.cos(n.t), ly = n.y + (r + 6) * Math.sin(n.t), right = Math.cos(n.t) >= 0, deg = n.t * 180 / Math.PI;
-        g.append(el('circle', { cx: n.x, cy: n.y, r, fill: nl ? '#8b1a2a' : '#8c8272' }));
+          'aria-label': `${n.nom} : ${plural(n.pubs, 'publication', 'publications')}, ${plural(nl, 'collaborateur', 'collaborateurs')}` });
+        const hr = Math.max(r + 4, 16), lx = n.x + (hr + 5) * Math.cos(n.t), ly = n.y + (hr + 5) * Math.sin(n.t), right = Math.cos(n.t) >= 0, deg = n.t * 180 / Math.PI;
+        g.append(el('circle', { class: 'hit', cx: n.x, cy: n.y, r: hr }), el('circle', { class: 'dot', cx: n.x, cy: n.y, r, fill: nl ? '#8b1a2a' : '#8c8272' }));
         const t = el('text', { x: lx, y: ly + 4, 'text-anchor': right ? 'start' : 'end', transform: `rotate(${right ? deg : deg + 180} ${lx} ${ly})` }); t.textContent = n.nom; g.append(t);
         const enter = () => { hover = i; applyHighlight(); }, leave = () => { hover = null; applyHighlight(); };
         g.addEventListener('mouseenter', enter); g.addEventListener('focus', enter);
@@ -276,6 +294,7 @@
         g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } });
         svg.append(g); return g;
       });
+      fitView();
       renderTop(); renderPeople(); applyHighlight(); renderDetail(); renderExternal();
 
       const nPubs = new Set(nodes.flatMap(n => n.list)).size;
@@ -283,7 +302,7 @@
       const w = $('warn');
       if (DATA.ambiguous.length) {
         w.hidden = false;
-        w.innerHTML = `<b>Signatures ambiguës non comptées :</b> ` + DATA.ambiguous.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
+        w.innerHTML = `<b>Signatures ambiguës non comptées :</b> ` + DATA.ambiguous.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
           + `. Renseignez le prénom complet dans Zotero pour les attribuer.`;
       } else w.hidden = true;
     }
@@ -294,7 +313,7 @@
       if (b.id === 'toggleAll') { SHOW_ALL = !SHOW_ALL; renderTop(); const t = $('toggleAll'); if (t) t.focus(); return; }
       if (b.dataset.a != null) select(null, [Math.min(+b.dataset.a, +b.dataset.b), Math.max(+b.dataset.a, +b.dataset.b)]);
       else select(+b.dataset.i);
-      $('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      $('detail').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
     svg.addEventListener('click', () => { if (DATA) select(null); });
     $('reset').addEventListener('click', () => { select(null); });
@@ -321,12 +340,12 @@
       if (!EXT.list.length) box.innerHTML = '<p>Aucun auteur externe n’a cosigné au moins ' + min + ' publications avec le laboratoire sur cette période.</p>';
       else if (!list.length) box.innerHTML = '<p>Aucun résultat pour cette recherche.</p>';
       else box.innerHTML = rows.map(a => `<details><summary><span>${esc(a.name)}</span><span class="n">${plural(a.n, 'publication', 'publications')}</span></summary>`
-          + `<p class="with">Avec : ${a.lab.map(l => esc(l.nom) + ' (' + l.n + ')').join(', ')}</p>${pubsHtml(a.pubs)}</details>`).join('')
+          + `<p class="with">Avec : ${a.lab.map(l => esc(l.nom) + ' (' + l.n + ')').join(', ')}</p>${pubsHtml(a.pubs)}</details>`).join('')
         + (list.length > 20 ? `<p style="margin-top:10px"><button type="button" class="ghost" id="ext-toggle" aria-expanded="${EXT_SHOW_ALL}">${EXT_SHOW_ALL ? 'Réduire aux 20 premiers' : 'Afficher les ' + list.length + ' auteurs'}</button></p>` : '');
       const w = $('ext-warn');
       if (EXT.unresolved.length) {
         w.hidden = false;
-        w.innerHTML = `<b>Signatures non regroupées :</b> ` + EXT.unresolved.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
+        w.innerHTML = `<b>Signatures non regroupées :</b> ` + EXT.unresolved.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
           + '. Renseignez le prénom complet dans Zotero pour les attribuer.';
       } else w.hidden = true;
     }

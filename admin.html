@@ -39,6 +39,8 @@
     main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
     h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 6px; }
     .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    #autoBackupBox:not([hidden]) { display: inline-flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+    #autoBackups { max-width: 100%; }
     .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
     .who { color: var(--muted); }
     #lastUpdate { color: var(--muted); font-size: .85rem; }
@@ -148,7 +150,7 @@
       <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde (JSON)</button>
       <span id="autoBackupBox" hidden>
         <label for="autoBackups" class="visually-hidden">Sauvegardes automatiques (une par nuit, 30 conservées)</label>
-        <select id="autoBackups" title="Sauvegardes automatiques : une par nuit, les 30 dernières sont conservées"></select>
+        <select id="autoBackups" title="Sauvegardes automatiques : une par nuit, les 30 dernières sont conservées"></select>
         <button type="button" class="ghost" id="autoBackupDl">Télécharger</button>
       </span>
       <a class="navbtn" href="/admin-hal.html">Publications HAL à examiner →</a>
@@ -163,6 +165,7 @@
 
     <div id="app" hidden>
       <div class="controls-block">
+        <h2 class="sr">Filtres et recherche</h2>
         <div class="controls">
           <div><label class="sr" for="q">Rechercher</label><input id="q" type="search" placeholder="Rechercher (titre, auteur, revue, axes, DOI…)" style="width:100%" /></div>
           <div><label class="sr" for="filterType">Type de publication</label>
@@ -230,6 +233,7 @@
       </div>
 
       <div class="table-wrap">
+        <h2 class="sr">Liste des publications</h2>
         <table>
           <caption class="sr">Publications et état de traitement des demandes HAL et Communication</caption>
           <thead>
@@ -314,7 +318,7 @@
     // ── connexion ──
     function showAuthUI(user){
       const logged = !!user;
-      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
       $('loginBtn').hidden = logged;
       $('logoutBtn').hidden = !logged;
       $('backupBtn').hidden = !logged;
@@ -337,14 +341,14 @@
     // ── erreurs lisibles ──
     function failure(status, data){
       const e = new Error((data && data.message) || ({
-        401:'Votre session a expiré : reconnectez-vous.',
-        403:"Votre compte n'est pas autorisé à utiliser le back-office.",
-        409:'Cette notice a été modifiée ailleurs entre-temps : la liste va être rechargée.',
-        429:'Trop de requêtes : patientez quelques secondes.'
-      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        409:'Cette notice a été modifiée ailleurs entre-temps : la liste va être rechargée.',
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
       e.status = status; return e;
     }
-    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
     function onSessionProblem(e){
       if (e.status === 401) { setMsg(e.message, 'error'); openLogin(); return true; }
       return false;
@@ -427,13 +431,13 @@
       const btn = (act, txt, extra) => `<button type="button" class="ghost" data-ax="${act}" data-key="${k}"${extra || ''} aria-label="${escapeHtml(txt + ' : ' + t)}">${txt}</button>`;
       if (EDITING.has(it.key)) {
         const boxes = AXES.ORDER.map(a => `<label class="axbox"><input type="checkbox" value="${a}"${s.axes.includes(a) ? ' checked' : ''}> ${a}</label>`).join('');
-        return `<fieldset class="axedit"><legend class="sr">Axes de la notice : ${escapeHtml(t)}</legend>${boxes}<div class="act">${btn('save', 'Enregistrer')}${btn('cancel', 'Annuler')}</div></fieldset>`;
+        return `<fieldset class="axedit"><legend class="sr">Axes de la notice : ${escapeHtml(t)}</legend>${boxes}<div class="act">${btn('save', 'Enregistrer')}${btn('cancel', 'Annuler')}</div></fieldset>`;
       }
       let html = '';
       if (s.axes.length) html += `<div class="axes">${s.axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('')}</div>`;
       else if (s.suggested.length) {
-        html += `<div class="axes">${s.suggested.map(a => `<span class="chip chip-sug" title="Mots repérés : ${escapeHtml((s.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('')}</div>`
-          + `<div class="dnote">Suggestion d'après le titre : ${escapeHtml(s.suggested.map(a => a + ' (' + (s.words[a] || []).join(', ') + ')').join(' ; '))}</div>`;
+        html += `<div class="axes">${s.suggested.map(a => `<span class="chip chip-sug" title="Mots repérés : ${escapeHtml((s.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('')}</div>`
+          + `<div class="dnote">Suggestion d’après le titre : ${escapeHtml(s.suggested.map(a => a + ' (' + (s.words[a] || []).join(', ') + ')').join(' ; '))}</div>`;
       } else html += `<span class="tag">Aucun axe</span>` + (s.dismissed ? '<div class="dnote">Suggestions écartées</div>' : '');
       let acts = '';
       if (s.suggested.length) acts += btn('confirm', 'Confirmer', ` data-val="${escapeHtml(s.suggested.join(','))}"`) + btn('dismiss', 'Écarter');
@@ -449,7 +453,7 @@
       if (d.kind === 'suggested') acts = btn('yes', 'Confirmer') + btn('no', 'Écarter');
       else if (d.kind === 'none') acts = btn('yes', 'Ajouter');
       else acts = btn('auto', 'Remettre en automatique');
-      const words = d.words.length ? `<div class="dnote">Mots repérés : ${escapeHtml(d.words.join(', '))}</div>` : '';
+      const words = d.words.length ? `<div class="dnote">Mots repérés : ${escapeHtml(d.words.join(', '))}</div>` : '';
       return `<span class="tag ${lab[0]}">${lab[1]}</span>${words}<div class="act">${acts}</div>`;
     }
 
@@ -464,7 +468,7 @@
       return `<span class="tag ${done ? 'ok' : 'warn'}">${done ? 'Traité' : 'À traiter'}</span>`
         + (done && date ? `<span class="dnote">le ${escapeHtml(date)}</span>` : '')
         + `<div class="act"><button type="button" class="ghost" data-act="${act}" data-key="${escapeHtml(it.key)}" data-val="${done ? 'no' : 'yes'}"`
-        + ` aria-label="${escapeHtml((done ? 'Remettre à faire' : 'Marquer fait') + ' (' + what + ') : ' + title)}">${done ? 'Remettre à faire' : 'Marquer fait'}</button></div>`;
+        + ` aria-label="${escapeHtml((done ? 'Remettre à faire' : 'Marquer fait') + ' (' + what + ') : ' + title)}">${done ? 'Remettre à faire' : 'Marquer fait'}</button></div>`;
     }
 
     function renderTable(){
@@ -478,9 +482,9 @@
       for (const it of VIEW.slice(start, start + PAGE_SIZE)){
         const st = statusFor(it);
         let info = '';
-        if (it.itemType === 'bookSection' && it.bookTitle) info = `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
-        else if (it.itemType === 'journalArticle' && it.publicationTitle) info = `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
-        else if (it.itemType === 'conferencePaper' && it.conferenceName) info = `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
+        if (it.itemType === 'bookSection' && it.bookTitle) info = `<div class="mini">Dans : ${escapeHtml(it.bookTitle)}</div>`;
+        else if (it.itemType === 'journalArticle' && it.publicationTitle) info = `<div class="mini">Revue : ${escapeHtml(it.publicationTitle)}</div>`;
+        else if (it.itemType === 'conferencePaper' && it.conferenceName) info = `<div class="mini">Conférence : ${escapeHtml(it.conferenceName)}</div>`;
         const axesHtml = '';   // les axes s'affichent dans leur propre colonne
         const authors = it.creatorsText || '';
         const tr = document.createElement('tr');
@@ -608,7 +612,7 @@
         fillYears(ALL);
         const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
         $('lastUpdate').textContent = `Données du ${ts.toLocaleString('fr-FR')}`;
-        if (data.complete === false) setMsg('Attention : la liste est peut-être incomplète (la bibliothèque a changé pendant la lecture). Rechargez la page.', 'error');
+        if (data.complete === false) setMsg('Attention : la liste est peut-être incomplète (la bibliothèque a changé pendant la lecture). Rechargez la page.', 'error');
         else if (!opts.quiet) setMsg('');
         applyFilters(!!opts.keepPage);
       } catch (e) {
@@ -646,7 +650,7 @@
         a.href = URL.createObjectURL(blob); a.download = 'sauvegarde-' + name;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        setMsg('Sauvegarde téléchargée (fichier compressé .gz : double-cliquez pour l’ouvrir).', 'ok');
+        setMsg('Sauvegarde téléchargée (fichier compressé .gz : double-cliquez pour l’ouvrir).', 'ok');
       } catch (e) { console.error(e); setMsg(e.message, 'error'); onSessionProblem(e); }
       finally { b.disabled = false; }
     });
@@ -684,7 +688,7 @@
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => {
         showAuthUI(user);
-        if (user) { load(); loadAutoBackups(); } else setMsg('Cliquez sur « Se connecter ».', 'info');
+        if (user) { load(); loadAutoBackups(); } else setMsg('Cliquez sur « Se connecter ».', 'info');
       });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); loadAutoBackups(); });
       window.netlifyIdentity.on('logout', () => {

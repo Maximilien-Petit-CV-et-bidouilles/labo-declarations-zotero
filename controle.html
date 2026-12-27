@@ -681,12 +681,14 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Contrôle qualité</span></p>
       <h1>Contrôle qualité <em>avant dépôt</em></h1>
-      <p class="sh-desc">Repère ce qui manque ou pose problème dans les notices Zotero avant l'export vers X2HAL. Corrigez dans Zotero, puis rafraîchissez cette page. Une publication ayant plusieurs problèmes figure dans chacune des catégories concernées.</p>
+      <p class="sh-desc">Repère ce qui manque ou pose problème dans les notices Zotero avant l’export vers X2HAL. Corrigez dans Zotero, puis rafraîchissez cette page. Une publication ayant plusieurs problèmes figure dans chacune des catégories concernées.</p>
       <div class="sh-rule"></div>
     </div>
     <div class="bar"><select id="who" aria-label="Chercheur"><option value="">Tous les chercheurs</option></select><select id="yr" aria-label="Année"><option value="">Toutes les années</option></select><button type="button" id="csv">Télécharger la liste (CSV)</button></div>
+    <h2 class="visually-hidden">Résultats du contrôle</h2>
     <div class="cards" id="cards"></div>
-    <div id="list" aria-live="polite">Chargement…</div>
+    <div id="say" class="visually-hidden" role="status"></div>
+    <div id="list">Chargement…</div>
   </main>
   <footer class="site-footer">
     <div class="row">
@@ -722,6 +724,7 @@
       const groups = {};
       RESULT.forEach(r => r.codes.forEach(c => { if (!SEV || QC.PROBLEMS[c.code].sev === SEV) (groups[c.code] = groups[c.code] || []).push({ it: r.it, detail: c.detail, links: c.links }); }));
       const codes = Object.keys(groups).sort((a, b) => QC.PROBLEMS[a].sev - QC.PROBLEMS[b].sev || groups[b].length - groups[a].length);
+      $('say').textContent = `${pool.length} publication(s) contrôlée(s), ${n(1)} à corriger avant export, ${n(2)} à vérifier.`;
       $('list').innerHTML = (pool.length ? `<p class="legend">${clean} publication(s) sans aucune anomalie sur ${pool.length}.</p>` : '<p>Aucune publication.</p>') +
         codes.map(code => `<details class="pb"${QC.PROBLEMS[code].sev === 1 ? ' open' : ''}><summary class="sev${QC.PROBLEMS[code].sev}">${esc(QC.PROBLEMS[code].label)} (${groups[code].length})</summary><ul>` +
           groups[code].map(({ it, detail, links }) => `<li>${/^https:\/\//.test(it.zoteroUrl || '') ? `<a href="${esc(it.zoteroUrl)}" target="_blank" rel="noopener">${esc(it.title || '(sans titre)')}</a>` : esc(it.title || '(sans titre)')}<div class="mini">${esc(QC.yearOf(it))} · ${esc(it.creatorsText)}${detail ? ' · <i>' + esc(detail) + '</i>' : ''}${(links || []).map(l => ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div></li>`).join('') + '</ul></details>').join('');

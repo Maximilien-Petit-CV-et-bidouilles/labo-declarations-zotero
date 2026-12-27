@@ -218,7 +218,7 @@
   function fromTemplateRow(r) {
     const pubType = CSV_TYPES[norm(r.type).replace(/ /g, '')];
     const label = r.titre || r.title || '(sans titre)';
-    if (!pubType) return { ok: false, line: r._line, label, reason: 'Type inconnu : « ' + (r.type || '') + ' » (attendu : article, livre, chapitre, communication).' };
+    if (!pubType) return { ok: false, line: r._line, label, reason: 'Type inconnu : « ' + (r.type || '') + ' » (attendu : article, livre, chapitre, communication).' };
     const venue = r.revue_ouvrage_ou_manifestation || '';
     const kw = (r.mots_cles || '').split(/[;,]/).map((k) => k.trim()).filter(Boolean);
     const it = {

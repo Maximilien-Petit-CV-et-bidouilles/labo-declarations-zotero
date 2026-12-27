@@ -128,7 +128,7 @@
     const dlg = document.createElement("dialog"); dlg.id = "x2dlg";
     dlg.innerHTML = `<h3>Export pour X2HAL</h3>
       <p class="muted" id="x2sum"></p>
-      <label><input type="checkbox" id="x2prob"> Inclure aussi les « À vérifier » (risque de doublon, X2HAL les signalera)</label>
+      <label><input type="checkbox" id="x2prob"> Inclure aussi les « À vérifier » (risque de doublon, X2HAL les signalera)</label>
       <label><input type="checkbox" id="x2tags"> Utiliser les étiquettes Zotero comme mots-clés</label>
       <label>Langue par défaut si Zotero n’en indique pas
         <select id="x2lang"><option value="fr">Français</option><option value="en">Anglais</option><option value="">Aucune (à compléter dans X2HAL)</option></select></label>
@@ -154,9 +154,9 @@
       });
       const miss = {};
       rows.forEach((x) => x.r.missing.forEach((m) => (miss[m] = (miss[m] || 0) + 1)));
-      $("x2sum").textContent = !ready ? "La vérification HAL n’est pas terminée : réessayez dans un instant."
+      $("x2sum").textContent = !ready ? "La vérification HAL n’est pas terminée : réessayez dans un instant."
         : rows.length ? `${rows.length} publication(s) à déposer, réparties en ${files.length} fichier(s).` : "Aucune publication à déposer dans la sélection actuelle.";
-      $("x2miss").innerHTML = Object.keys(miss).length ? "<ul>" + Object.entries(miss).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${k} : ${v} notice(s)</li>`).join("") + "</ul>" : "<p class='muted'>Rien à signaler.</p>";
+      $("x2miss").innerHTML = Object.keys(miss).length ? "<ul>" + Object.entries(miss).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${k} : ${v} notice(s)</li>`).join("") + "</ul>" : "<p class='muted'>Rien à signaler.</p>";
       $("x2go").disabled = !files.length;
     }
     ["x2prob", "x2tags", "x2lang", "x2split"].forEach((id) => $(id).addEventListener("change", compute));

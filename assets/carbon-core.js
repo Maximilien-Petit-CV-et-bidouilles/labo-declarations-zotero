@@ -16,7 +16,7 @@
   //  - voiture : 233 g par km (voiture moyenne, base ADEME), un véhicule par voyageur ;
   //  - autocar : 33 g (ADEME, autocar longue distance ; GES 1point5 ne fournit que des facteurs de bus urbains).
   const FACTORS = {
-    version: 'GES 1point5 (juin 2021) et ADEME : à revérifier chaque année',
+    version: 'GES 1point5 (juin 2021) et ADEME : à revérifier chaque année',
     avion: [{ upTo: 1000, g: 258 }, { upTo: 3500, g: 187 }, { upTo: Infinity, g: 152 }],
     avionKm: 95,
     trainFrCourt: 18, trainFrTgv: 3, trainMixte: 16,

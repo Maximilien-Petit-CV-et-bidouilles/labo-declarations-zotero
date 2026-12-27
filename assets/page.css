@@ -14,6 +14,7 @@ body.layout-narrow main.prose { max-width: 760px; }
 main.prose ul { padding-left: 22px; margin-bottom: 10px; }
 main.prose table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: .9rem; }
 main.prose th, main.prose td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+@media (max-width: 480px) { main.prose th, main.prose td { padding: 7px 5px; overflow-wrap: anywhere; } }
 main.prose th { color: var(--muted); font-weight: 600; background: #faf9f7; }
 mark.todo { background: #fff3c4; color: #5c4400; padding: 0 3px; border-radius: 2px; }
 .note { background: #fff8e1; border: 1px solid #ecd58a; color: #5c4400; padding: 10px 14px; margin: 0 0 24px; max-width: 75ch; }
