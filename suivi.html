@@ -120,7 +120,7 @@
 
     /* ══ LAYOUT ══ */
     .wrap {
-      max-width: 1200px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 48px 32px 80px;
     }
@@ -275,6 +275,9 @@
       letter-spacing: .04em;
       transition: background .15s, box-shadow .15s;
     }
+
+    body.tool button.primary#x2hal { background: var(--accent); color: #fff; border-color: var(--accent); }
+    body.tool button.primary#x2hal:hover { background: #6d1421; color: #fff; }
 
     button.primary:hover {
       background: #6d1421;
@@ -522,7 +525,7 @@
     }
 
     th {
-      padding: 11px 14px;
+      padding: 11px 10px;
       font-size: .67rem;
       font-weight: 700;
       letter-spacing: .1em;
@@ -536,7 +539,7 @@
     th:first-child { border-left: 3px solid var(--accent); }
 
     td {
-      padding: 12px 14px;
+      padding: 12px 10px;
       font-size: .88rem;
       border-bottom: 1px solid var(--rule);
       vertical-align: top;
@@ -594,7 +597,7 @@
     .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
     /* ══ AUTEURS ══ */
-    td.auth { max-width: 220px; word-break: break-word; }
+    td.auth { max-width: 170px; word-break: break-word; }
     .authClamp { display: block; overflow: hidden; text-overflow: ellipsis; }
 
     /* ══ MINI ══ */
@@ -695,7 +698,7 @@
       <div class="page-head-left">
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — HAL &amp; <em>Communication</em></h1>
-        <p class="sub">Ce tableau présente les demandes issues des déclarations et l'état de traitement par le laboratoire.</p>
+        <p class="sub">Ce tableau présente les demandes issues des déclarations et l'état de traitement par le laboratoire. Les demandes HAL et communication sont traitées dans l'ordre de réception, par priorité aux échéances.</p>
         <div class="page-rule"></div>
       </div>
       <div id="lastUpdate">Chargement…</div>
@@ -707,10 +710,10 @@
       <div class="controls-block-head">
         <span class="controls-block-title">Filtres &amp; Recherche</span>
         <div class="controls-block-actions">
-          <button class="ghost" id="reset">Réinitialiser</button>
-          <button class="primary" id="refresh">Rafraîchir</button>
-          <button class="ghost" id="x2hal" title="Notices « À déposer » de la sélection actuelle">Exporter pour X2HAL</button>
+          <button class="primary" id="x2hal" title="Fichier BibTeX prêt à importer dans X2HAL : notices « À déposer » de la sélection actuelle">Exporter pour X2HAL</button>
           <button class="ghost" id="csv" title="Toutes les lignes de la sélection actuelle, ouvrable dans Excel">Exporter en CSV</button>
+          <button class="ghost" id="reset">Réinitialiser</button>
+          <button class="ghost" id="refresh" title="Recharge les données depuis Zotero et refait les vérifications HAL">Rafraîchir</button>
         </div>
       </div>
 
@@ -789,12 +792,12 @@
       <div class="stats-grid hal-stats" role="group" aria-label="Présence sur HAL">
         <button type="button" class="stat hstat" data-hal="coll" aria-pressed="false"><b id="hColl">—</b><span>sur HAL (labo)</span></button>
         <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false"><b id="hHal">—</b><span>HAL, hors labo</span></button>
-        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false"><b id="hProb">—</b><span>à vérifier</span></button>
+        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false"><b id="hProb">—</b><span>HAL : à vérifier</span></button>
         <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false"><b id="hTodo">—</b><span>à déposer</span></button>
         <button type="button" class="stat hstat" data-hal="err" aria-pressed="false"><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
       <div class="stats-grid fnege-stats" role="group" aria-label="Rang FNEGE de la revue des articles">
-        <p class="fnege-cap" id="fnegeCap">Rang FNEGE de la revue (articles de la sélection) — <span id="fnegeEdLabel">édition 2025</span> <strong id="fnegeErr" role="status"></strong></p>
+        <p class="fnege-cap" id="fnegeCap">Rang FNEGE des revues (articles sélectionnés) · <span id="fnegeEdLabel">édition 2025</span> <strong id="fnegeErr" role="status"></strong></p>
         <button type="button" class="stat fstat" data-fn="1*" aria-pressed="false"><b id="fn1s">—</b><span>rang 1*</span></button>
         <button type="button" class="stat fstat" data-fn="1" aria-pressed="false"><b id="fn1">—</b><span>rang 1</span></button>
         <button type="button" class="stat fstat" data-fn="2" aria-pressed="false"><b id="fn2">—</b><span>rang 2</span></button>
@@ -802,7 +805,7 @@
         <button type="button" class="stat fstat" data-fn="4" aria-pressed="false"><b id="fn4">—</b><span>rang 4</span></button>
         <button type="button" class="stat fstat" data-fn="EM" aria-pressed="false"><b id="fnEM">—</b><span>rang EM</span></button>
         <button type="button" class="stat fstat" data-fn="NC" aria-pressed="false"><b id="fnNC">—</b><span>non classées</span></button>
-        <button type="button" class="stat fstat" data-fn="AMB" aria-pressed="false"><b id="fnAMB">—</b><span>à vérifier</span></button>
+        <button type="button" class="stat fstat" data-fn="AMB" aria-pressed="false"><b id="fnAMB">—</b><span>revue à vérifier</span></button>
       </div>
 
     </div><!-- /controls-block -->
@@ -812,15 +815,15 @@
       <table>
         <thead>
           <tr>
-            <th style="width:80px">Année</th>
-            <th style="width:110px">Type</th>
-            <th>Titre</th>
-            <th style="width:220px">Auteur(s)</th>
-            <th style="width:110px">Rang FNEGE</th>
-            <th style="width:130px">HAL</th>
-            <th style="width:140px">Sur HAL ?</th>
-            <th style="width:150px">Communication</th>
-            <th style="width:130px">Statut</th>
+            <th style="width:62px">Année</th>
+            <th style="width:112px">Type</th>
+            <th style="min-width:260px">Titre</th>
+            <th style="width:170px">Auteur(s)</th>
+            <th style="width:92px">Rang FNEGE</th>
+            <th style="width:104px">Demande HAL</th>
+            <th style="width:112px">Dans HAL ?</th>
+            <th style="width:116px">Communication</th>
+            <th style="width:104px">Traitement</th>
           </tr>
         </thead>
         <tbody id="rows">
@@ -850,10 +853,6 @@
           </div>
         </div>
       </div>
-
-    <p class="sub" style="margin-top:16px;font-style:italic">
-      Les demandes HAL et communication sont traitées dans l'ordre de réception, par priorité aux échéances.
-    </p>
 
     <details class="fold"><summary>Graphiques, revues et éditeurs</summary>
       <!-- GRAPHIQUES ET LISTES -->
@@ -1374,10 +1373,10 @@
           <td class="title" data-label="Titre">${titleHtml}${extraMini}${axesHtml}${ddrsHtml}</td>
           <td class="auth" data-label="Auteurs">${authorsHtml}</td>
           <td data-label="Rang FNEGE">${fnegeCell(it)}</td>
-          <td data-label="HAL"><span class="tag ${hal.cls}">${hal.txt}</span></td>
-          <td data-label="Sur HAL ?">${halCell(it)}</td>
+          <td data-label="Demande HAL"><span class="tag ${hal.cls}">${hal.txt}</span></td>
+          <td data-label="Dans HAL ?">${halCell(it)}</td>
           <td data-label="Communication"><span class="tag ${comms.cls}">${comms.txt}</span></td>
-          <td data-label="Statut"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>
+          <td data-label="Traitement"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>
         `;
         tbody.appendChild(tr);
       }
@@ -1488,7 +1487,7 @@
         writeSaved(data);
 
         const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
-        $('lastUpdate').textContent = `Mise à jour : ${ts.toLocaleString('fr-FR')}`;
+        $('lastUpdate').textContent = `Données à jour au ${ts.toLocaleDateString('fr-FR')} à ${ts.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 
         render({ keepPage: !!saved });
         startHal(fresh);
