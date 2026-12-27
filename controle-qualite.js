@@ -23,7 +23,10 @@
     confdate: { sev: 3, label: "Communication : date de début de la conférence (jour exact) absente, ou dans un format non reconnu (utiliser AAAA-MM-JJ)" },
     confmeta: { sev: 3, label: "Communication : public, comité de lecture, invitation ou actes non renseignés (à compléter dans X2HAL)" },
     doi: { sev: 2, label: "DOI mal formé" },
-    issn: { sev: 2, label: "ISSN mal formé" },
+    issn: { sev: 2, label: "ISSN mal formé ou erroné" },
+    issnother: { sev: 2, label: "ISSN d’une autre revue (selon Mir@bel)" },
+    journalended: { sev: 2, label: "Revue arrêtée ou renommée avant la parution de l’article (selon Mir@bel)" },
+    translation: { sev: 2, label: "Traduction probable : même article enregistré en plusieurs langues" },
     dup: { sev: 2, label: "Doublon possible dans Zotero" },
     nodoi: { sev: 3, label: "Article sans DOI (X2HAL pourra moins compléter la notice)" },
     noissn: { sev: 3, label: "Article sans ISSN (la revue sera créée par son nom dans HAL)" },
@@ -55,14 +58,45 @@
     return String(y).padStart(4, "0") + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
   }
 
+  // Langue d'un titre d'après ses petits mots (« fr », « en », « es »), sinon ""
+  const SMALL = {
+    fr: "le la les l des du d un une et dans pour sur au aux avec par entre vers en qui que quel quelle quels quelles comment est ce cette ses son sa mot".split(" "),
+    en: "the of and in to for on with by from between towards how what an is are its their through at word".split(" "),
+    es: "el los las del y en para por con una un entre hacia como su sus al que cual palabras".split(" "),
+  };
+  function titleLang(t) {
+    const w = String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z]+/).filter(Boolean);
+    const n = Object.keys(SMALL).map((k) => [k, w.filter((x) => SMALL[k].includes(x)).length]).sort((a, b) => b[1] - a[1]);
+    return n[0][1] && n[0][1] > n[1][1] ? n[0][0] : "";
+  }
+  const LANG_LAB = { fr: "français", en: "anglais", es: "espagnol" };
+  // Revue sans titre parallèle ni sous-titre ; auteurs sans initiales, dans n'importe quel ordre (« Lemeur Aline Courie » = « Courie-Lemeur Aline »)
+  const venueKey = (v) => norm(String(v || "").split(/\s*\/\s*|\s+[-–:]\s+/)[0]);
+  const authorsKey = (it) => (Array.isArray(it.creators) ? it.creators : []).filter((c) => c && (!c.creatorType || c.creatorType === "author"))
+    .map((c) => norm([c.firstName, c.lastName, c.name].filter(Boolean).join(" ")).split(" ").filter((w) => w.length > 1).sort().join(" ")).filter(Boolean).sort().join("|");
+  // Mêmes auteurs, même revue, même année, titres dans au moins deux langues → Map(notice → autres notices du groupe)
+  function translations(all) {
+    const g = new Map();
+    all.forEach((it) => {
+      const a = authorsKey(it), v = venueKey(it.publicationTitle || it.bookTitle), y = yearOf(it);
+      if (!a || !v || !y || !["journalArticle", "bookSection"].includes(it.itemType)) return;
+      const k = [it.itemType, v, y, a].join("#"); (g.get(k) || g.set(k, []).get(k)).push({ it, lang: titleLang(it.title) });
+    });
+    const out = new Map();
+    g.forEach((l) => { if (new Set(l.map((x) => x.lang).filter(Boolean)).size > 1) l.forEach((x) => out.set(x.it, l.filter((o) => o !== x))); });
+    return out;
+  }
+
   // Retourne [{ it, codes: [{code, detail, links}] }] pour chaque publication de `items` ayant au moins un problème.
   // `all` = toute la bibliothèque : les doublons sont cherchés partout, même hors de la sélection affichée.
-  function check(items, all) {
+  // `rev` (facultatif) = RevuesCore.build(…) : contrôles des revues avec Mir@bel et la liste FNEGE.
+  function check(items, all, rev) {
     const byDoi = new Map(), byTitle = new Map();
     (all || items).forEach((it) => {
       const d = doiN(it.doi); if (d) (byDoi.get(d) || byDoi.set(d, []).get(d)).push(it);
       const t = norm(it.title) + "|" + yearOf(it); if (norm(it.title)) (byTitle.get(t) || byTitle.set(t, []).get(t)).push(it);
     });
+    const TR = translations(all || items);
     const out = [];
     items.forEach((it) => {
       const c = []; const add = (code, detail, links) => c.push({ code, detail: detail || "", links: links || [] });
@@ -87,7 +121,8 @@
         }
         if (type === "journalArticle") {
           if (!it.doi) add("nodoi");
-          if (!it.issn) add("noissn");
+          if (!it.issn) { const s = rev && rev.suggest(it); add("noissn", s && s.issns.length ? "proposition : " + s.issns.join(" ou ") + " (" + s.source + ")" : ""); }
+          if (rev) rev.problems(it).forEach((p) => add(p.code, p.detail));
         }
       }
       const abbr = creators.filter((x) => x.lastName && x.firstName && /^[A-Za-zÀ-ÿ]\.?$/.test(String(x.firstName).trim().split(/[\s-]+/)[0])).map((x) => `${x.lastName}, ${x.firstName}`);
@@ -102,11 +137,14 @@
         add("dup", "autre notice : " + o.map((x) => [yearOf(x), TYPE_LAB[x.itemType] || x.itemType].filter(Boolean).join(", ")).join(" ; "),
           o.filter((x) => /^https:\/\//.test(x.zoteroUrl || "")).map((x) => ({ label: x.title || "(sans titre)", url: x.zoteroUrl })));
       }
+      const tr = (TR.get(it) || []).filter((x) => !others.has(x.it));
+      if (tr.length) add("translation", "autre" + (tr.length > 1 ? "s" : "") + " version" + (tr.length > 1 ? "s" : "") + " : " + tr.map((x) => LANG_LAB[x.lang] || "langue non reconnue").join(", "),
+        tr.filter((x) => /^https:\/\//.test(x.it.zoteroUrl || "")).map((x) => ({ label: x.it.title || "(sans titre)", url: x.it.zoteroUrl })));
       if (c.length) out.push({ it, codes: c });
     });
     return out;
   }
 
-  const api = { check, PROBLEMS, yearOf, isoDay, langOk };
+  const api = { titleLang, translations, check, PROBLEMS, yearOf, isoDay, langOk };
   if (typeof module !== "undefined") module.exports = api; else window.QC = api;
 })();

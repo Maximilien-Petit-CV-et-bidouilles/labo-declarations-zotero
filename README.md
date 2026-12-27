@@ -58,7 +58,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
      │
      └──────► /.netlify/functions/*            (Node 22, CommonJS ; backup-auto en ESM)
                   ├─► Zotero API   (lecture / écriture des notices)
-                  ├─► HAL, OpenAlex, Open Policy Finder (lecture)
+                  ├─► HAL, OpenAlex, Open Policy Finder, Mir@bel (lecture)
                   └─► Netlify Blobs (journal, sauvegardes, chercheurs, publications écartées, budget d'écriture)
 ```
 
@@ -69,7 +69,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `*.html` | Les pages (style et script propres à chaque page, plus les fichiers communs ci-dessous) |
 | `assets/site.css`, `assets/page.css`, `assets/site.js` | Style et comportements communs (bandeau, menu, pied de page) |
 | `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js et docx hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
-| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS dans les titres), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `hal-todo-core` |
+| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS dans les titres), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
 | `assets/chart-alt.js` | Alternative textuelle des graphiques (nom accessible et tableau des valeurs) |
 | `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js` | Scripts des formulaires et pages |
 | `assets/carbon-villes.json`, `assets/fnege.json` | Données (villes GeoNames, classement FNEGE) |
@@ -88,6 +88,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `zotero-import-items` | libre, garde-fous | Import par lot (20 notices au plus) |
 | `check-doublon` | libre | Cherche des notices ressemblantes avant création |
 | `public-suivi` | libre | Notices en JSON pour Suivi, Collaborations, CV, Contrôle (sans exposer la clé Zotero) |
+| `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, évaluation, accès), gardées 7 jours |
 | `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
 | `sherpa-check` | libre | Politique de l'éditeur (Open Policy Finder) |
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
@@ -152,7 +153,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -188,6 +189,16 @@ Estimation indicative et facultative, calculée dans le navigateur (`assets/carb
 - **Enregistrement** : lignes `carbon_*` dans le bloc `[DLAB]` (validées par `sanitizeExtra`). Le lieu de départ n'est pas stocké.
 - **Régénérer le fichier de villes** : `npm i all-the-cities countries-list` dans un dossier temporaire, puis un script qui garde les villes de 30 000 habitants ou plus (clé : nom normalisé sans accents, latitude et longitude à 2 décimales) et la capitale de chaque pays.
 
+### Revues et Mir@bel
+
+[Mir@bel](https://reseau-mirabel.info/) décrit surtout les revues francophones. Le site l'interroge en lecture seule, sans clé, par la fonction `revues-mirabel` (jamais depuis le navigateur du visiteur).
+
+- **Suivi, « Revues et éditeurs »** : tableau des revues des articles affichés, chargé à la première ouverture. L'accès libre est estimé d'après l'année de parution.
+- **Contrôle** : ISSN absent (avec une proposition), erroné ou appartenant à une autre revue ; revue arrêtée avant la parution de l'article.
+- L'ISSN fait foi, le nom sert à vérifier avec souplesse (`sameName`). Une revue absente de Mir@bel n'est pas une anomalie. Si Mir@bel ne répond pas, les pages gardent leurs autres informations.
+
+Contrôle signale aussi les **traductions probables** : mêmes auteurs, même revue, même année, titres dans au moins deux langues (français, anglais, espagnol).
+
 ### Sauvegarde automatique
 
 `netlify/functions/backup-auto.mjs` est une tâche planifiée (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Blobs (fichier compressé), garde les 30 plus récentes et écrit une ligne dans le journal (réussie ou en échec). Les administrateurs téléchargent les fichiers depuis `admin.html` ; un export manuel complet y est aussi disponible. La lecture de Zotero est retentée jusqu'à 3 fois en cas d'erreur passagère. L'Admin affiche une alerte si la sauvegarde de la nuit manque ou est incomplète. **Il n'existe pas encore de procédure de restauration vers Zotero**, et les sauvegardes sont dans le même compte Netlify que le site.
@@ -221,6 +232,7 @@ Points connus, mis de côté volontairement : limiteur de débit réparti entre 
 - Coordonnées des villes : [GeoNames](https://www.geonames.org/), licence CC BY 4.0.
 - Facteurs d'émission : GES 1point5, Labos 1point5, ADEME (Base Empreinte).
 - Données bibliographiques : API Zotero, HAL, OpenAlex, Crossref, Open Policy Finder (Jisc).
+- Revues : [Mir@bel](https://reseau-mirabel.info/), Licence Ouverte.
 - Bibliothèques hébergées dans `assets/vendor/` : Chart.js 4.4.1, docx 8.5.0 ; polices Source Sans 3 et Playfair Display (licence OFL).
 - Logo : LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ.
 

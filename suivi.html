@@ -368,6 +368,16 @@
     @media (max-width: 520px) { .chartWrap { height: 170px; } }
 
     /* ══ LISTE REVUES / ÉDITEURS ══ */
+    .rev-body { padding: 0 24px 20px; }
+    .rev-body > p { font-size: .88rem; margin: 0 0 12px; }
+    .rev-table { width: 100%; min-width: 0; margin-bottom: 12px; }
+    .rev-table th { white-space: normal; }
+    .rev-table td:nth-child(2) { font-variant-numeric: tabular-nums; }
+    .rev-name { font-weight: 600; overflow-wrap: anywhere; }
+    .rev-name .mini { font-weight: 400; }
+    .rev-table .rc { min-width: 0; overflow-wrap: anywhere; }
+    #revSource { margin-top: 12px; }
+    @media (max-width: 740px) { .rev-body { padding: 0 16px 16px; } }
     .sourceList {
       max-height: 220px;
       overflow: auto;
@@ -723,7 +733,7 @@
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — <em>Tableau de bord</em></h1>
         <p class="sub">Cette page présente un tableau de bord des notices de la «&nbsp;moulinette&nbsp;» du LAREQUOI. Vous pouvez utiliser des options de tri, exporter les résultats et afficher certaines visualisations de données.</p>
-        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques et revues</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
+        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques</a> · <a href="#foldRevues" data-open="foldRevues">revues et éditeurs</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
         <div class="page-rule"></div>
       </div>
       <div id="lastUpdate">Chargement…</div>
@@ -890,7 +900,7 @@
         </div>
       </div>
 
-    <details class="fold" id="foldCharts"><summary>Graphiques, revues et éditeurs</summary>
+    <details class="fold" id="foldCharts"><summary>Graphiques</summary>
       <!-- GRAPHIQUES ET LISTES -->
       <div class="charts">
         <div class="chartCard">
@@ -901,17 +911,22 @@
           <p class="chartTitle">Répartition par type de publication</p>
           <div class="chartWrap"><canvas id="chartType"></canvas></div>
         </div>
-        <div class="chartCard" style="border-right:none">
-          <p class="chartTitle">Revues et éditeurs</p>
-          <p class="sourceSectionTitle">Titres de revues — articles</p>
-          <div id="journalList" class="sourceList"></div>
-          <p class="sourceSectionTitle">Éditeurs — ouvrages et chapitres</p>
-          <div id="publisherList" class="sourceList"></div>
-        </div>
       </div>
+    </details>
 
-
-
+    <details class="fold" id="foldRevues"><summary>Revues et éditeurs</summary>
+      <div class="rev-body">
+        <p class="muted" id="revIntro"></p>
+        <table class="rev-table">
+          <caption class="visually-hidden">Revues des articles affichés, avec le nombre d’articles, le rang FNEGE, l’éditeur, l’évaluation par les pairs et l’accès au texte intégral</caption>
+          <thead><tr><th scope="col">Revue</th><th scope="col">Articles</th><th scope="col">Rang FNEGE</th><th scope="col">Éditeur</th><th scope="col">Évaluation par les pairs</th><th scope="col">Accès au texte</th></tr></thead>
+          <tbody id="revRows"></tbody>
+        </table>
+        <button type="button" class="ghost" id="revMore" hidden></button>
+        <p class="muted" id="revSource"></p>
+        <h3 class="sourceSectionTitle">Éditeurs des ouvrages et chapitres</h3>
+        <div id="publisherList" class="sourceList"></div>
+      </div>
     </details>
 
     <details class="fold" id="foldWords"><summary>Mots-clés des titres</summary>
@@ -966,6 +981,7 @@
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/fnege-core.js"></script>
+  <script src="/assets/revues-core.js"></script>
   <script src="/assets/ddrs-core.js"></script>
   <script src="/assets/axes-core.js"></script>
   <script>
@@ -1127,7 +1143,7 @@
     }
     fetch('/assets/fnege.json').then(r => r.ok ? r.json() : Promise.reject(new Error('fnege ' + r.status)))
       .then(d => { FN = FnegeCore.create(d); fnegeApply(); if (ALL.length) render({ keepPage:true }); })
-      .catch(e => { console.error(e); $('fnegeErr').textContent = '— Le classement FNEGE n’a pas pu être chargé : rechargez la page.'; });
+      .catch(e => { console.error(e); $('fnegeErr').textContent = '— Le classement FNEGE n’a pas pu être chargé : rechargez la page.'; drawRevuesIfOpen(); });
 
     let HAL = new Map();
     function halCell(it){
@@ -1232,8 +1248,6 @@
 
       ChartAlt.set($('chartYear'), 'Déclarations par année', ['Année', 'Déclarations'], years.map((y, i) => [y === '—' ? 'Sans date' : y, yearCounts[i]]));
       ChartAlt.set($('chartType'), 'Répartition par type de publication', ['Type', 'Déclarations'], typeLabels.map((t, i) => [t, typeCounts[i]]));
-
-      renderSourcesLists(items);
     }
 
     function countValues(values){
@@ -1259,22 +1273,55 @@
       `).join('');
     }
 
-    function renderSourcesLists(items){
-      const journals = countValues(
-        items
-          .filter(it => it.itemType === 'journalArticle')
-          .map(it => it.publicationTitle)
-      );
-
-      const publishers = countValues(
-        items
-          .filter(it => it.itemType === 'book' || it.itemType === 'bookSection')
-          .map(it => it.publisher)
-      );
-
-      renderSourceList($('journalList'), journals, 'Aucun titre de revue dans la sélection.');
-      renderSourceList($('publisherList'), publishers, 'Aucun éditeur d’ouvrage ou de chapitre dans la sélection.');
+    // ── revues et éditeurs : tableau complété par Mir@bel, chargé à la première ouverture seulement ──
+    let REV = null, REV_STATE = '', REV_ITEMS = null, REV_ALL = false;
+    const revFold = $('foldRevues'), REV_TOP = 12;
+    function loadRevues(){
+      if (REV_ITEMS === ALL && REV_STATE) return;
+      const mine = REV_ITEMS = ALL;
+      REV = RevuesCore.build(mine, [], FN); REV_STATE = 'wait';
+      RevuesCore.load(mine, FN).then(m => {
+        if (REV_ITEMS !== mine) return;                       // données rechargées entre-temps
+        REV = RevuesCore.build(mine, m.journals, FN); REV_STATE = m.ok ? 'ok' : 'err'; drawRevuesIfOpen();
+      });
     }
+    function drawRevuesIfOpen(){
+      if (!revFold.open || !ALL.length) return;
+      if (!FN && !$('fnegeErr').textContent) return;           // la liste FNEGE arrive : elle fournit des ISSN manquants
+      loadRevues(); renderRevues();
+    }
+    const PEER = { double:'Oui, double aveugle', simple:'Oui, simple aveugle', oui:'Oui', non:'Non' };
+    const quiet = t => `<span class="muted">${escapeHtml(t)}</span>`;
+    function renderRevues(){
+      const seen = new Set(VIEW);
+      const rows = REV.groups.map(g => ({ g, its: g.items.filter(it => seen.has(it)) })).filter(r => r.its.length)
+        .sort((a, b) => b.its.length - a.its.length || a.g.name.localeCompare(b.g.name, 'fr'));
+      const wait = REV_STATE === 'wait', list = REV_ALL ? rows : rows.slice(0, REV_TOP);
+      $('revRows').innerHTML = list.length ? list.map(({ g, its }) => {
+        const j = g.mirabel, none = quiet(wait ? '…' : j ? 'Non renseigné' : 'Non disponible');
+        const names = [...g.names.keys()].filter(n => n !== g.name);
+        const ranked = its.find(it => it.fnr);
+        const ac = j ? RevuesCore.accessSummary(j) : null;
+        const free = j ? its.filter(it => RevuesCore.accessFor(j, parseInt(it.year, 10)) === 'libre').length : 0;
+        const known = j ? its.filter(it => RevuesCore.accessFor(j, parseInt(it.year, 10))).length : 0;
+        return `<tr>
+          <td data-label="Revue" class="rev-name"><div class="rc">${j && j.url ? `<a href="${escapeHtml(j.url)}" target="_blank" rel="noopener noreferrer" title="Fiche de la revue dans Mir@bel">${escapeHtml(g.name)}</a>` : escapeHtml(g.name)}${names.length ? `<div class="mini">Aussi saisie : ${escapeHtml(names.join(' ; '))}</div>` : ''}</div></td>
+          <td data-label="Articles"><div class="rc">${its.length}</div></td>
+          <td data-label="Rang FNEGE"><div class="rc">${ranked ? fnegeCell(ranked) : none}</div></td>
+          <td data-label="Éditeur"><div class="rc">${j && j.publishers.length ? escapeHtml(j.publishers.join(', ')) : none}</div></td>
+          <td data-label="Évaluation"><div class="rc">${j && PEER[j.peer] ? escapeHtml(PEER[j.peer]) : none}</div></td>
+          <td data-label="Accès"><div class="rc">${ac && ac.code ? `<span class="tag ${ac.code === 'free' || ac.code === 'delay' ? 'ok' : ''}">${escapeHtml(ac.text)}</span>${known ? `<div class="mini">${free} sur ${its.length} en libre accès</div>` : ''}` : none}</div></td></tr>`;
+      }).join('') : `<tr><td colspan="6">${quiet('Aucun article de revue dans la sélection.')}</td></tr>`;
+      const n = rows.reduce((a, r) => a + r.its.length, 0);
+      $('revIntro').textContent = `${n} article(s) dans ${rows.length} revue(s), selon les filtres ci-dessus. Les différentes écritures d’une même revue sont réunies.`;
+      const more = $('revMore'); more.hidden = rows.length <= REV_TOP;
+      more.textContent = REV_ALL ? 'Afficher moins de revues' : `Afficher les ${rows.length} revues`; more.setAttribute('aria-expanded', String(REV_ALL));
+      $('revSource').innerHTML = (REV_STATE === 'err' ? 'Mir@bel ne répond pas pour le moment : certaines informations manquent. ' : '')
+        + 'Éditeur, évaluation et accès : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a>, Licence Ouverte. L’accès est estimé d’après l’année de parution. « Non disponible » : revue absente de Mir@bel, ce qui est fréquent pour les revues anglophones.';
+      renderSourceList($('publisherList'), countValues(VIEW.filter(it => it.itemType === 'book' || it.itemType === 'bookSection').map(it => it.publisher)), 'Aucun éditeur d’ouvrage ou de chapitre dans la sélection.');
+    }
+    $('revMore').addEventListener('click', () => { REV_ALL = !REV_ALL; renderRevues(); });
+    revFold.addEventListener('toggle', drawRevuesIfOpen);
 
     // ── tri ──
     const SORT = { key: 'year', dir: 'desc' };
@@ -1412,6 +1459,7 @@
         o[3].textContent = `Thème DDRS suggéré, à confirmer (${nd - nc})`; o[4].textContent = `Sans thème DDRS (${base.length - nd})`; }
 
       drawChartsIfOpen();
+      drawRevuesIfOpen();
       drawWordsIfOpen();
 
       sortView();

@@ -1,0 +1,609 @@
+{
+ "source": "Extraits de l'API Mir@bel (reseau-mirabel.info/api), Licence Ouverte, décembre 2026",
+ "titres": [
+  {
+   "id": 1675,
+   "revueid": 1541,
+   "obsoletepar": null,
+   "titre": "Entreprendre & Innover",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "2011",
+   "datefin": null,
+   "editeurs": [
+    "De Boeck"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/1541",
+   "issns": [
+    {
+     "issn": "2034-7634",
+     "issnl": "2034-7634",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2034-7642",
+     "issnl": "2034-7634",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiAutres"
+    ],
+    "statut": true,
+    "url": "https://entreprendreetinnover.com/a-propos/"
+   }
+  },
+  {
+   "id": 1332,
+   "revueid": 1249,
+   "obsoletepar": null,
+   "titre": "Finance contrôle stratégie",
+   "prefixe": null,
+   "sigle": "FCS",
+   "datedebut": "1998",
+   "datefin": null,
+   "editeurs": [
+    "Economica"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/1249",
+   "issns": [
+    {
+     "issn": "1287-1141",
+     "issnl": "1287-1141",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2261-5512",
+     "issnl": "1287-1141",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiImprecise"
+    ],
+    "statut": true,
+    "url": "https://journals.openedition.org/fcs/?page=informations"
+   }
+  },
+  {
+   "id": 2626,
+   "revueid": 2288,
+   "obsoletepar": 30514,
+   "titre": "Gestion 2000",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "1985",
+   "datefin": "2022",
+   "editeurs": [
+    "Université Catholique de Louvain"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/2288",
+   "issns": [
+    {
+     "issn": "0773-0543",
+     "issnl": "0773-0543",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2406-4734",
+     "issnl": "0773-0543",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 2312,
+   "revueid": 2071,
+   "obsoletepar": null,
+   "titre": "Gestion et management public : la Revue du RECEMAP",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "2002",
+   "datefin": null,
+   "editeurs": [
+    "Association internationale de recherche en management public"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/2071",
+   "issns": [
+    {
+     "issn": "2116-8865",
+     "issnl": "2116-8865",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 552,
+   "revueid": 552,
+   "obsoletepar": null,
+   "titre": "Innovations. Cahiers d'économie de l'innovation",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "1995",
+   "datefin": null,
+   "editeurs": [
+    "De Boeck",
+    "Harmattan"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/552",
+   "issns": [
+    {
+     "issn": "1267-4982",
+     "issnl": "1267-4982",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "1965-0256",
+     "issnl": "1267-4982",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiDoubleAveugle"
+    ],
+    "statut": true,
+    "url": "https://shs.cairn.info/docs/Charte-Ethique-I-REMI.pdf?lang=fr"
+   }
+  },
+  {
+   "id": 17932,
+   "revueid": 2113,
+   "obsoletepar": null,
+   "titre": "Journal de gestion et d'économie de la santé",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "2019",
+   "datefin": null,
+   "editeurs": [
+    "Editions ESKA"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/2113",
+   "issns": [
+    {
+     "issn": "2679-2346",
+     "issnl": "2679-2346",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2534-4269",
+     "issnl": "2679-2346",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 14956,
+   "revueid": 11624,
+   "obsoletepar": null,
+   "titre": "Management & sciences sociales",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "2006",
+   "datefin": null,
+   "editeurs": [
+    "Harmattan"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/11624",
+   "issns": [
+    {
+     "issn": "1952-3262",
+     "issnl": "1952-3262",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2102-6572",
+     "issnl": "1952-3262",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiDoubleAveugle"
+    ],
+    "statut": true,
+    "url": "https://shs.cairn.info/revue-management-et-sciences-sociales?lang=fr&tab=a-propos"
+   }
+  },
+  {
+   "id": 919,
+   "revueid": 901,
+   "obsoletepar": null,
+   "titre": "Management international",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "1996",
+   "datefin": null,
+   "editeurs": [
+    "Ecole des Hautes Etudes Commerciales (Montréal)"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/901",
+   "issns": [
+    {
+     "issn": "1206-1697",
+     "issnl": "1206-1697",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "1918-9222",
+     "issnl": "1206-1697",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 77,
+   "revueid": 77,
+   "obsoletepar": null,
+   "titre": "Politiques & management public",
+   "prefixe": null,
+   "sigle": "PMP",
+   "datedebut": "1983",
+   "datefin": null,
+   "editeurs": [
+    "Institut de management public",
+    "John Libbey Eurotext"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/77",
+   "issns": [
+    {
+     "issn": "0758-1726",
+     "issnl": "0758-1726",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2119-4831",
+     "issnl": "0758-1726",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiImprecise"
+    ],
+    "statut": true,
+    "url": "https://journals.openedition.org/pmp/65"
+   }
+  },
+  {
+   "id": 2403,
+   "revueid": 2142,
+   "obsoletepar": null,
+   "titre": "Recherches en sciences de gestion",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "2011",
+   "datefin": null,
+   "editeurs": [
+    "ISEOR"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/2142",
+   "issns": [
+    {
+     "issn": "2259-6372",
+     "issnl": "2259-6372",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2271-2836",
+     "issnl": "2259-6372",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 1598,
+   "revueid": 1473,
+   "obsoletepar": null,
+   "titre": "Revue de gestion des ressources humaines",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "1991",
+   "datefin": null,
+   "editeurs": [
+    "Editions ESKA"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/1473",
+   "issns": [
+    {
+     "issn": "1163-913X",
+     "issnl": "1163-913X",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2271-2186",
+     "issnl": "1163-913X",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 353,
+   "revueid": 353,
+   "obsoletepar": null,
+   "titre": "Revue française de gestion",
+   "prefixe": null,
+   "sigle": "RFG",
+   "datedebut": "1975",
+   "datefin": null,
+   "editeurs": [
+    "Fondation nationale pour l'enseignement de la gestion des entreprises",
+    "Hermès",
+    "John Libbey Eurotext"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/353",
+   "issns": [
+    {
+     "issn": "0338-4551",
+     "issnl": "0338-4551",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "1777-5663",
+     "issnl": "0338-4551",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiAutres"
+    ],
+    "statut": true,
+    "url": "https://www.jle.com/fr/revues/rfg/espace_auteur.phtml"
+   }
+  },
+  {
+   "id": 4560,
+   "revueid": 3797,
+   "obsoletepar": null,
+   "titre": "Revue internationale des sciences de l'organisation",
+   "prefixe": null,
+   "sigle": "RISO",
+   "datedebut": "2016",
+   "datefin": null,
+   "editeurs": [
+    "Management Prospective Editions"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/3797",
+   "issns": [
+    {
+     "issn": "2551-3583",
+     "issnl": "2551-3583",
+     "statut": "valide",
+     "support": "electronique"
+    },
+    {
+     "issn": "3039-2667",
+     "issnl": "2551-3583",
+     "statut": "valide",
+     "support": "papier"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [],
+    "statut": null,
+    "url": ""
+   }
+  },
+  {
+   "id": 784,
+   "revueid": 786,
+   "obsoletepar": null,
+   "titre": "Revue management & avenir",
+   "prefixe": null,
+   "sigle": null,
+   "datedebut": "2004",
+   "datefin": null,
+   "editeurs": [
+    "Management Prospective Editions"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/786",
+   "issns": [
+    {
+     "issn": "1768-5958",
+     "issnl": "1768-5958",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "1969-6574",
+     "issnl": "1768-5958",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiSimpleAveugle"
+    ],
+    "statut": true,
+    "url": "https://managementetavenir.fr/soumettre-un-article-independant/"
+   }
+  },
+  {
+   "id": 2667,
+   "revueid": 1169,
+   "obsoletepar": null,
+   "titre": "Vie & sciences de l'entreprise",
+   "prefixe": null,
+   "sigle": "VSE",
+   "datedebut": "2012",
+   "datefin": null,
+   "editeurs": [
+    "Association nationale des docteurs ès sciences économiques et en sciences de gestion"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/1169",
+   "issns": [
+    {
+     "issn": "2262-5321",
+     "issnl": "2262-5321",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "2262-5372",
+     "issnl": "2262-5321",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiDoubleAveugle"
+    ],
+    "statut": true,
+    "url": "https://www.vse.andese.org/fr/"
+   }
+  },
+  {
+   "id": 86,
+   "revueid": 86,
+   "obsoletepar": null,
+   "titre": "Revue française d'administration publique",
+   "prefixe": null,
+   "sigle": "RFAP",
+   "datedebut": "1977",
+   "datefin": null,
+   "editeurs": [
+    "Institut National du Service Public"
+   ],
+   "url_revue_mirabel": "https://reseau-mirabel.info/revue/86",
+   "issns": [
+    {
+     "issn": "0152-7401",
+     "issnl": "0152-7401",
+     "statut": "valide",
+     "support": "papier"
+    },
+    {
+     "issn": "1965-0620",
+     "issnl": "0152-7401",
+     "statut": "valide",
+     "support": "electronique"
+    }
+   ],
+   "evaluation_par_pairs": {
+    "evaluation": [
+     "OuiDoubleAveugle"
+    ],
+    "statut": true,
+    "url": ""
+   }
+  }
+ ],
+ "acces": [
+  {
+   "contenu": "Indexation",
+   "issn": [
+    "0152-7401",
+    "1965-0620"
+   ],
+   "revueid": 86,
+   "titreid": 86,
+   "datedebut": "1985-04",
+   "datefin": "1998-01",
+   "diffusion": "libre",
+   "ressource": "Sign@l",
+   "url": "https://signal.sciencespo-lyon.fr/"
+  },
+  {
+   "contenu": "Intégral",
+   "issn": [
+    "0152-7401",
+    "1965-0620"
+   ],
+   "revueid": 86,
+   "titreid": 86,
+   "datedebut": "2003",
+   "datefin": "2024",
+   "diffusion": "libre",
+   "embargoinfo": "P1Y",
+   "ressource": "Cairn.info",
+   "url": "https://droit.cairn.info/revue-francaise-d-administration-publique?lang=fr"
+  },
+  {
+   "contenu": "Intégral",
+   "issn": [
+    "0152-7401",
+    "1965-0620"
+   ],
+   "revueid": 86,
+   "titreid": 86,
+   "datedebut": "1977",
+   "datefin": "2001",
+   "diffusion": "libre",
+   "ressource": "Persée",
+   "url": "https://www.persee.fr/collection/rfap"
+  },
+  {
+   "contenu": "Intégral",
+   "issn": [
+    "0152-7401",
+    "1965-0620"
+   ],
+   "revueid": 86,
+   "titreid": 86,
+   "datedebut": "2025",
+   "datefin": "2025",
+   "diffusion": "restreint",
+   "embargoinfo": "R1Y",
+   "ressource": "Cairn.info",
+   "url": "https://droit.cairn.info/revue-francaise-d-administration-publique?lang=fr"
+  }
+ ]
+}

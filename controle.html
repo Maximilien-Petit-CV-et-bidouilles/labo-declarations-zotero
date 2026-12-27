@@ -688,6 +688,7 @@
     <h2 class="visually-hidden">Résultats du contrôle</h2>
     <div class="cards" id="cards"></div>
     <div id="say" class="visually-hidden" role="status"></div>
+    <p class="legend" id="revSrc"></p>
     <div id="list">Chargement…</div>
   </main>
   <footer class="site-footer">
@@ -703,18 +704,20 @@
   </footer>
   <script src="/chercheurs.js"></script>
   <script src="/assets/collab-core.js"></script>
+  <script src="/assets/fnege-core.js"></script>
+  <script src="/assets/revues-core.js"></script>
   <script src="/controle-qualite.js"></script>
   <script>
     const $ = id => document.getElementById(id);
     const esc = v => String(v || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    let ITEMS = [], SEV = 0, RESULT = [], WHO = new Map(), WHO_IDX = new Map();
+    let ITEMS = [], REV = null, SEV = 0, RESULT = [], WHO = new Map(), WHO_IDX = new Map();
     const SEVLAB = { 1: 'À corriger avant export', 2: 'À vérifier', 3: 'Information' };
 
     function draw(){
       const y = $('yr').value, who = $('who').value;
       const wi = who ? WHO_IDX.get(who) : null;
       const pool = ITEMS.filter(it => (!y || QC.yearOf(it) === y) && (wi == null || WHO.get(it).has(wi)));
-      RESULT = QC.check(pool, ITEMS);   // doublons cherchés dans toute la bibliothèque
+      RESULT = QC.check(pool, ITEMS, REV);   // doublons cherchés dans toute la bibliothèque
       // même comptage que la liste : publications ayant au moins un problème de cette gravité (une publication peut figurer dans plusieurs)
       const n = s => RESULT.filter(r => r.codes.some(c => QC.PROBLEMS[c.code].sev === s)).length;
       const clean = pool.length - RESULT.length;
@@ -752,6 +755,15 @@
       CHERCHEURS.forEach((c, i) => WHO_IDX.set(c.nom, i));
       [...CHERCHEURS].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom + (c.actif === false ? ' (ancien membre)' : ''), c.nom)));
       $('yr').addEventListener('change', draw); $('who').addEventListener('change', draw); draw();
+      // second temps : revues (liste FNEGE du site, puis Mir@bel). Sans réponse, la page garde ses autres contrôles.
+      let FN = null;
+      try { const f = await fetch('/assets/fnege.json'); if (f.ok) FN = FnegeCore.create(await f.json()); } catch (e) { console.error(e); }
+      const m = await RevuesCore.load(ITEMS, FN);
+      REV = RevuesCore.build(ITEMS, m.journals, FN);
+      const open = new Set([...document.querySelectorAll('#list details[open] summary')].map(s => s.textContent.replace(/ \(\d+\)$/, '')));
+      draw();
+      document.querySelectorAll('#list details').forEach(d => { if (open.has(d.querySelector('summary').textContent.replace(/ \(\d+\)$/, ''))) d.open = true; });
+      $('revSrc').innerHTML = (m.ok ? 'Contrôle des revues' : 'Contrôle des revues incomplet, Mir@bel ne répond pas') + ' : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a> (Licence Ouverte) et liste FNEGE. Une revue absente de Mir@bel n’est pas signalée.';
     })();
   </script>
   <script src="/assets/site.js" defer></script>
