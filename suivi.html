@@ -651,6 +651,13 @@
     a.lab-author { font-weight: 600; color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
     a.lab-author:hover { color: var(--accent); text-decoration-style: solid; }
     .mini a { color: var(--accent); }
+    /* Navigation haut / bas de page */
+    .pagejump { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; gap: 8px; }
+    .pagejump button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--accent); background: #fff; color: var(--accent); font-size: 1.25rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(44,38,32,.18); display: flex; align-items: center; justify-content: center; padding: 0; }
+    .pagejump button:hover { background: var(--accent); color: #fff; }
+    .pagejump button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .pagejump button[hidden] { display: none; }
+    @media print { .pagejump { display: none; } }
     .jumps { margin-top: 8px; font-size: .84rem; color: var(--muted); }
     .jumps a { color: var(--accent); font-weight: 600; margin-right: 4px; }
     .fold { margin-top: 20px; background: var(--page); border: 1px solid var(--rule); }
@@ -932,6 +939,10 @@
 
     </details>
 
+  <div class="pagejump" role="group" aria-label="Navigation dans la page">
+    <button type="button" id="goTop" hidden aria-label="Aller en haut de la page" title="Haut de page"><span aria-hidden="true">↑</span></button>
+    <button type="button" id="goBottom" aria-label="Aller en bas de la page" title="Bas de page"><span aria-hidden="true">↓</span></button>
+  </div>
   </main><!-- /wrap -->
   <footer class="site-footer">
     <div class="row">
@@ -1744,6 +1755,28 @@
         setPage(1);
       }
     });
+
+    // Boutons haut / bas de page
+    (function () {
+      const top = document.getElementById('goTop'), bot = document.getElementById('goBottom');
+      const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      function sync() {
+        const y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+        top.hidden = y < 300;
+        bot.hidden = max < 400 || y > max - 120;
+      }
+      top.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: smooth() });
+        const c = document.getElementById('contenu'); if (c) c.focus({ preventScroll: true });
+      });
+      bot.addEventListener('click', () => {
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth() });
+      });
+      addEventListener('scroll', sync, { passive: true });
+      addEventListener('resize', sync);
+      new ResizeObserver(sync).observe(document.body);
+      sync();
+    })();
 
     load(false);
   </script>
