@@ -156,7 +156,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
       <h1>Journal des <em>actions</em></h1>
-      <p class="sh-desc">Trace des actions faites depuis le back-office : demandes marquées traitées, publications écartées ou rétablies, sauvegardes téléchargées. Le journal ne voit pas ce qui est modifié directement dans Zotero. Les toutes dernières actions peuvent mettre jusqu’à une minute à apparaître. <a href="/admin.html">← Retour au back-office</a></p>
+      <p class="sh-desc">Trace des actions faites depuis le back-office : demandes marquées traitées, publications écartées ou rétablies, notices corrigées, sauvegardes téléchargées. Le journal ne voit pas ce qui est modifié directement dans Zotero. Les toutes dernières actions peuvent mettre jusqu’à une minute à apparaître. <a href="/admin.html">← Retour au back-office</a></p>
       <div class="sh-rule"></div>
     </div>
 
@@ -181,6 +181,7 @@
               <option value="restore">Publication rétablie</option>
               <option value="backup">Sauvegarde (téléchargée ou automatique)</option>
               <option value="chercheurs">Liste des chercheurs</option>
+              <option value="corrections">Correction de notices</option>
             </select></div>
           <div class="field"><label for="fWho">Personne (e-mail)</label><input id="fWho" type="search" style="width:100%" autocomplete="off"></div>
           <div class="field"><label for="fFrom">Du</label><input id="fFrom" type="date" style="width:100%"></div>
@@ -222,7 +223,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-    const LABELS = { status:'Statut HAL / Communication', ignore:'Publication écartée', restore:'Publication rétablie', backup:'Sauvegarde (téléchargée ou automatique)', chercheurs:'Liste des chercheurs' };
+    const LABELS = { status:'Statut HAL / Communication', ignore:'Publication écartée', restore:'Publication rétablie', backup:'Sauvegarde (téléchargée ou automatique)', chercheurs:'Liste des chercheurs', corrections:'Correction de notices' };
     let ROWS = [], NEXT = null, BUSY = false;
 
     let msgTimer = 0;

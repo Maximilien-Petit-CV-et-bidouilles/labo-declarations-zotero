@@ -4,7 +4,7 @@
 // record() ne lève jamais d'erreur : un échec d'écriture du journal ne doit pas bloquer l'action elle-même (il est écrit dans les logs).
 const crypto = require("crypto");
 
-const ACTIONS = ["status", "ignore", "restore", "backup", "chercheurs"];
+const ACTIONS = ["status", "ignore", "restore", "backup", "chercheurs", "corrections"];
 const TOP = 9999999999999;
 const KEY_RE = /^ev\/\d{13}-[0-9a-f]{4}$/;
 

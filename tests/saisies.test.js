@@ -54,7 +54,7 @@ test("dates anglaises : June et July reconnus (contrôle qualité)", () => {
 });
 
 test("sauvegarde : état « ok », « en retard », « incomplète », « aucune »", async () => {
-  const { backupHealth } = require(R("netlify/functions/admin-backup.js")).__test;
+  const { backupHealth } = require(R("netlify/functions/lib/backup-health.js"));
   const st = (complete) => ({ async getMetadata() { return complete === undefined ? null : { metadata: { complete } }; } });
   const at = (iso) => Date.parse(iso), n = (d) => [`zotero-${d}.json.gz`];
   assert.equal((await backupHealth(st(true), [], at("2026-12-27T12:00:00Z"))).state, "none");

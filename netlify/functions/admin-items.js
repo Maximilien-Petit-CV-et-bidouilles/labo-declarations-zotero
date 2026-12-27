@@ -86,6 +86,10 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       issue: d.issue || "",
       pages: d.pages || "",
 
+      // pour la page « Corrections proposées »
+      issn: d.ISSN || "",
+      language: d.language || "",
+
       creators: Array.isArray(d.creators) ? d.creators : [],
       extra: d.extra || "",
       flags: parseFlags(d.extra || ""),
