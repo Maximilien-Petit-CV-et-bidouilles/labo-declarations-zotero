@@ -1,6 +1,6 @@
 /* Estimation du bilan carbone du déplacement d'une communication (fonctions pures, testables hors navigateur).
    C'est un ORDRE DE GRANDEUR, pas un bilan officiel : distance à vol d'oiseau entre le laboratoire et la ville de la manifestation,
-   majorée selon le mode, aller-retour, multipliée par un facteur d'émission par passager-kilomètre.
+   (+ 95 km pour l'avion, majorée pour les autres modes), aller-retour, multipliée par un facteur d'émission par passager-kilomètre.
    Les valeurs ci-dessous sont à revérifier périodiquement (voir README, section « Estimation carbone »). */
 (function (root) {
   'use strict';
@@ -9,19 +9,24 @@
   const ORIGIN = { name: 'Guyancourt', lat: 48.77, lon: 2.07 };
 
   // Facteurs d'émission, en g CO2e par passager.km (voiture : par km et par véhicule).
-  // Avion : avec traînées de condensation (effet hors CO2), par tranche de distance aller simple.
-  // Sources : Base Empreinte ADEME telle que reprise par Labos 1point5 / GES 1point5 (avion : 258, 187, 152 ; voiture : 233 ; données ADEME 2019),
-  // et ADEME Base Empreinte v23.5 (train grande ligne : 5,92 ; autocar : 33 environ). Année de référence : voir `FACTORS.version`.
+  // Choix alignés sur ceux de GES 1point5 (Labos 1point5, « Récapitulatif des choix effectués concernant les facteurs d'émission », juin 2021) :
+  //  - avion : distance orthodromique + 95 km (règle de la Base Carbone) ; facteur par tranche de distance, AVEC traînées de condensation
+  //    (valeurs courantes des laboratoires : 258, 187 puis 152 g, base ADEME 2019) ;
+  //  - train : France moins de 200 km 18 g ; France 200 km et plus (TGV) 3 g ; trajet mixte France / étranger 16 g ;
+  //  - voiture : 233 g par km (voiture moyenne, base ADEME), un véhicule par voyageur ;
+  //  - autocar : 33 g (ADEME, autocar longue distance ; GES 1point5 ne fournit que des facteurs de bus urbains).
   const FACTORS = {
-    version: 'ADEME / Labos 1point5 (valeurs 2019-2023, à revérifier)',
+    version: 'GES 1point5 (juin 2021) et ADEME : à revérifier chaque année',
     avion: [{ upTo: 1000, g: 258 }, { upTo: 3500, g: 187 }, { upTo: Infinity, g: 152 }],
-    train: 5.92,
-    voiture: 233,     // par véhicule : on compte un véhicule par voyageur (hypothèse prudente, conducteur seul)
-    commun: 33,       // autocar / bus longue distance
+    avionKm: 95,
+    trainFrCourt: 18, trainFrTgv: 3, trainMixte: 16,
+    voiture: 233,
+    commun: 33,
   };
 
-  // Rapport entre distance réelle du trajet et distance à vol d'oiseau (hypothèses)
-  const DETOUR = { avion: 1.05, train: 1.2, voiture: 1.2, commun: 1.2 };
+  // Rapport entre la distance réelle du trajet et la distance à vol d'oiseau, hors avion (hypothèses de ce site,
+  // GES 1point5 ne les précise pas pour ces modes)
+  const DETOUR = { train: 1.2, voiture: 1.2, commun: 1.2 };
 
   const MODES = {
     avion: 'Avion',
@@ -65,17 +70,20 @@
     return { lat: entry.cap[1], lon: entry.cap[2], name: entry.cap[0], approx: true };
   }
 
-  const avionG = (km) => FACTORS.avion.find((b) => km <= b.upTo).g;
-
   // kg CO2e pour un mode, une distance à vol d'oiseau aller simple (km), un nombre de voyageurs ; aller-retour compris
-  function kgFor(mode, km, persons) {
-    const real = km * (DETOUR[mode] || 1);
-    let g;
-    if (mode === 'avion') g = avionG(km);
-    else if (mode === 'train') g = FACTORS.train;
-    else if (mode === 'voiture') g = FACTORS.voiture;
-    else if (mode === 'commun') g = FACTORS.commun;
-    else return 0;
+  function kgFor(mode, km, persons, country) {
+    let real, g;
+    if (mode === 'avion') {
+      real = km + FACTORS.avionKm;
+      g = FACTORS.avion.find((b) => real <= b.upTo).g;
+    } else {
+      real = km * (DETOUR[mode] || 1);
+      if (mode === 'train') {
+        g = String(country || 'FR').toUpperCase() !== 'FR' ? FACTORS.trainMixte : real < 200 ? FACTORS.trainFrCourt : FACTORS.trainFrTgv;
+      } else if (mode === 'voiture') g = FACTORS.voiture;
+      else if (mode === 'commun') g = FACTORS.commun;
+      else return 0;
+    }
     return (g * real * 2 * persons) / 1000;
   }
 
@@ -108,11 +116,11 @@
     const base = { km, persons, approx: to.approx, place: to.name, suggested: suggestMode(km, p.country) };
     if (mode === 'aucun') return Object.assign(base, { mode, kg: 0, kgMax: 0, range: false });
     if (mode === 'inconnu') {
-      const ms = plausible(km, p.country).map((m) => ({ m, v: kgFor(m, km, persons) })).sort((a, b) => a.v - b.v);
+      const ms = plausible(km, p.country).map((m) => ({ m, v: kgFor(m, km, persons, p.country) })).sort((a, b) => a.v - b.v);
       const lo = ms[0], hi = ms[ms.length - 1];
       return Object.assign(base, { mode, kg: lo.v, kgMax: hi.v, range: Math.round(hi.v) !== Math.round(lo.v), minMode: lo.m, maxMode: hi.m });
     }
-    const kg = kgFor(mode, km, persons);
+    const kg = kgFor(mode, km, persons, p.country);
     return Object.assign(base, { mode, kg, kgMax: kg, range: false });
   }
 

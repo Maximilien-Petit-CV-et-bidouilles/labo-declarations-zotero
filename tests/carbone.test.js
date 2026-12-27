@@ -10,7 +10,7 @@ const est = (country, city, mode = "inconnu", persons = 1) => C.estimate({ data,
 test("distance Guyancourt - Lyon et ordre de grandeur", () => {
   const e = est("FR", "Lyon", "train");
   assert.ok(e.km > 380 && e.km < 410, "km " + e.km);
-  assert.ok(e.kg > 3 && e.kg < 10, "train aller-retour : quelques kg, " + e.kg);
+  assert.ok(e.kg > 2 && e.kg < 10, "train aller-retour : quelques kg, " + e.kg);
   const a = est("FR", "Lyon", "avion");
   assert.ok(a.kg > 150 && a.kg < 300, "avion " + a.kg);
 });
@@ -66,4 +66,19 @@ test("fichier de villes : France et capitales présentes, taille raisonnable", (
   assert.ok(data.c.FR.v.length > 400);
   assert.ok(Object.keys(data.c).length > 200);
   assert.ok(fs.statSync(path.join(__dirname, "..", "assets", "carbon-villes.json")).size < 500000);
+});
+
+test("cohérence avec GES 1point5 : avion +95 km, facteurs de train par cas, voiture seule pas supérieure à l'avion en France", () => {
+  const lyon = est("FR", "Lyon", "avion");
+  assert.ok(Math.abs(lyon.kg - ((lyon.km + 95) * 258 * 2) / 1000) < 0.5);                 // < 1000 km : 258 g, distance + 95 km
+  const tgv = est("FR", "Lyon", "train");
+  assert.ok(Math.abs(tgv.kg - (tgv.km * 1.2 * 3 * 2) / 1000) < 0.2);                      // France, 200 km et plus : 3 g
+  const court = est("FR", "Versailles", "train");                                           // moins de 200 km : 18 g
+  assert.ok(Math.abs(court.kg - (court.km * 1.2 * 18 * 2) / 1000) < 0.2);
+  const lon = est("GB", "Londres", "train");                                                // trajet mixte France / étranger : 16 g
+  assert.ok(Math.abs(lon.kg - (lon.km * 1.2 * 16 * 2) / 1000) < 0.2);
+  for (const v of ["Lyon", "Marseille", "Toulouse", "Strasbourg"]) {
+    const a = est("FR", v, "avion").kg, c = est("FR", v, "voiture").kg;
+    assert.ok(c <= a, v + " : voiture " + c + " <= avion " + a);
+  }
 });
