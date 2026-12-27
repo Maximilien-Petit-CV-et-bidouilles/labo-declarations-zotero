@@ -139,7 +139,7 @@
         <div id="count" class="muted" role="status" aria-live="polite" style="margin-bottom:6px"></div>
         <div id="list"></div>
       </section>
-      <p class="mini" style="margin-top:14px">Source : <a href="https://theses.fr/" target="_blank" rel="noopener noreferrer">theses.fr</a> (Abes), Licence Ouverte. Mise à jour une fois par jour. <span id="known"></span></p>
+      <p class="mini" style="margin-top:14px">Source : <a href="https://theses.fr/" target="_blank" rel="noopener noreferrer">theses.fr</a> (Abes), Licence Ouverte. <span id="asof"></span> <span id="known"></span></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -224,17 +224,23 @@
     $('reset').addEventListener('click', () => { Object.values(F).forEach(id => { $(id).value = ''; }); apply(); });
     $('list').addEventListener('click', e => { if (e.target.id === 'more') { OPEN = !OPEN; renderList(); $('more').focus(); } });
 
+    const day = at => at ? new Date(at).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }) : '';
+    async function ask(){ const r = await fetch('/.netlify/functions/theses'); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
     async function load(){
       $('status').textContent = 'Chargement des thèses…';
       let d;
-      try { const r = await fetch('/.netlify/functions/theses'); if (!r.ok) throw new Error('http ' + r.status); d = await r.json(); }
-      catch (e) {
+      try {
+        d = await ask().catch(() => { $('status').textContent = 'theses.fr tarde à répondre, nouvel essai…'; return ask(); });
+      } catch (e) {
         $('status').innerHTML = 'theses.fr ne répond pas pour le moment. <button type="button" class="ghost" id="retry">Réessayer</button>';
         $('retry').addEventListener('click', load); return;
       }
       ALL = T.attach(d.theses || [], CHERCHEURS);
       $('status').textContent = ALL.length ? '' : 'Aucune thèse trouvée.'; $('app').hidden = !ALL.length;
-      $('warn').hidden = d.complete !== false; $('warn').textContent = d.complete === false ? 'La liste est peut-être incomplète : theses.fr n’a pas répondu à toutes les demandes. Rechargez la page plus tard.' : '';
+      const old = d.stale && day(d.at);
+      $('warn').hidden = d.complete !== false && !old;
+      $('warn').textContent = old ? `theses.fr ne répond pas pour le moment : voici la liste du ${old}.` : d.complete === false ? 'La liste est peut-être incomplète : theses.fr n’a pas répondu à toutes les demandes. Rechargez la page plus tard.' : '';
+      $('asof').textContent = d.at ? `Liste du ${day(d.at)}, renouvelée chaque nuit.` : '';
       $('known').textContent = d.known < d.total ? `Recherche faite pour ${d.known} chercheurs sur ${d.total} : les autres n’ont pas d’IdRef renseigné.` : '';
       if (ALL.length) { fill(); apply(); }
     }

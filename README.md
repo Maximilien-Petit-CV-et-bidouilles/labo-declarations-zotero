@@ -58,7 +58,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
      │
      ├──────► Crossref, OpenAlex               (préremplissage par DOI : appel direct depuis le navigateur)
      │
-     └──────► /.netlify/functions/*            (Node 22, CommonJS ; backup-auto en ESM)
+     └──────► /.netlify/functions/*            (Node 22, CommonJS ; tâches *-auto en ESM)
                   ├─► Zotero API   (lecture / écriture des notices)
                   ├─► HAL, OpenAlex, Open Policy Finder, Mir@bel (lecture)
                   └─► Netlify Blobs (journal, sauvegardes, chercheurs, publications écartées, budget d'écriture)
@@ -93,7 +93,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, accès), gardées 7 jours |
 | `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
 | `sherpa-check` | libre | Politique de l'éditeur (Open Policy Finder) |
-| `theses` | libre | Thèses du laboratoire d'après theses.fr (par IdRef des directeurs, et par rattachement au LAREQUOI), gardées un jour en cache |
+| `theses` | libre | Thèses du laboratoire d'après theses.fr (par IdRef des directeurs, et par rattachement au LAREQUOI), servies depuis la dernière bonne liste gardée dans Blobs (`theses`) |
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
@@ -101,6 +101,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
 | `admin-journal`, `admin-backup` | connexion | Journal ; sauvegarde complète téléchargeable |
 | `backup-auto.mjs` | planifiée | Sauvegarde quotidienne |
+| `theses-auto.mjs` | planifiée | Renouvelle chaque nuit la liste des thèses (theses.fr), cinq essais entre 3 h et 7 h UTC |
 
 ## Données
 
