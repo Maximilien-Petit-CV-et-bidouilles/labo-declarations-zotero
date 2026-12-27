@@ -32,8 +32,8 @@ test("OpenAlex : lecture, archive ouverte jamais prise pour une revue, notice s�
   const u = new URL(C.openalexUrl(it({ title: 'A,b|c "d" : e' }))); assert.equal(u.searchParams.get("filter"), "title.search:A b c d,from_publication_date:2017-01-01,to_publication_date:2021-12-31");
   let n = 0; const items = Array.from({ length: 7 }, (_, i) => it({ key: String(i), title: i === 1 ? "Les organisations publiques face au numérique, dix ans après" : it().title }));
   global.fetch = async () => { const k = ++n; return k > 3 ? { ok: false, status: 429 } : { ok: true, status: 200, json: async () => ({ results: [w(k === 2 ? { title: "Des organisations publiques et du numérique" } : {})] }) }; };
-  const o = await C.openalex(items); assert.equal(n, 6); assert.deepEqual([...o.recs.keys()], ["0", "2"]); assert.deepEqual([...o.close.keys()], ["1"]); assert.equal(o.failed.size, 4);
-  const p = await C.openalex(items, null, { stop: () => true }); assert.equal(p.failed.size, 7); assert.equal(n, 6);
+  const seen = []; const o = await C.openalex(items, null, { each: (k) => seen.push(k) }); assert.equal(n, 5); assert.deepEqual(seen.sort(), ["0", "1", "2", "3", "4", "5", "6"]); assert.deepEqual([...o.recs.keys()], ["0", "2"]); assert.deepEqual([...o.close.keys()], ["1"]); assert.equal(o.failed.size, 4);
+  const p = await C.openalex(items, null, { stop: () => true }); assert.equal(p.failed.size, 7); assert.equal(n, 5);
 });
 
 const field = (px, tag, subs) => `<${px}datafield ind1="1" ind2=" " tag="${tag}">${subs.map(([c, t]) => `<${px}subfield code="${c}">${t}</${px}subfield>`).join("")}</${px}datafield>`;
@@ -86,4 +86,38 @@ test("compléments envoyés par la page Import : rien n'est écrit dans Zotero a
   g = (await run("admin-corrections.js", "GET")).d.suggestions; assert.deepEqual(g.map((s) => [s.key, s.set]), [["AAAAAAAA", { pages: "4-9" }]]);
   assert.equal((await run("admin-corrections.js", "POST", { action: "dismiss", key: "AAAAAAAA", fields: ["pages"] })).st, 200); assert.equal((await run("admin-corrections.js", "GET")).d.suggestions.length, 0); assert.equal(Z.get("AAAAAAAA").pages, "");
   assert.equal((await run("admin-corrections.js", "POST", { action: "apply", items: [{ key: "BBBBBBBB", set: { pages: "3" } }] })).d.results[0].ok, false);                    // pages : articles et chapitres seulement
+});
+
+test("Crossref : chaque résultat est annoncé dès qu'il est connu, panne et arrêt compris", async () => {
+  const items = ["a", "b", "c"].map((key) => it({ key })).concat(it({ key: "d", creators: [] }), it({ key: "e", doi: "10.1000/z" })), seen = [];
+  global.fetch = async (u) => { const q = new URL(u).searchParams; if (q.get("filter")) return { ok: true, status: 200, json: async () => ({ message: { items: [{ DOI: "10.1000/z", title: ["Tout autre chose"], type: "journal-article", author: [] }] } }) }; return { ok: false, status: 400 }; };
+  const r = await C.identify(items, null, { gap: 0, each: (k, x) => seen.push(k + (x.failed.has(k) ? "!" : x.mismatch.has(k) ? "?" : "")) });
+  assert.deepEqual(seen, ["e?", "a!", "b!", "c!", "d"]); assert.equal(r.failed.size, 3);
+  seen.length = 0; await C.identify(items, null, { gap: 0, stop: () => true, each: (k) => seen.push(k) }); assert.deepEqual(seen.sort(), ["a", "b", "c", "d", "e"]);
+});
+
+test("même colloque : nom, année ; seuls les champs vides, et seulement si les autres notices sont d'accord", () => {
+  const c = (name, year, o) => ({ name, year, city: "", country: "", countryName: "", startDate: "", endDate: "", audience: "", peer: "", proceedings: "", ...o });
+  const same = (a, b, y) => C.sameConf(c(a, "2020"), c(b, y || "2020"));
+  assert.ok(same("31e conférence de l'AIMS", "XXXIe Conférence AIMS")); assert.ok(same("Colloque annuel EURAM", "EURAM Annual Conference")); assert.ok(same("Congrès des IAE Lyon", "Congrès des IAE"  + " de Lyon et journées"));
+  assert.ok(!same("AIMS", "AIMS", "2021")); assert.ok(!same("AIMS", "AIMS Innovation")); assert.ok(!same("Colloque", "Congrès")); assert.ok(!same("", "")); assert.ok(!C.sameConf(c("AIMS", ""), c("AIMS", "")));
+  const lyon = { city: "Lyon", country: "FR", countryName: "France", startDate: "2020-06-03", peer: "Yes", audience: "International" };
+  assert.deepEqual(C.fromSameConf(c("AIMS", "2020", { audience: "National" }), [c("Conférence de l'AIMS", "2020", lyon), c("AIMS", "2019", { city: "Dakar", country: "SN" })]), { city: "Lyon", country: "FR", countryName: "France", startDate: "2020-06-03", peer: "Yes" });
+  assert.deepEqual(C.fromSameConf(c("AIMS", "2020"), [c("AIMS", "2020", lyon), c("AIMS", "2020", { ...lyon, city: "Paris", peer: "No" })]), { startDate: "2020-06-03", audience: "International" });      // désaccord : rien
+  assert.deepEqual(C.fromSameConf(c("AIMS", "2020", { city: "lyon" }), [c("AIMS", "2020", lyon)]).country, "FR"); assert.equal(C.fromSameConf(c("AIMS", "2020", { city: "Nice" }), [c("AIMS", "2020", lyon)]).country, undefined);
+  assert.equal(C.fromSameConf(c("AIMS", "2020", { country: "FR" }), [c("AIMS", "2020", lyon)]).city, "Lyon");
+});
+
+test("« Mal lue ? » : la ligne et la correction sont gardées sans rien sur l'expéditeur ; lecture et effacement réservés à l'administrateur", async () => {
+  S.lectures = {}; let ip = 0;
+  const run = async (f, method, body, h, user) => { const r = await require(F(f)).handler({ httpMethod: method, headers: { host: "x.fr", origin: "https://x.fr", authorization: "Bearer t", "x-nf-client-connection-ip": "7.7.7." + ip++, ...h }, body: body && JSON.stringify(body) }, { clientContext: user === false ? {} : { user: { email: user || "a@b.fr" } } }); return { st: r.statusCode, d: JSON.parse(r.body) }; };
+  const line = "Durand M., Un titre <b>mal lu</b>, Revue A, 2020.";
+  assert.equal((await run("lectures.js", "POST", { line, read: { title: "Un titre", pirate: "x", pubType: "book" }, fixed: { title: "Un titre mal lu", date: 2020 }, email: "x@y.fr" })).st, 200);
+  assert.equal((await run("lectures.js", "POST", { line: "x" })).st, 400); assert.equal((await run("lectures.js", "POST", { line }, { origin: "https://autre.fr" })).st, 403); assert.equal((await run("lectures.js", "GET")).st, 405);
+  const raw = Object.values(S.lectures).join(""); assert.ok(!/7\.7\.7|x@y|pirate/.test(raw));
+  assert.notEqual((await run("admin-lectures.js", "GET", null, {}, false)).st, 200); assert.notEqual((await run("admin-lectures.js", "GET", null, {}, "z@z.fr")).st, 200);
+  let l = (await run("admin-lectures.js", "GET")).d.items; assert.equal(l.length, 1); assert.deepEqual([l[0].line, l[0].read, l[0].fixed], [line, { pubType: "book", title: "Un titre" }, { title: "Un titre mal lu", date: "2020" }]);
+  assert.equal((await run("admin-lectures.js", "POST", { action: "delete", ids: ["../x"] })).st, 400); assert.equal((await run("admin-lectures.js", "POST", { action: "delete", ids: [l[0].id] })).d.deleted, 1); assert.deepEqual(S.lectures, {});
+  for (let i = 0; i < 205; i++) S.lectures[String(9000000000000 + i) + "-0000000" + (i % 10)] = "{}";
+  await run("lectures.js", "POST", { line }); assert.equal(Object.keys(S.lectures).length, 200); assert.ok(Object.keys(S.lectures).some((k) => k.startsWith("8")));
 });

@@ -65,7 +65,7 @@
     busy = true; $('analyse').disabled = true;
     say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
-    rows = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', '');
+    rows = []; skipped = []; editing = -1; owner = null; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', '');
     try {
       const kind = detect(text);
       if (kind === 'empty') { say('load-status', 'Le contenu est vide.', 'err'); return; }
@@ -83,13 +83,15 @@
       if (!built || !built.length) { say('load-status', 'Aucune notice trouvée dans ce contenu.', 'err'); return; }
       if (built.length > MAX_ROWS) { say('load-status', `Fichier trop long : ${built.length} notices (${MAX_ROWS} au plus). Découpez-le en plusieurs fichiers.`, 'err'); return; }
       rows = built.map((b, i) => ({ n: i + 1, ok: b.ok, item: b.item || null, reason: b.reason || '', cv: b.cv || null, label: b.label || (b.item && b.item.title) || '', src: b.item ? b.item._src : '', status: '', detail: '', dupLink: '', selected: false, result: null }));
-      say('load-status', 'Vérification des doublons dans Zotero…');
-      await dedupe();
-      say('load-status', sourceLabel === 'CV' ? `${rows.length} publication(s) lue(s), ${skipped.length} ligne(s) écartée(s).` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
       renderSkipped();
+      if (sourceLabel === 'CV') {
+        say('load-status', `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
+        ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); await searchCv();
+      } else { $('cv-search').hidden = true; libReady = true; say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe(); }
+      say('load-status', sourceLabel === 'CV' ? `${rows.length} publication(s) lue(s), ${skipped.length} ligne(s) écartée(s).` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
       renderPreview(); if (sourceLabel === 'CV') saveDraft();
       ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); renderBilan();
-      $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (sourceLabel !== 'CV') $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
       say('load-status', 'Impossible de lire ce contenu : ' + (e && e.message ? e.message : e), 'err');
@@ -138,9 +140,7 @@
     const cv = CvParse.parse(text, known);
     if (!cv.pubs.length && !cv.skipped.some((x) => x.maybe)) return null;
     skipped = cv.skipped;
-    const items = cv.pubs.map((x) => x.item); items.forEach((it) => { it._cv = freshCv(); });
-    if (items.length <= MAX_ROWS) await search(items);
-    return items.map((it) => { if (!it.language) it.language = QC.titleLang(it.title); return { ok: true, item: P.finish(it), cv: it._cv }; });
+    return cv.pubs.map(({ item }) => { item._cv = freshCv(); item._read = formOf(item); return { ok: true, item: P.finish(item), cv: item._cv }; });
   }
 
   async function searchHal(part, match) {
@@ -174,69 +174,82 @@
   const candOf = (rec, source) => ({ source: rec.source || source, rec, title: rec.title, who: rec.authors.slice(0, 6).map((a) => [a.family, a.given].filter(Boolean).join(' ')).join(', ') + (rec.authors.length > 6 ? ' et al.' : ''),
     info: [rec.journal || rec.publisher, rec.volume && 'vol. ' + rec.volume, rec.issue && 'n° ' + rec.issue, rec.pages && 'p. ' + rec.pages, rec.years[0]].filter(Boolean).join(', '), url: rec.doi ? CollabCore.doiUrl(rec.doi) : rec.url || '' });
   const found = (it, rec, source, match) => { const v = it._cv; v.found = rec.source || source; v.url = rec.doi ? CollabCore.doiUrl(rec.doi) : rec.url || ''; v.added = CorrectionsCore.enrich(it, rec, PEOPLE, match); v.cands = []; };
+  // Recherche d'un CV, ligne par ligne : le tableau est déjà affiché et se remplit au fil des réponses.
+  // HAL d'abord ; puis, en même temps, OpenAlex (articles, chapitres), BnF et Sudoc (livres), Crossref pour les DOI du CV (par paquets) ;
+  // enfin Crossref par titre, plus lent (une recherche par seconde), seulement pour ce qui reste.
   async function search(items) {
-    const match = CollabCore.creatorMatcher(PEOPLE);
-    skipSearch = false; $('cv-skip').hidden = false;
-    try {
-      // 1. HAL : par paquets, rapide
-      for (let i = 0; i < items.length; i += 20) {
-        const part = items.slice(i, i + 20);
-        if (skipSearch) continue;
-        say('load-status', `Recherche dans HAL… ${Math.min(i + 20, items.length)}/${items.length}`);
-        try { await searchHal(part, match); } catch (_) { part.forEach((it) => { if (!it._cv.asked.includes('HAL') && !it._cv.down.includes('HAL')) it._cv.down.push('HAL'); }); }
-      }
-      // 2. Crossref : celles que HAL ne connaît pas (une recherche par seconde, limite du service)
-      const rest = items.filter((it) => !it._cv.found && it.pubType !== 'conferencePaper');
-      const cr = await CorrectionsCore.identify(rest.map((it, k) => asZotero(it, String(k))), (n, t) => say('load-status', `Recherche dans Crossref… ${n + 1}/${t}`), { stop: () => skipSearch, gap: window.CROSSREF_GAP });
-      rest.forEach((it, k) => {
-        const key = String(k), rec = cr.recs.get(key), v = it._cv;
-        if (cr.failed.has(key)) { if (!skipSearch) v.down.push('Crossref'); return; }
-        v.asked.push('Crossref');
-        if (rec) found(it, rec, 'Crossref', match);
-        else if (cr.mismatch.has(key)) { v.badDoi = it.doi; it.doi = ''; }
-        else (cr.close.get(key) || []).forEach((x) => v.cands.push(candOf(x, 'Crossref')));
-      });
-      await secondChance(items.filter((it) => !it._cv.found), match);
-    } finally { $('cv-skip').hidden = true; }
-    items.forEach((it) => {      // prénoms des membres du laboratoire, même sans notice trouvée
-      if (CorrectionsCore.enrich(it, { authors: [] }, PEOPLE, match).length && !it._cv.added.includes('prénoms')) it._cv.added.push('prénoms');
-    });
-  }
-  // 3. Recherche de secours : articles et chapitres dans OpenAlex, livres dans les catalogues de la BnF et du Sudoc
-  async function secondChance(items, match) {
+    const match = CollabCore.creatorMatcher(PEOPLE), later = Number, quota = {}, once = (l, s) => { if (!l.includes(s)) l.push(s); };
+    const done = (it) => { if (!it._cv.pending) return; it._cv.pending = false; settle(it, match); tick(); };
+    const open = (f) => items.filter((it) => it._cv.pending && !it._cv.found && f(it)), art = (it) => it.pubType === 'journalArticle' || it.pubType === 'bookSection', book = (it) => it.pubType === 'book' && it.authors.length > 0;
     const add = (it, list, source) => list.forEach((x) => { const same = (c) => c.rec && ((c.rec.doi && c.rec.doi.toLowerCase() === x.doi.toLowerCase()) || (P.norm(c.title) === P.norm(x.title) && c.rec.years[0] === x.years[0])); if (it._cv.cands.length < 3 && !it._cv.cands.some(same)) it._cv.cands.push(candOf(x, source)); });
-    const arts = items.filter((it) => it.pubType === 'journalArticle' || it.pubType === 'bookSection');
-    const oa = await CorrectionsCore.openalex(arts.map((it, k) => asZotero(it, String(k))), (n, t) => say('load-status', `Recherche dans OpenAlex… ${n + 1}/${t}`), { stop: () => skipSearch });
-    arts.forEach((it, k) => {
-      const key = String(k), rec = oa.recs.get(key);
-      if (oa.failed.has(key)) { if (!skipSearch) it._cv.down.push('OpenAlex'); return; }
-      it._cv.asked.push('OpenAlex');
-      if (rec) found(it, rec, 'OpenAlex', match); else add(it, oa.close.get(key) || [], 'OpenAlex');
-    });
-    const books = items.filter((it) => it.pubType === 'book' && it.authors.length);
-    for (let i = 0; i < books.length && !skipSearch; i += 8) {
-      const part = books.slice(i, i + 8); let d = null;
-      say('load-status', `Recherche des livres (BnF, Sudoc)… ${Math.min(i + 8, books.length)}/${books.length}`);
-      try { const r = await fetch('/.netlify/functions/livres', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: part.map((it, k) => ({ k: String(k), title: CorrectionsCore.lead(it.title), author: it.authors[0].lastName })) }) }); if (r.ok) d = await r.json(); } catch (_) { /* sans réponse */ }
-      part.forEach((it, k) => {
-        const v = it._cv, down = d ? d.down || [] : ['BnF', 'Sudoc'], z = asZotero(it, String(k)), recs = ((d && d.books && d.books[k]) || []).map(CorrectionsCore.fromBook);
-        ['BnF', 'Sudoc'].forEach((s) => (down.includes(s) ? v.down : v.asked).push(s));
-        const rec = CorrectionsCore.sure(z, recs);
-        if (rec) found(it, rec, 'BnF', match); else add(it, CorrectionsCore.near(z, recs), 'BnF');
-      });
+    const outcome = (it, r, key, source) => {
+      const v = it._cv; if (r.failed.has(key)) { if (!skipSearch) once(v.down, source); return; }
+      once(v.asked, source); const rec = r.recs.get(key);
+      if (rec) { found(it, rec, source, match); done(it); } else if (r.mismatch && r.mismatch.has(key)) { v.badDoi = it.doi; it.doi = ''; } else add(it, r.close.get(key) || [], source);
+    };
+    const crossref = (list) => CorrectionsCore.identify(list.map((it, k) => asZotero(it, String(k))), null, { stop: () => skipSearch, gap: window.CROSSREF_GAP, each: (key, r) => outcome(list[later(key)], r, key, 'Crossref') });
+    const openalex = (list) => CorrectionsCore.openalex(list.map((it, k) => asZotero(it, String(k))), null, { stop: () => skipSearch, quota, each: (key, r) => outcome(list[later(key)], r, key, 'OpenAlex') });
+    async function books(list) {
+      for (let i = 0; i < list.length && !skipSearch; i += 8) {
+        const part = list.slice(i, i + 8); let d = null;
+        try { const r = await fetch('/.netlify/functions/livres', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: part.map((it, k) => ({ k: String(k), title: CorrectionsCore.lead(it.title), author: it.authors[0].lastName })) }) }); if (r.ok) d = await r.json(); } catch (_) { /* sans réponse */ }
+        part.forEach((it, k) => {
+          const v = it._cv, down = d ? d.down || [] : ['BnF', 'Sudoc'], z = asZotero(it, String(k)), recs = ((d && d.books && d.books[k]) || []).map(CorrectionsCore.fromBook);
+          ['BnF', 'Sudoc'].forEach((s) => once(down.includes(s) ? v.down : v.asked, s));
+          const rec = CorrectionsCore.sure(z, recs);
+          if (rec) { found(it, rec, 'BnF', match); done(it); } else add(it, CorrectionsCore.near(z, recs), 'BnF');
+        });
+      }
     }
+    skipSearch = false;
+    stage('Recherche dans HAL…');
+    for (let i = 0; i < items.length && !skipSearch; i += 20) {
+      const part = items.slice(i, i + 20);
+      try { await searchHal(part, match); } catch (_) { part.forEach((it) => { if (!it._cv.asked.includes('HAL')) once(it._cv.down, 'HAL'); }); }
+      part.forEach((it) => { if (it._cv.found || it.pubType === 'conferencePaper') done(it); });      // communications : HAL seulement
+    }
+    stage('Recherche dans OpenAlex, la BnF et le Sudoc…');
+    const doi = open((it) => !!it.doi);
+    await Promise.all([crossref(doi), openalex(open((it) => art(it) && !it.doi)), books(open((it) => book(it) && !it.doi))]);
+    const back = doi.filter((it) => !it._cv.found); await Promise.all([openalex(back.filter(art)), books(back.filter(book))]);
+    const rest = open((it) => !it.doi || !it._cv.asked.includes('Crossref'));
+    if (rest.length && !skipSearch) stage(`Recherche dans Crossref pour ${many(rest.length, 'publication restante', 'publications restantes')}…`);
+    let k = 0; await CorrectionsCore.identify(rest.map((it, n) => asZotero(it, String(n))), null, { stop: () => skipSearch, gap: window.CROSSREF_GAP, each: (key, r) => { const it = rest[later(key)]; outcome(it, r, key, 'Crossref'); done(it); k++; } });
+    items.forEach(done);
   }
-  $('cv-skip').addEventListener('click', () => { skipSearch = true; $('cv-skip').hidden = true; });
+  // Dernières retouches d'une ligne dont la recherche est finie : prénoms des membres du laboratoire, langue, contrôle
+  function settle(it, match) {
+    if (CorrectionsCore.enrich(it, { authors: [] }, PEOPLE, match).length && !it._cv.added.includes('prénoms')) it._cv.added.push('prénoms');
+    if (!it.language) it.language = QC.titleLang(it.title);
+    P.finish(it);
+  }
+  let searching = false, libReady = true, tickT = 0;
+  const stage = (t) => { $('cv-search-text').textContent = t; };
+  // au plus cinq affichages par seconde
+  function tick() { if (!tickT) tickT = setTimeout(() => { tickT = 0; if (!searching) return; judgeRows(); renderPreview(); $('cv-search-bar').value = rows.filter((x) => !x.cv.pending).length; }, 200); }
+  async function searchCv() {
+    searching = true; libReady = false; LIB = []; dupFailed = false; rows.forEach((x) => { x.cv.pending = true; });
+    $('cv-search').hidden = false; $('cv-search').classList.remove('is-done'); $('cv-search-bar').max = rows.length; $('cv-search-bar').value = 0;
+    judgeRows(); renderPreview(); $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const lib = dedupe().then(() => { libReady = true; tick(); });
+    try { await search(rows.map((x) => x.item)); if (!libReady) stage('Vérification des doublons dans Zotero…'); await lib; }
+    finally { searching = false; libReady = true; rows.forEach((x) => { x.cv.pending = false; }); $('cv-search').classList.add('is-done'); }
+    shareConf(rows); judgeRows();
+    const n = (s) => rows.filter((x) => x.status === s).length;
+    stage((skipSearch ? 'Recherche arrêtée' : 'Recherche terminée') + ` : ${many(n('ok') + n('warn'), 'prête', 'prêtes')}, ${n('read')} à relire.`);
+  }
+  $('cv-skip').addEventListener('click', () => { skipSearch = true; stage('Arrêt de la recherche…'); });
 
   // État d'une ligne de CV, après le contrôle des doublons : seules les publications confirmées ou relues sont cochées
   function cvState(x) {
     if (!x.cv || !['ok', 'warn'].includes(x.status)) return;
-    const v = x.cv, base = x.status === 'warn' ? x.detail : '', bad = v.badDoi ? `L’identifiant du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
+    if (x.cv.pending || !libReady) { x.status = 'wait'; x.selected = false; x.detail = 'Recherche en cours…'; return; }
+    const v = x.cv, base = x.status === 'warn' ? x.detail : '', sh = (v.shared || []).filter((f) => SHARED[f]).map((f) => SHARED[f]), again = sh.length ? `Repris du même colloque : ${sh.join(', ')}.` : '', bad = v.badDoi ? `L’identifiant du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
     if (v.ignored) { x.status = 'skip'; x.selected = false; x.detail = 'Mise de côté.'; return; }
-    if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `${v.confirmed ? 'Confirmée avec' : 'Reconnue dans'} ${IN(v.found)}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', bad, base].filter(Boolean).join(' '); return; }
+    if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `${v.confirmed ? 'Confirmée avec' : 'Reconnue dans'} ${IN(v.found)}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', v.reviewed ? '' : again, bad, base].filter(Boolean).join(' '); return; }
     x.status = 'read'; x.selected = false;
     const c = v.cands[0], and = (l) => l.join(', ').replace(/, ([^,]+)$/, ' et $1');
-    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} ». Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
+    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} ». Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', again, bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
   }
 
   function renderSkipped() {
@@ -257,6 +270,7 @@
   });
 
   // Correction d'une ligne : ce que le chercheur valide est considéré comme relu
+  const YN = [['', '—'], ['Yes', 'Oui'], ['No', 'Non']], AUD = [['', '—'], ['International', 'International'], ['National', 'National'], ['Not set', 'Non spécifié']];
   const VENUE = { journalArticle: ['publication', 'Revue'], bookSection: ['bookTitle', 'Titre de l’ouvrage'], conferencePaper: ['conferenceName', 'Conférence'] };
   function fieldsOf(it) {
     const c = it.conf || {}, t = it.pubType, v = VENUE[t], out = [['title', 'Titre', it.title, 1], ['authors', 'Auteurs (Nom, Prénom ; Nom, Prénom)', it.authors.map((a) => [a.lastName, a.firstName].filter(Boolean).join(', ')).join(' ; '), 1]];
@@ -265,9 +279,11 @@
     if (t === 'journalArticle') out.push(['articleVolume', 'Volume', it.articleVolume], ['articleIssue', 'Numéro', it.articleIssue], ['articlePages', 'Pages', it.articlePages]);
     if (t === 'bookSection') out.push(['pages', 'Pages', it.pages]);
     if (t === 'book' || t === 'bookSection') out.push(['publisher', 'Éditeur', it.publisher]);
-    if (t === 'conferencePaper') out.push(['city', 'Ville', c.city], ['country', 'Pays', c.countryName], ['startDate', 'Début (AAAA-MM-JJ)', c.startDate]);
+    if (t === 'conferencePaper') out.push(['city', 'Ville', c.city], ['country', 'Pays', c.countryName], ['startDate', 'Début (AAAA-MM-JJ)', c.startDate], ['audience', 'Public', c.audience, 0, AUD], ['peer', 'Comité de lecture', c.peer, 0, YN], ['invited', 'Communication invitée', c.invited, 0, YN], ['proceedings', 'Publiée dans des actes', c.proceedings, 0, YN]);
     out.push(['doi', 'DOI', it.doi]); return out;
   }
+  // valeurs du formulaire d'une ligne ; gardées telles que lues au départ (_read), pour « Mal lue ? »
+  const formOf = (it) => ({ pubType: it.pubType, ...Object.fromEntries(fieldsOf(it).filter((f) => f[2]).map(([f, , v]) => [f, String(v)])) });
   const LANGS = [['', '—'], ['fr', 'Français'], ['en', 'Anglais'], ['es', 'Espagnol']];
   function editHtml(i) {
     const left = rows.filter((x, k) => x.status === 'read' && k !== i).length;
@@ -280,8 +296,39 @@
     return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p>${ask}${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
       <label><span>Type</span><select data-e="pubType">${opts(Object.entries(TYPE_LABEL), it.pubType)}</select></label>
       <label><span>Langue</span><select data-e="language">${opts(lg, it.language || '')}</select></label>
-      ${fieldsOf(it).map(([f, l, v, w]) => `<label class="${w ? 'wide' : ''}${wasAdded(rows[i], f) ? ' added' : ''}"><span>${l}${wasAdded(rows[i], f) ? ' <em>ajouté par la recherche</em>' : ''}</span><input data-e="${f}" value="${esc(v || '')}" autocomplete="off"></label>`).join('')}</div>
-      <div class="row"><button type="button" class="${c ? 'btn-secondary' : 'btn-primary'}" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div></td></tr>`;
+      ${fieldsOf(it).map(([f, l, val, w, o]) => { const sh = (v.shared || []).includes(f), ad = wasAdded(rows[i], f) || sh; return `<label class="${w ? 'wide' : ''}${ad ? ' added' : ''}"><span>${l}${ad ? ` <em>${sh ? 'repris du même colloque' : 'ajouté par la recherche'}</em>` : ''}</span>${o ? `<select data-e="${f}">${opts(o, val || '')}</select>` : `<input data-e="${f}" value="${esc(val || '')}" autocomplete="off">`}</label>`; }).join('')}</div>
+      <div class="row"><button type="button" class="${c ? 'btn-secondary' : 'btn-primary'}" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div>
+      <p class="bad-line">${rows[i].flagged ? 'Ligne signalée, merci.' : `<button type="button" class="linkbtn" data-bad="${i}">Mal lue ? Signaler cette ligne</button>`}</p></td></tr>`;
+  }
+  // ───────────── communications d'un même colloque ─────────────
+  // Ville, pays, dates, public, comité, actes : repris des autres communications du CV et de celles de Zotero. Jamais une valeur déjà remplie ni une ligne relue.
+  const confOf = (it) => ({ name: it.conferenceName, year: yearIn((it.conf || {}).startDate || it.date), ...(it.conf || {}) });
+  function confOfZ(z) {
+    const t = z.tex || {}, p = String(z.place || '').split(',').map((x) => x.trim()).filter(Boolean), k = p.length > 1 ? P.country(p[p.length - 1]) : null;
+    return { name: z.conferenceName || z.proceedingsTitle, year: yearIn(t['x-conferencestartdate'] || z.date), city: k ? p.slice(0, -1).join(', ') : '', country: k ? k.code : '', countryName: k ? k.name : '',
+      startDate: P.isoDate(t['x-conferencestartdate'] || '', true), endDate: P.isoDate(t['x-conferenceenddate'] || '', true), audience: t['x-audience'] || '', peer: t['x-peerreviewing'] || '', proceedings: t['x-proceedings'] || '' };
+  }
+  function shareConf(targets) {
+    const comm = (x) => x.item && x.item.pubType === 'conferencePaper' && !x.imported, zot = LIB.filter((z) => z.itemType === 'conferencePaper').map(confOfZ), mine = rows.filter(comm).map((x) => [x, confOf(x.item)]); let n = 0;
+    targets.filter((x) => comm(x) && x.cv && !x.cv.ignored).forEach((x) => {
+      const got = CorrectionsCore.fromSameConf(confOf(x.item), mine.filter((m) => m[0] !== x).map((m) => m[1]).concat(zot)), keys = Object.keys(got).filter((f) => got[f]); if (!keys.length) return;
+      x.item.conf = Object.assign(x.item.conf || { city: '', country: '', countryName: '', startDate: '', endDate: '', audience: '', peer: '', invited: '', proceedings: '' }, got);
+      x.cv.shared = [...new Set((x.cv.shared || []).concat(keys))]; P.finish(x.item); n++;
+    });
+    return n;
+  }
+  const SHARED = { city: 'ville', country: 'pays', startDate: 'date', audience: 'public', peer: 'comité de lecture', proceedings: 'actes' };
+
+  // ───────────── « Mal lue ? » ─────────────
+  // Envoie la ligne du CV, ce qui en a été lu et ce qui est dans le formulaire : l'administrateur s'en sert pour améliorer la lecture.
+  async function flag(i, btn) {
+    const x = rows[i], now = Object.fromEntries([...$('edit-' + i).querySelectorAll('[data-e]')].map((el) => [el.dataset.e, el.value.trim()]).filter((e) => e[1] && e[0] !== 'language'));
+    const out = document.createElement('span'); out.setAttribute('role', 'status'); btn.after(out); btn.disabled = true; out.textContent = ' Envoi…';
+    try {
+      const r = await fetch('/.netlify/functions/lectures', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: x.item._raw, read: x.item._read || null, fixed: now }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || '');
+      x.flagged = true; saveDraft(); out.textContent = 'Ligne signalée, merci.'; const ok = $('edit-' + i) && $('edit-' + i).querySelector('[data-ok]'); if (ok && document.activeElement === btn) ok.focus({ preventScroll: true }); btn.remove();
+    } catch (e) { btn.disabled = false; out.textContent = ' ' + (e.message || 'Envoi impossible : réessayez.'); }
   }
   let editing = -1;
   function readEdit(i) {
@@ -291,7 +338,7 @@
     it.authors = P.parseAuthors(get('authors')); it.pubType = get('pubType');
     if (it.pubType === 'conferencePaper') {
       const c = it.conf || { city: '', country: '', countryName: '', startDate: '', endDate: '', audience: '', peer: '', invited: '', proceedings: '' };
-      if (co !== null) { const k = P.country(co); Object.assign(c, { city: get('city'), country: k ? k.code : '', countryName: k ? k.name : co, startDate: P.isoDate(get('startDate'), true) }); }
+      if (co !== null) { const k = P.country(co); Object.assign(c, { city: get('city'), country: k ? k.code : '', countryName: k ? k.name : co, startDate: P.isoDate(get('startDate'), true) }); ['audience', 'peer', 'invited', 'proceedings'].forEach((f) => { c[f] = get(f) || ''; }); }
       it.conf = c;
     } else it.conf = null;
     const pg = get('articlePages') !== null ? get('articlePages') : get('pages'); if (pg !== null) it.pages = it.articlePages = pg;      // gardées si l'on change de type
@@ -302,7 +349,8 @@
     const d = e.target.dataset || {}; if (busy) return;
     if (d.edit != null) { if (+d.edit === editing) closeEdit(+d.edit); else openEdit(+d.edit); }
     else if (d.cancel != null) closeEdit(+d.cancel);
-    else if (d.ok != null) { const x = rows[+d.ok]; readEdit(+d.ok); P.finish(x.item); x.cv.reviewed = true; x.cv.ignored = false; next(x, +d.ok); }
+    else if (d.ok != null) { const x = rows[+d.ok]; readEdit(+d.ok); P.finish(x.item); x.cv.reviewed = true; x.cv.ignored = false; if (x.item.pubType === 'conferencePaper') { const n = shareConf(rows.filter((r) => r !== x && r.cv && !r.cv.reviewed)); if (n) stage(`Renseignements du colloque repris pour ${many(n, 'autre communication', 'autres communications')}.`); } next(x, +d.ok); }
+    else if (d.bad != null) flag(+d.bad, e.target);
     else if (d.yes != null) accept(+d.yes);
     else if (d.no != null) { readEdit(+d.no); const x = rows[+d.no]; x.cv.cands.shift(); rejudge(x); saveDraft(); openEdit(+d.no); }
     else if (d.drop != null) { const x = rows[+d.drop]; readEdit(+d.drop); P.finish(x.item); x.cv.ignored = true; next(x, +d.drop); }
@@ -335,7 +383,7 @@
   }
   $('cv-review').addEventListener('click', () => { const k = nextToRead(-1); if (k >= 0 && !busy) openEdit(k); });
   // « À relire » en premier, puis l'ordre du CV
-  const order = () => { const all = rows.map((_, i) => i), top = (i) => (rows[i].cv && (rows[i].status === 'read' || i === editing) ? 0 : rows[i].status === 'skip' ? 2 : 1); return all.sort((a, b) => top(a) - top(b) || a - b); };
+  const order = () => { const all = rows.map((_, i) => i); if (searching) return all; const top = (i) => (rows[i].cv && (rows[i].status === 'read' || i === editing) ? 0 : rows[i].status === 'skip' ? 2 : 1); return all.sort((a, b) => top(a) - top(b) || a - b); };
   $('rows').addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.e === 'pubType' && editing >= 0) { const k = editing; readEdit(k); openEdit(k); $('edit-' + k).querySelector('[data-e="pubType"]').focus({ preventScroll: true }); } });   // autres champs selon le type
   // Réévalue les doublons sans relire Zotero et sans toucher aux cases des autres lignes
   function rejudge(changed) {
@@ -349,7 +397,7 @@
   function saveDraft() {
     if (sourceLabel !== 'CV' || !rows.length) return;
     const left = rows.filter((x) => !x.imported); if (!left.some((x) => x.selected || x.status === 'read')) { dropDraft(); return; }
-    safe.set(DRAFT, JSON.stringify({ at: Date.now(), skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested })) }));
+    safe.set(DRAFT, JSON.stringify({ at: Date.now(), skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested, flagged: x.flagged })) }));
   }
   function readDraft() {
     try { const d = JSON.parse(safe.get(DRAFT) || 'null'); if (d && Array.isArray(d.rows) && d.rows.length && d.rows.every((x) => x.item && Array.isArray(x.item.authors) && x.cv && Array.isArray(x.cv.added)) && Date.now() - d.at < DRAFT_DAYS * 864e5) { d.rows.forEach((x) => { x.cv = { ...freshCv(), asked: ['HAL', 'Crossref'], ...x.cv }; }); return d; } }      // asked : brouillon d'une version précédente
@@ -357,10 +405,10 @@
     return null;
   }
   async function resume(d) {
-    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = 'CV'; editing = -1;
+    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = 'CV'; editing = -1; owner = null; $('cv-search').hidden = true;
     try {
       skipped = Array.isArray(d.skipped) ? d.skipped : [];
-      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested }; });
+      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested, flagged: !!x.flagged }; });
       say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe();
       rows.forEach((x, i) => { x.selected = !!d.rows[i].selected && ['ok', 'warn', 'read'].includes(x.status); });      // entrée dans Zotero depuis : décochée
       say('load-status', `Relecture reprise : ${rows.length} publication(s).`, 'ok'); renderSkipped(); renderPreview();
@@ -420,7 +468,7 @@
   const MORE = { volume: 'volume', issue: 'numéro', pages: 'pages', publisher: 'éditeur' };      // DOI, ISSN, ISBN : tels quels
   function judgeRows() {
     const items = LIB;
-    rows.forEach((x) => { x.dup = null; x.more = null; x.twin = false; if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
+    rows.forEach((x) => { x.dup = null; x.more = null; x.twin = false; x.zkey = ''; if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
     const byDoi = new Map(), byHal = new Map(), inv = new Map();
     items.forEach((z, i) => {
       if (z.doi) byDoi.set(String(z.doi).toLowerCase(), z);
@@ -458,6 +506,7 @@
       if (dup) {
         x.status = sure ? 'dup' : 'prob'; x.dupLink = dup.zoteroUrl || '';
         x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
+        x.zkey = dup.key || '';
         if (sure) {
           x.dup = dup; const more = CorrectionsCore.complement(it, dup), l = Object.keys(more);
           if (l.length && x.suggested) x.detail += '. Compléments proposés.'; else if (l.length && dup.key) { x.more = more; x.detail += '. À compléter : ' + l.map((f) => MORE[f] || f).join(', ') + '.'; }
@@ -471,22 +520,22 @@
   }
 
   // ───────────── aperçu ─────────────
-  const BADGE = { ok: ['ok', 'Prête'], warn: ['warn', 'Incomplète'], dup: ['dup', 'Doublon'], prob: ['dup', 'Doublon possible'], err: ['err', 'Non importable'], read: ['warn', 'À relire'], skip: ['', 'Mise de côté'] };
+  const BADGE = { ok: ['ok', 'Prête'], warn: ['warn', 'Incomplète'], dup: ['dup', 'Doublon'], prob: ['dup', 'Doublon possible'], err: ['err', 'Non importable'], read: ['warn', 'À relire'], wait: ['', 'Recherche…'], skip: ['', 'Mise de côté'] };
   function authorsText(it) { const a = (it.authors || []).map((x) => [x.lastName, x.firstName && x.firstName[0] ? x.firstName[0] + '.' : ''].filter(Boolean).join(' ')); return a.slice(0, 3).join(', ') + (a.length > 3 ? ' et al.' : ''); }
   // ligne de CV : tous les champs lus, pour comparer d'un coup d'œil
   const fullNames = (it) => { const a = (it.authors || []).map((x) => [x.lastName, x.firstName].filter(Boolean).join(' ')); return a.slice(0, 6).join(', ') + (a.length > 6 || it._others ? ' et al.' : ''); };
   const cvLine = (x) => {
     const it = x.item, m = (f, t) => (t ? (wasAdded(x, f) ? `<mark>${esc(t)}</mark>` : esc(t)) : ''), pg = it.articlePages || it.pages;
     const nums = [m('articleVolume', it.articleVolume && 'vol. ' + it.articleVolume), m('articleIssue', it.articleIssue && 'n° ' + it.articleIssue), m('pages', pg && 'p. ' + pg)].filter(Boolean).join(', ');
-    return [m('authors', fullNames(it)), it.publication ? m('publication', it.publication) : it.bookTitle ? m('bookTitle', it.bookTitle) : it.conferenceName ? esc(it.conferenceName) : m('publisher', it.publisher), nums, it.pubType === 'bookSection' ? m('publisher', it.publisher) : ''].filter(Boolean).join(' · ');
+    return [m('authors', fullNames(it)), it.publication ? m('publication', it.publication) : it.bookTitle ? m('bookTitle', it.bookTitle) : it.conferenceName ? esc([it.conferenceName, (it.conf || {}).city, (it.conf || {}).countryName].filter(Boolean).join(', ')) : m('publisher', it.publisher), nums, it.pubType === 'bookSection' ? m('publisher', it.publisher) : ''].filter(Boolean).join(' · ');
   };
   function renderPreview() {
     $('rows').innerHTML = order().map((i) => {
       const x = rows[i], b = BADGE[x.status], it = x.item;
-      const disabled = x.status === 'err';
+      const disabled = x.status === 'err' || searching;
       const see = x.dupLink || (x.cv && (x.cv.url || (x.cv.cands[0] && x.cv.cands[0].url))) || '';
       const link = /^https:\/\//.test(see) ? ` <a href="${esc(see)}" target="_blank" rel="noopener" aria-label="Voir la notice trouvée pour la ligne ${x.n}">Voir</a>` : '';
-      const fix = x.cv ? `<div><button type="button" class="linkbtn" data-edit="${i}" aria-expanded="${i === editing}" aria-label="Relire ou corriger la ligne ${x.n}">Relire ou corriger</button></div>` : '';
+      const fix = x.cv && !searching ? `<div><button type="button" class="linkbtn" data-edit="${i}" aria-expanded="${i === editing}" aria-label="Relire ou corriger la ligne ${x.n}">Relire ou corriger</button></div>` : '';
       return `<tr class="${x.selected ? '' : 'off'}" data-i="${i}">
         <td class="sel"><input type="checkbox" data-i="${i}" ${x.selected ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Importer la notice ${x.n}"></td>
         <td><span class="badge ${b[0]}">${b[1]}</span></td>
@@ -508,15 +557,15 @@
   $('sel-none').addEventListener('click', () => setSel(() => false));
 
   function updateCounts() {
-    const c = { ok: 0, warn: 0, dup: 0, prob: 0, err: 0, read: 0, skip: 0 }; rows.forEach((x) => { c[x.status]++; });
+    const c = { ok: 0, warn: 0, dup: 0, prob: 0, err: 0, read: 0, wait: 0, skip: 0 }; rows.forEach((x) => { c[x.status]++; });
     $('chips').innerHTML =
-      `<span class="chip">Lues <b>${rows.length}</b></span><span class="chip ok">Prêtes <b>${c.ok}</b></span><span class="chip warn">Incomplètes <b>${c.warn}</b></span>` + (c.read ? `<span class="chip warn">À relire <b>${c.read}</b></span>` : '') +
+      `<span class="chip">Lues <b>${rows.length}</b></span><span class="chip ok">Prêtes <b>${c.ok}</b></span><span class="chip warn">Incomplètes <b>${c.warn}</b></span>` + (c.read ? `<span class="chip warn">À relire <b>${c.read}</b></span>` : '') + (c.wait ? `<span class="chip">En cours <b>${c.wait}</b></span>` : '') +
       `<span class="chip warn">Doublons <b>${c.dup + c.prob}</b></span><span class="chip bad">Non importables <b>${c.err}</b></span>`;
-    $('cv-review').hidden = !c.read; $('cv-review').textContent = c.read > 1 ? `Relire les ${c.read} lignes une par une` : 'Relire la ligne restante'; if (c.read) say('read-status', '');
+    $('cv-review').hidden = !c.read || searching; $('cv-review').textContent = c.read > 1 ? `Relire les ${c.read} lignes une par une` : 'Relire la ligne restante'; if (c.read) say('read-status', '');
     const n = rows.filter((x) => x.selected).length;
     $('go').disabled = busy || !n;
     $('go').textContent = n ? `Importer ${n} notice${n > 1 ? 's' : ''}` : 'Importer';
-    $('go-hint').textContent = n ? '' : 'Cochez au moins une notice.';
+    $('go-hint').textContent = searching ? 'Vous pourrez importer à la fin de la recherche. En attendant, répondez aux réglages du lot.' : n ? '' : 'Cochez au moins une notice.';
     renderMore(); renderBilan();
   }
 
@@ -530,7 +579,7 @@
   // ───────────── notices déjà dans Zotero, à compléter ─────────────
   // Rien n'est écrit dans Zotero : les compléments attendent un administrateur dans « Corrections proposées ».
   function renderMore() {
-    const l = rows.filter((x) => x.more), n = {}; l.forEach((x) => Object.keys(x.more).forEach((f) => { n[f] = (n[f] || 0) + 1; }));
+    const l = searching ? [] : rows.filter((x) => x.more), n = {}; l.forEach((x) => Object.keys(x.more).forEach((f) => { n[f] = (n[f] || 0) + 1; }));
     $('cv-more').hidden = !l.length && !$('cv-more-status').textContent; $('cv-more-go').hidden = !l.length; $('cv-more-go').disabled = busy;
     $('cv-more-text').textContent = l.length ? `${many(l.length, 'notice déjà dans Zotero peut être complétée', 'notices déjà dans Zotero peuvent être complétées')} (${Object.entries(n).map(([f, k]) => (MORE[f] || f) + ' : ' + k).join(' ; ')}). Un administrateur vérifiera avant toute modification.` : '';
   }
@@ -557,7 +606,7 @@
   }
   const absent = () => rows.filter((x) => x.item && !x.twin && ['ok', 'warn', 'dup', 'prob'].includes(x.status) && inHal(x) === 'no');
   function renderBilan() {
-    const box = $('card-bilan'), cv = sourceLabel === 'CV' && rows.length > 0 && !$('card-preview').hidden; box.hidden = !cv; if (!cv) return;
+    const box = $('card-bilan'), cv = sourceLabel === 'CV' && rows.length > 0 && !searching && !$('card-preview').hidden; box.hidden = !cv; if (!cv) return;
     $('bilan-num').textContent = $('card-report').hidden ? 'V.' : 'VI.';
     const l = rows.filter((x) => x.item && !x.twin && x.status !== 'skip'), n = (f) => l.filter(f).length, read = n((x) => x.status === 'read'), wait = n((x) => !x.imported && x.status !== 'dup'), gone = absent();
     const unread = n((x) => x.status === 'read' && inHal(x) === 'no'), mute = n((x) => inHal(x) === '');
@@ -566,6 +615,34 @@
       [gone.length, (gone.length > 1 ? 'semblent absentes de HAL' : 'semble absente de HAL') + (unread ? `, et ${many(unread, 'autre', 'autres')} à relire d’abord` : '') + (mute ? ` ; HAL n’a pas répondu pour ${mute}` : '')]].map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('');
     $('bilan-list').innerHTML = gone.map((x) => `<li>${esc(x.item.title)}${x.item.date ? ' (' + esc(String(x.item.date).slice(0, 4)) + ')' : ''}</li>`).join('');
     $('bilan-hal').hidden = !gone.length; $('bilan-dl').textContent = `Télécharger pour X2HAL (${gone.length})`;
+    renderCompare();
+  }
+  // Dans l'autre sens : notices de Zotero au nom du chercheur qui ne sont pas dans ce CV. Mêmes types que le CV, à partir de sa plus ancienne année.
+  let owner = null;                                 // null : à deviner ; '' : personne
+  const AUTHORS = PEOPLE.map((c) => c.nom).filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  $('bilan-who').insertAdjacentHTML('beforeend', AUTHORS.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(''));
+  $('bilan-who').addEventListener('change', () => { owner = $('bilan-who').value; renderCompare(); });
+  function guessOwner() {
+    const match = CollabCore.creatorMatcher(PEOPLE), n = new Map(), l = rows.filter((x) => x.item);
+    l.forEach((x) => new Set(x.item.authors.map(match).filter((i) => i >= 0)).forEach((i) => n.set(i, (n.get(i) || 0) + 1)));
+    const [i, k] = [...n].sort((a, b) => b[1] - a[1])[0] || [-1, 0]; return k > 0 && k >= l.length / 2 ? PEOPLE[i].nom : '';
+  }
+  function notInCv(name) {
+    const is = CollabCore.forResearcher(PEOPLE, name), l = rows.filter((x) => x.item), types = new Set(l.map((x) => x.item.pubType)), from = Math.min(...l.map((x) => +yearIn(x.item.date)).filter(Boolean));
+    const seen = new Set(l.map((x) => x.zkey).filter(Boolean)), title = (t, k) => t + '|' + P.norm(k), titles = new Set(l.map((x) => title(x.item.pubType, x.item.title)).concat(LIB.filter((z) => seen.has(z.key)).map((z) => title(z.itemType, z.title)))), tr = QC.translations(LIB);
+    const miss = LIB.filter((z) => types.has(z.itemType) && +yearIn(z.date) >= from && (z.creators || []).some((c) => (!c.creatorType || c.creatorType === 'author' || c.creatorType === 'editor') && is(c))
+      && !seen.has(z.key) && !titles.has(title(z.itemType, z.title)) && !(tr.get(z) || []).some((o) => seen.has(o.it.key)));      // la traduction d'une publication du CV n'est pas un manque
+    return { miss: miss.sort((a, b) => yearIn(b.date) - yearIn(a.date)), types, from };
+  }
+  const PLURAL = { journalArticle: 'articles', book: 'livres', bookSection: 'chapitres', conferencePaper: 'communications' };
+  function renderCompare() {
+    if (owner === null) owner = guessOwner(); $('bilan-who').value = owner;
+    const say2 = (t) => { $('bilan-cmp').textContent = t; }, box = $('bilan-miss'); box.hidden = true;
+    if (dupFailed) { say2('Zotero n’a pas répondu : comparaison impossible.'); return; }
+    if (!owner) { say2('Choisissez un nom pour voir ce que Zotero contient en plus de ce CV.'); return; }
+    const { miss, types, from } = notInCv(owner), scope = `Comparaison faite sur les ${[...types].map((t) => PLURAL[t]).join(', ').replace(/, ([^,]+)$/, ' et $1')}${isFinite(from) ? `, depuis ${from}` : ''}.`;
+    say2((miss.length ? `${many(miss.length, 'publication est', 'publications sont')} dans Zotero à ce nom, mais pas dans ce CV. ` : 'Tout ce que Zotero contient à ce nom est dans ce CV. ') + scope);
+    box.hidden = !miss.length; $('bilan-miss-list').innerHTML = miss.map((z) => `<li>${esc(z.title)}${yearIn(z.date) ? ` (${yearIn(z.date)})` : ''} · ${esc(TYPE_LABEL[z.itemType] || '')}${/^https:\/\//.test(z.zoteroUrl || '') ? ` <a href="${esc(z.zoteroUrl)}" target="_blank" rel="noopener" aria-label="Voir dans Zotero : ${esc(String(z.title).slice(0, 80))}">Voir dans Zotero</a>` : ''}</li>`).join('');
   }
   // notice au format de l'export X2HAL ; pour un doublon, celle de Zotero, complétée par la ligne du CV
   function forHal(x) {

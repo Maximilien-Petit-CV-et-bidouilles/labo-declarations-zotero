@@ -580,11 +580,14 @@
     .cv-skipped { margin: 12px 0; font-size: .85rem; } .cv-skipped ul { margin: 6px 0 6px 18px; } .cv-skipped li { margin-bottom: 4px; overflow-wrap: anywhere; }
     .cv-skipped summary { cursor: pointer; font-weight: 600; }
     .cv-draft { border: 1px solid var(--rule-dark); background: #faf9f7; padding: 14px 16px; margin-bottom: 18px; } .cv-draft .row { margin-top: 10px; }
+    .cv-search { margin-top: 12px; font-size: .9rem; } .cv-search progress { width: 100%; margin: 8px 0; } .cv-search.is-done progress, .cv-search.is-done button { display: none; }
     .cv-more { border-top: 1px solid var(--rule); margin-top: 18px; padding-top: 14px; font-size: .88rem; } .cv-more button { margin-top: 10px; }
     .bilan { list-style: none; } .bilan li { padding: 5px 0; border-bottom: 1px solid var(--rule); font-size: .92rem; } .bilan b { display: inline-block; min-width: 34px; font-size: 1.05rem; }
+    .bilan-cmp { margin-top: 22px; font-size: .9rem; } .bilan-cmp h3 { font-size: 1rem; margin-bottom: 8px; } .bilan-cmp select { max-width: 340px; } .bilan-cmp p { margin-top: 8px; }
+    .bad-line { margin-top: 10px; font-size: .82rem; }
     .cand { border: 1px solid #1a6b3c; border-left-width: 4px; background: #fff; padding: 12px 14px; margin-bottom: 14px; } .cand p { margin-bottom: 4px; } .cand .row { margin-top: 10px; }
     #rows mark { background: #e6f4ea; color: #1a4d2e; padding: 0 2px; }
-    .edit-grid .added input { background: #e6f4ea; } .edit-grid em { font-style: normal; font-weight: 400; color: #1a6b3c; }
+    .edit-grid .added input, .edit-grid .added select { background: #e6f4ea; } .edit-grid em { font-style: normal; font-weight: 400; color: #1a6b3c; }
     .badge:not(.ok):not(.warn):not(.dup):not(.err) { background: #ece8e1; color: #4a4439; }
     .edit-row td { background: #faf9f7; } .edit-row .t-sub { margin-bottom: 10px; overflow-wrap: anywhere; }
     .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; } .edit-grid .wide { grid-column: 1 / -1; }
@@ -669,11 +672,10 @@
           <button type="button" class="btn-secondary" id="reset">Réinitialiser</button>
         </div>
         <p id="load-status" class="status" role="status" aria-live="polite"></p>
-        <button type="button" class="btn-secondary" id="cv-skip" hidden>Passer la recherche</button>
         <details class="help">
           <summary>Formats acceptés</summary>
           <ul>
-            <li><b>Liste de publications d’un CV</b> (Word, PDF, page web) : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Comptez une à deux secondes par référence.</li>
+            <li><b>Liste de publications d’un CV</b> (Word, PDF, page web) : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Le tableau s’affiche tout de suite, puis se remplit pendant la recherche.</li>
             <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
             <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
             <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d’identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Seuls articles, ouvrages et chapitres sont repris.</li>
@@ -724,6 +726,11 @@
         <div id="dup-warn" class="status err" role="alert" hidden>
           <span>La liste des notices existantes n’a pas pu être lue : les doublons ne sont pas vérifiés.</span>
           <button type="button" class="btn-secondary" id="dup-retry">Relancer la vérification</button>
+        </div>
+        <div id="cv-search" class="cv-search" hidden>
+          <p id="cv-search-text" role="status" aria-live="polite"></p>
+          <progress id="cv-search-bar" value="0" max="1" aria-label="Publications recherchées"></progress>
+          <button type="button" class="btn-secondary" id="cv-skip">Passer la recherche</button>
         </div>
         <div class="row" style="margin:10px 0 0"><button type="button" class="btn-primary" id="cv-review" hidden>Relire</button><span id="read-status" class="status" role="status" aria-live="polite"></span></div>
         <div id="cv-skipped" class="cv-skipped" hidden></div>
@@ -786,6 +793,15 @@
           <details class="help"><summary>Publications absentes de HAL</summary><ul id="bilan-list"></ul></details>
           <div class="row"><button type="button" class="btn-secondary" id="bilan-dl">Télécharger pour X2HAL</button></div>
           <p class="hint" style="margin-top:10px">« Absente » veut dire que son titre n’a pas été trouvé dans HAL. Le fichier se dépose sur <a href="https://x2hal.inria.fr/" target="_blank" rel="noopener">X2HAL</a>, qui demandera le domaine et les mots-clés.</p>
+        </div>
+        <div class="bilan-cmp">
+          <h3>Dans Zotero, mais pas dans ce CV</h3>
+          <label><span>Ce CV est celui de</span><select id="bilan-who"><option value="">— Choisir —</option></select></label>
+          <p id="bilan-cmp" role="status" aria-live="polite"></p>
+          <div id="bilan-miss" hidden>
+            <details class="help"><summary>Voir la liste</summary><ul id="bilan-miss-list"></ul></details>
+            <p class="hint">À vérifier : un homonyme, une notice mal attribuée, ou un CV qui n’est pas à jour.</p>
+          </div>
         </div>
       </div>
     </section>

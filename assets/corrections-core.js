@@ -97,13 +97,14 @@
     return BASE + new URLSearchParams({ 'query.bibliographic': (job.it.title + ' ' + (yearOf(job.it) || '')).slice(0, 300), 'query.author': a.lastName || a.name || '', rows: '5', select: SELECT });
   }
   // Crossref accepte une recherche à la fois et une par seconde : requêtes l'une après l'autre, espacées.
-  // o.stop() : vrai si l'utilisateur renonce → [ liste de notices | null (sans réponse) ] dans l'ordre des demandes
+  // o.stop() : vrai si l'utilisateur renonce ; o.got(liste, n) : appelé à chaque réponse → [ liste de notices | null (sans réponse) ] dans l'ordre des demandes
   async function run(jobs, onStep, o) {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), gap = o && o.gap != null ? o.gap : 1200, out = []; let down = 0;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), gap = o && o.gap != null ? o.gap : 1200, out = []; let down = 0, last = 0;
     for (let n = 0; n < jobs.length; n++) {
       if (o && o.stop && o.stop()) break;
       if (onStep) onStep(n, jobs.length);
-      if (n) await wait(gap);
+      if (n) await wait(Math.max(0, gap - (Date.now() - last)));      // une par seconde, comptée de départ à départ
+      last = Date.now();
       let list = null;
       for (let t = 0; t < 2 && !list; t++) {
         try {
@@ -111,12 +112,12 @@
           if (r.ok) list = (((await r.json()).message || {}).items || []).map(record);
           else if (r.status !== 429 && r.status < 500) break;
         } catch (_) { /* réseau : un second essai */ }
-        if (!list && !t) await wait(gap * 4);
+        if (!list && !t) { await wait(gap * 4); last = Date.now(); }
       }
-      out.push(list); down = list ? 0 : down + 1;
+      out.push(list); if (o && o.got) o.got(list, n); down = list ? 0 : down + 1;
       if (down >= 3) break;                            // service indisponible : on n'insiste pas
     }
-    while (out.length < jobs.length) out.push(null);
+    while (out.length < jobs.length) { out.push(null); if (o && o.got) o.got(null, out.length - 1); }
     return out;
   }
   // → { recs: Map(clé → notice concordante), found: Set(clés dont le DOI est une trouvaille), mismatch, failed }
@@ -139,16 +140,20 @@
 
   // ── Publications lues dans un CV (page Import) ──
   // items : [{ key, itemType, title, date, doi, publicationTitle, creators }] → { recs: Map(clé → notice), close: Map(clé → notices proches), mismatch: Set(clés dont le DOI mène ailleurs), failed: Set(clés sans réponse) }
+  // o.each(clé) : appelé dès que le résultat d'une publication est connu
   async function identify(items, onStep, o) {
     const jobs = [], recs = new Map(), close = new Map(), mismatch = new Set(), failed = new Set(), withDoi = items.filter((it) => CC.doiClean(it.doi) && !/[,\s]/.test(CC.doiClean(it.doi)));
     for (let i = 0; i < withDoi.length; i += 20) { const part = withDoi.slice(i, i + 20); jobs.push({ part, dois: [...new Set(part.map((it) => CC.doiClean(it.doi).toLowerCase()))] }); }
     items.filter((it) => !CC.doiClean(it.doi) && KINDS[it.itemType] && words(it.title).length && (it.creators || []).some(isAuthor)).forEach((it) => jobs.push({ it }));
-    (await run(jobs, onStep, o)).forEach((list, n) => {
+    const got = (list, n) => {
       const j = jobs[n]; if (!list) { (j.part || [j.it]).forEach((it) => failed.add(it.key)); return; }
       if (j.it) { const r = pick(j.it, list); if (r) recs.set(j.it.key, r); else close.set(j.it.key, near(j.it, list)); return; }
       const by = new Map(list.map((r) => [r.doi.toLowerCase(), r]));
       j.part.forEach((it) => { const r = by.get(CC.doiClean(it.doi).toLowerCase()); if (r) { if (sameTitle(it.title, r)) recs.set(it.key, r); else mismatch.add(it.key); } });
-    });
+    };
+    const asked = new Set(jobs.flatMap((j) => (j.part || [j.it]).map((it) => it.key)));
+    await run(jobs, onStep, { ...o, got: (list, n) => { got(list, n); if (o && o.each) (jobs[n].part || [jobs[n].it]).forEach((it) => o.each(it.key, { recs, close, mismatch, failed })); } });
+    if (o && o.each) items.filter((it) => !asked.has(it.key)).forEach((it) => o.each(it.key, { recs, close, mismatch, failed }));      // rien à demander (sans auteur, par exemple)
     return { recs, close, mismatch, failed };
   }
 
@@ -198,18 +203,20 @@
   }
   // → { recs, close, failed } comme identify(). Sans clé, OpenAlex offre un petit nombre de recherches par jour et par adresse IP : au premier refus, on s'arrête.
   async function openalex(items, onStep, o) {
-    const recs = new Map(), close = new Map(), failed = new Set(); let off = false;
-    for (let i = 0; i < items.length; i += 3) {
-      const part = items.slice(i, i + 3);
-      if (off || (o && o.stop && o.stop())) { part.forEach((it) => failed.add(it.key)); continue; }
+    const recs = new Map(), close = new Map(), failed = new Set(), quota = (o && o.quota) || {};      // quota.off : refus déjà reçu, partagé entre deux appels
+    const tell = (it) => { if (o && o.each) o.each(it.key, { recs, close, failed }); };
+    for (let i = 0; i < items.length; i += 5) {
+      const part = items.slice(i, i + 5);
+      if (quota.off || (o && o.stop && o.stop())) { part.forEach((it) => { failed.add(it.key); tell(it); }); continue; }
       if (onStep) onStep(i, items.length);
       await Promise.all(part.map(async (it) => {
         try {
           const r = await fetch(openalexUrl(it), { signal: AbortSignal.timeout(12000) });
-          if (!r.ok) { off = off || [401, 403, 409, 429].includes(r.status); throw new Error('openalex ' + r.status); }
+          if (!r.ok) { quota.off = quota.off || [401, 403, 409, 429].includes(r.status); throw new Error('openalex ' + r.status); }
           const list = ((await r.json()).results || []).map(fromOpenalex).filter(Boolean), s = sure(it, list);
           if (s) recs.set(it.key, s); else close.set(it.key, near(it, list));
         } catch (_) { failed.add(it.key); }
+        tell(it);
       }));
     }
     return { recs, close, failed };
@@ -217,6 +224,28 @@
   // Livre renvoyé par la fonction « livres » (BnF, Sudoc) → même forme que record()
   const fromBook = (b) => ({ source: b.source, doi: '', type: 'book', titles: [b.title, b.sub && b.title + ' : ' + b.sub].filter(Boolean), title: [b.title, b.sub].filter(Boolean).join(' : '), years: [b.year].filter(Boolean), journal: '', publisher: b.publisher || '', place: b.place || '', edition: b.edition || '', issn: '', isbn: b.isbn || '',
     volume: '', issue: '', pages: '', url: b.url || '', authors: (b.authors || []).map((a) => ({ given: a.given || '', family: a.family || '' })).filter((a) => a.family) });
+
+  // ── Communications d'un même colloque ──
+  const CONF_STOP = new Set('conference conferences colloque colloques congres journee journees etude etudes recherche symposium workshop seminaire rencontres annual annuel annuelle meeting international internationale internationaux internationales national nationale of the for and on in at de des du la le les et sur en au aux edition actes proceedings'.split(' '));
+  const confWords = (n) => words(n).filter((w) => w.length > 1 && !/^\d+(?:e|er|re|eme|ieme|st|nd|rd|th)?$/.test(w) && !/^[ivxl]+(?:e|eme|ieme)?$/.test(w) && !CONF_STOP.has(w));
+  // Même manifestation : même année, et mêmes mots une fois retirés « colloque », « annuel », « 31e »… (ou au moins deux mots, tous repris dans l'autre nom)
+  function sameConf(a, b) {
+    if (!a.year || a.year !== b.year || !norm(a.name) || !norm(b.name)) return false;
+    if (norm(a.name) === norm(b.name)) return true;
+    const x = [...new Set(confWords(a.name))], y = [...new Set(confWords(b.name))], [s, l] = x.length <= y.length ? [x, y] : [y, x];
+    return s.length > 0 && s.every((w) => l.includes(w)) && (s.length === l.length || s.length >= 2);
+  }
+  // t : { name, year, city, country, countryName, startDate, endDate, audience, peer, proceedings } ; others : même forme.
+  // → champs vides de t que les autres notices de la même manifestation remplissent, si elles sont toutes d'accord
+  function fromSameConf(t, others) {
+    const src = others.filter((o) => sameConf(t, o)), out = {};
+    const only = (l, key) => { const m = new Map(l.filter((o) => o[key]).map((o) => [norm(o[key]), o])); return m.size === 1 ? [...m.values()][0] : null; };
+    const place = src.filter((o) => o.city && o.country && (!t.city || norm(o.city) === norm(t.city)));
+    if (!t.country && place.length) { const c = only(place, 'city'); if (c && only(place, 'country')) { if (!t.city) out.city = c.city; out.country = c.country; out.countryName = c.countryName; } }
+    else if (!t.city && t.country) { const c = only(place.filter((o) => o.country === t.country), 'city'); if (c) out.city = c.city; }
+    ['startDate', 'endDate', 'audience', 'peer', 'proceedings'].forEach((f) => { if (t[f]) return; const o = only(src, f); if (o) out[f] = o[f]; });
+    return out;
+  }
 
   // ── Compléter une notice déjà dans Zotero avec la ligne importée ──
   function isbnOk(v) {
@@ -259,7 +288,7 @@
     return added;
   }
 
-  const api = { abbreviated, expand, givenOf, firstNames, record, sameTitle, sameWork, pick, biblio, plan, urlOf, crossref, identify, enrich, closeness, near, sure, lead, fromOpenalex, openalexUrl, openalex, fromBook, isbnOk, complement };
+  const api = { abbreviated, expand, givenOf, firstNames, record, sameTitle, sameWork, pick, biblio, plan, urlOf, crossref, identify, enrich, closeness, near, sure, lead, fromOpenalex, openalexUrl, openalex, fromBook, isbnOk, complement, sameConf, fromSameConf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CorrectionsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

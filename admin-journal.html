@@ -206,6 +206,23 @@
         </div>
         <div class="pager"><span class="muted" id="pageInfo" aria-live="polite">—</span><button type="button" class="ghost" id="more" hidden>Afficher les suivantes</button></div>
       </div>
+
+      <section class="controls-block" id="bad" aria-labelledby="h-bad" style="margin-top:28px">
+        <h2 id="h-bad" style="padding:18px 18px 0">Lignes de CV mal lues</h2>
+        <p class="muted" style="padding:6px 18px 0">Signalées depuis la page Import avec « Mal lue ? ». Copiez-les pour les transmettre à la personne qui améliore la lecture, puis effacez-les.</p>
+        <div class="filters">
+          <button type="button" class="primary" id="badCopy" disabled>Tout copier</button>
+          <button type="button" class="ghost" id="badDel" disabled>Tout effacer</button>
+        </div>
+        <div class="progress" id="badInfo" role="status" aria-live="polite">—</div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr">Lignes de CV signalées, des plus récentes aux plus anciennes</caption>
+            <thead><tr><th scope="col" style="width:150px">Date et heure</th><th scope="col">Ligne du CV</th><th scope="col" style="width:38%">Ce qui a été corrigé</th><th scope="col" style="width:110px">Effacer</th></tr></thead>
+            <tbody id="badRows"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </main>
   <footer class="site-footer">
@@ -257,8 +274,8 @@
       e.status = status; return e;
     }
     const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
-    async function api(url){
-      let r; try { r = await authedFetch(url); } catch (e) { throw networkError(); }
+    async function api(url, body){
+      let r; try { r = await authedFetch(url, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) } : {}); } catch (e) { throw networkError(); }
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw failure(r.status, data);
       return data;
@@ -321,6 +338,34 @@
       finally { BUSY = false; $('csv').disabled = false; }
     }
 
+    // ── Lignes de CV mal lues ──
+    const BAD = '/.netlify/functions/admin-lectures';
+    const FIELD = { pubType:'Type', title:'Titre', authors:'Auteurs', publication:'Revue', bookTitle:'Ouvrage', conferenceName:'Conférence', date:'Année', articleVolume:'Volume', articleIssue:'Numéro', articlePages:'Pages', pages:'Pages', publisher:'Éditeur', city:'Ville', country:'Pays', startDate:'Début', audience:'Public', peer:'Comité', invited:'Invitée', proceedings:'Actes', doi:'DOI' };
+    let LINES = [];
+    // champs qui diffèrent entre la lecture et la correction → [nom, lu, corrigé]
+    const diff = (x) => { const a = x.read || {}, b = x.fixed || {}; return Object.keys(FIELD).filter(f => (a[f] || '') !== (b[f] || '')).map(f => [FIELD[f], a[f] || '', b[f] || '']); };
+    function renderBad(){
+      $('badRows').innerHTML = LINES.length ? LINES.map(x => { const d = diff(x); return `<tr>
+        <td class="when" data-label="Date et heure">${escapeHtml(fmtDate(x.at))}</td>
+        <td data-label="Ligne du CV">${escapeHtml(x.line)}</td>
+        <td data-label="Ce qui a été corrigé">${d.length ? '<ul style="margin:0 0 0 16px">' + d.map(([n, a, b]) => `<li><b>${n}</b> : ${escapeHtml(a || 'vide')} → ${escapeHtml(b || 'vide')}</li>`).join('') + '</ul>' : '<span class="muted">Rien : signalée sans correction.</span>'}</td>
+        <td data-label="Effacer"><button type="button" class="ghost" data-del="${escapeHtml(x.id)}" aria-label="Effacer la ligne : ${escapeHtml(x.line.slice(0, 60))}">Effacer</button></td></tr>`; }).join('')
+        : '<tr><td colspan="4" class="muted">Aucune ligne signalée.</td></tr>';
+      $('badInfo').textContent = LINES.length + ' ligne(s) signalée(s)'; $('badCopy').disabled = $('badDel').disabled = !LINES.length;
+    }
+    async function loadBad(){ try { LINES = (await api(BAD)).items || []; renderBad(); } catch (e) { console.error(e); $('badInfo').textContent = 'Liste indisponible pour le moment.'; } }
+    async function delBad(ids){
+      try { await api(BAD, { action:'delete', ids }); LINES = LINES.filter(x => !ids.includes(x.id)); renderBad(); $('badInfo').textContent = 'Effacé. ' + $('badInfo').textContent; } catch (e) { problem(e); }
+    }
+    $('badRows').addEventListener('click', e => { const id = e.target.dataset && e.target.dataset.del; if (id) delBad([id]).then(() => $('h-bad').scrollIntoView({ block:'nearest' })); });
+    $('badDel').addEventListener('click', () => { if (window.confirm(`Effacer ${LINES.length} ligne(s) signalée(s) ? Copiez-les d’abord si vous voulez les transmettre.`)) delBad(LINES.map(x => x.id)); });
+    $('badCopy').addEventListener('click', async () => {
+      const say = o => Object.entries(FIELD).filter(([f]) => o && o[f]).map(([f, n]) => n + ' = ' + o[f]).join(' ; ') || '(rien)';
+      const text = LINES.map((x, i) => `${i + 1}. LIGNE : ${x.line}\n   LU : ${say(x.read)}\n   CORRIGÉ : ${say(x.fixed)}`).join('\n\n');
+      try { await navigator.clipboard.writeText(text); $('badInfo').textContent = LINES.length + ' ligne(s) copiée(s).'; }
+      catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand && document.execCommand('copy'); t.remove(); $('badInfo').textContent = ok ? LINES.length + ' ligne(s) copiée(s).' : 'Copie refusée par le navigateur.'; }
+    });
+
     $('apply').addEventListener('click', () => load(true));
     $('more').addEventListener('click', () => load(false));
     $('csv').addEventListener('click', exportCsv);
@@ -329,9 +374,9 @@
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
 
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(true); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
-      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(true); });
-      window.netlifyIdentity.on('logout', () => { showAuthUI(null); ROWS = []; NEXT = null; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) { load(true); loadBad(); } else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(true); loadBad(); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); ROWS = []; NEXT = null; LINES = []; $('badRows').innerHTML = ''; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
       setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');

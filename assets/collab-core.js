@@ -45,9 +45,13 @@
 
   // « JP » → « J P » : initiales collées en majuscules, essayées seulement si la lecture normale ne donne rien
   const splitInitials = (v) => String(v || '').replace(/(^|\s)(\p{Lu}{2,3})(?=\s|$)/gu, (m, a, b) => a + [...b].join(' '));
+  // « J.-Ph. », « Th. » : abréviations de plusieurs lettres, lues comme des initiales si chacune est bien le début d'un mot du nom
+  const SHORT = /\p{Lu}\p{Ll}{1,2}\./gu;
   function creatorScore(T, c) {
     const base = scoreAsWritten(T, c);
     if (base) return base;
+    const cut = c.lastName && String(c.firstName || '').match(SHORT);
+    if (cut && cut.every((a) => T.some((w) => w.startsWith(norm(a))))) { const sc = scoreAsWritten(T, { lastName: c.lastName, firstName: c.firstName.replace(SHORT, (a) => a[0] + '.') }); if (sc) return sc; }
     const alt = (c.lastName && c.firstName) ? { lastName: c.lastName, firstName: splitInitials(c.firstName) }
       : { name: /\p{Ll}/u.test(sigName(c)) ? splitInitials(sigName(c)) : '' };     // nom tout en majuscules : on ne devine pas
     if ((alt.firstName || alt.name || '') === (c.lastName && c.firstName ? c.firstName : sigName(c))) return 0;

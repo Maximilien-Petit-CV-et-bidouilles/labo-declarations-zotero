@@ -73,3 +73,10 @@ test("liens cachés d'un collage : DOI et HAL seulement, ajoutés à la bonne li
   assert.equal(r.added, 2); assert.equal(r.text.split("\n")[0], plain.split("\n")[0] + " https://doi.org/10.1000/a https://hal.science/hal-01234567"); assert.equal(r.text.split("\n")[3], plain.split("\n")[3]);
   const p = C.parse(r.text, known).pubs[0].item; assert.deepEqual([p.doi, p.halId, p.articlePages], ["10.1000/a", "hal-01234567", "2-9"]);
 });
+
+test("une référence terminée par un lien ou sans point final n'avale pas la suivante ; une ligne vraiment coupée reste recollée", () => {
+  const A = "Durand M. (2018). Un article avec un DOI juste. Revue A, 12(3), 4-9.", B = "Martin P. (2015). Un article introuvable partout. Revue B, 1(2), 4-9.", n = (t) => C.parse(t, () => false).pubs.map((p) => p.item.title);
+  assert.equal(n(A + " https://doi.org/10.1000/juste\n" + B).length, 2); assert.equal(n("Durand M. (2018). Un article sans numéro. Revue des organisations\n" + B).length, 2);
+  assert.equal(n("Durand M., Leroy A.,\n" + B).length, 1); assert.deepEqual(n("Durand M. (2019), « Un chapitre en deux lignes », in\nMartin P. (dir.), Un ouvrage, Dunod, 2019, pp. 12-30."), ["Un chapitre en deux lignes"]);
+  assert.deepEqual(n("Durand M. (2020), « Relire les travaux de\nPaul Martin, 1963 à nos jours », Revue A, 3(1), 4-9."), ["Relire les travaux de Paul Martin, 1963 à nos jours"]);
+});

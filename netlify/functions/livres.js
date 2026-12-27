@@ -42,13 +42,13 @@ function parse(xml, source) {
 }
 
 // Une source qui ne répond pas n'est plus interrogée pendant dix minutes : le visiteur n'attend pas pour rien à chaque paquet
-const quiet = {}, REST = 10 * 60 * 1000;
+const quiet = {}, REST = 10 * 60 * 1000, WAIT = { BnF: 6000, Sudoc: 3000 };
 async function ask(source, t, a) {
   if (Date.now() - (quiet[source] || 0) < REST) throw new Error(source + " : au repos");
   try { return await query(source, t, a); } catch (e) { quiet[source] = Date.now(); throw e; }
 }
 async function query(source, t, a) {
-  const r = await fetch(SOURCES[source](t, a), { headers: { Accept: "application/xml, text/xml", "User-Agent": HINT }, signal: AbortSignal.timeout(6000) });
+  const r = await fetch(SOURCES[source](t, a), { headers: { Accept: "application/xml, text/xml", "User-Agent": HINT }, signal: AbortSignal.timeout(WAIT[source]) });
   if (!r.ok) throw new Error(source + " " + r.status);
   return parse(await r.text(), source);
 }

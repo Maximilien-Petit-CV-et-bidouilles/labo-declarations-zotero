@@ -230,12 +230,15 @@
   }
 
   // Lignes du texte ; une référence coupée par le copier-coller d'un PDF est recollée si elle s'arrête en plein milieu
+  // Une ligne coupée est recollée à la suivante, sauf si celle-ci commence une autre référence : auteurs et année, alors que la précédente a déjà les siens
+  const HANGING = /(?:[,;:&(«“/-]|(?:^|\s)(?:in|dans|et|and|avec|with|de|du|des|la|le|les|of|the|à|aux?|sur|pour|par|dir\.?|eds?\.?))$/iu, BULLET = /^(?:[•●▪*–—-]|\[\d+\]|\d+[.)])\s*/;
   function lines(text) {
+    const dated = new RegExp(`\\b${YEAR}\\b`), other = (prev, s) => dated.test(prev) && !HANGING.test(prev) && dated.test(s) && readAuthors(s.replace(BULLET, '')).authors.length > 0;
     const out = []; let open = false;
     String(text || '').replace(/\r\n?/g, '\n').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/\u00ad/g, '').split('\n').forEach((l) => {
       const s = l.replace(/\s+/g, ' ').trim(); if (!s) { open = false; return; }
-      if (open && out.length && !/[.)»”\d]$/.test(out[out.length - 1]) && !/^(?:[•●▪*–—-]|\[\d|\d{1,3}[.)])\s/.test(s)) out[out.length - 1] += (/\p{Ll}-$/u.test(out[out.length - 1]) ? '' : ' ') + s;
-      else { out.push(s); open = readAuthors(s.replace(/^(?:[•●▪*–—-]|\[\d+\]|\d+[.)])\s*/, '')).authors.length > 0; }
+      if (open && out.length && !/[.)»”\d]$/.test(out[out.length - 1]) && !/^(?:[•●▪*–—-]|\[\d|\d{1,3}[.)])\s/.test(s) && !other(out[out.length - 1], s)) out[out.length - 1] += (/\p{Ll}-$/u.test(out[out.length - 1]) ? '' : ' ') + s;
+      else { out.push(s); open = readAuthors(s.replace(BULLET, '')).authors.length > 0; }
     });
     return out;
   }

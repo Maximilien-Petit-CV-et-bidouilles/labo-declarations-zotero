@@ -73,3 +73,10 @@ test("creatorLabel : nom et prénom, nom seul, champ unique (organisation)", () 
   assert.equal(CC.creatorLabel({ name: "Médecins Sans Frontières" }), "Médecins Sans Frontières");
   assert.equal(CC.creatorLabel(null), "");
 });
+
+test("abréviations de plusieurs lettres (« J.-Ph. », « Th. ») : reconnues si elles commencent bien le prénom", () => {
+  const { creatorMatcher } = require("../assets/collab-core.js"), who = (list, f, l) => creatorMatcher(list.map((nom) => ({ nom })))({ firstName: f, lastName: l });
+  assert.equal(who(["Jean-Philippe Durand", "Alice Martin"], "J.-Ph.", "Durand"), 0); assert.equal(who(["Thierry Martin"], "Th.", "Martin"), 0);
+  assert.equal(who(["Jean-Pierre Durand"], "J.-Ph.", "Durand"), -1); assert.equal(who(["Thomas Martin", "Thierry Martin"], "Th.", "Martin"), -1); assert.equal(who(["Thierry Martin"], "Ch.", "Martin"), -1);
+  assert.equal(who(["Jean-Philippe Durand", "Jean-Pierre Durand"], "J.-Ph.", "Durand"), 0);
+});
