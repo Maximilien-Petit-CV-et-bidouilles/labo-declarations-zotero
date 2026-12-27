@@ -1439,7 +1439,7 @@
         return { ...it, year: y || '', creatorsText: it.creatorsText || joinCreators(it.creators || []) };
       }).map(it => {
         const axes = it.flags?.axes !== 'none' ? it.flags?.axes : '';
-        it.ddrs = DDRS_M.match(it.title);
+        it.ddrs = DDRS.forItem(DDRS_M, it);
         it.dd = DDRS.state((it.flags || {}).ddrs, it.ddrs);
         it.axs = AXES.state(it.flags, AX_M.match(it.title));
         it.hay = norm([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,

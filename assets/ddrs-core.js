@@ -14,11 +14,14 @@
     'responsabilite societale', 'responsabilite sociale', 'responsabilite environnementale', 'rse', 'rso', 'ddrs', 'dd rs', 'dd rso',
     'transition ecologique', 'transition energetique', 'transition socio ecologique', 'transition juste', 'ecologi*', 'environnement*',
     'climat', 'climatique*', 'carbone', 'decarbonation', 'neutralite carbone', 'biodiversite', 'economie circulaire', 'decroissance',
-    'economie sociale et solidaire', 'greenwashing', 'ecoblanchiment', 'eco conception', 'ecoconception', 'eco responsable*',
+    'economie sociale et solidaire', 'greenwashing', 'ecoblanchiment', 'eco conception', 'ecoconception', 'eco responsable*', 'ecoresponsable*', 'eco fatigue', 'ecofatigue', 'rsu', 'lobbying responsable', 'gaspillage alimentaire',
+    'entreprise* sociale*', 'but non lucratif', 'ethique*', 'lanceur* d alerte',
     'energie* renouvelable*', 'empreinte ecologique', 'empreinte carbone', 'commerce equitable', 'consommation responsable', 'achats responsables',
     'investissement responsable', 'investissement socialement responsable', 'finance durable', 'finance verte', 'finance solidaire',
     'reporting extra financier', 'performance extra financiere', 'esg', 'objectifs de developpement durable',
-    'diversite', 'inclusion', 'inclusif*', 'egalite professionnelle', 'egalite femmes hommes', 'handicap',
+    // « diversite » seul est trop large (diversité d'approches…) : on exige un contexte d'inclusion ou de management
+    'gestion de la diversite', 'management de la diversite', 'diversite et inclusion', 'diversite de genre',
+    'inclusion', 'inclusif*', 'egalite professionnelle', 'egalite femmes hommes', 'handicap',
     'ethique des affaires', 'entreprise a mission', 'societe a mission', 'raison d etre', 'impact social', 'impact societal'
   ];
   const TERMS_EN = [
@@ -28,7 +31,8 @@
     'green marketing', 'green finance', 'green bond*', 'green economy', 'green innovation', 'green supply chain', 'green hrm', 'green transition',
     'eco friendly', 'eco design', 'renewable energy', 'just transition', 'fair trade', 'triple bottom line', 'responsible investment', 'responsible management',
     'responsible consumption', 'responsible innovation', 'socially responsible', 'esg', 'sdg', 'sdgs', 'sustainable development goals',
-    'diversity', 'inclusion', 'inclusive', 'gender equality', 'disability', 'social impact', 'societal impact', 'purpose driven', 'benefit corporation', 'social enterprise'
+    'diversity management', 'diversity and inclusion', 'gender diversity', 'inclusion', 'inclusive',
+    'corporate responsibility', 'responsible lobbying', 'food waste', 'non profit', 'nonprofit', 'not for profit', 'ethic*', 'whistleblow*', 'gender equality', 'disability', 'social impact', 'societal impact', 'purpose driven', 'benefit corporation', 'social enterprise'
   ];
   const EXCLUSIONS = [
     'avantage* concurrentiel* durable*', 'durabilite de l avantage concurrentiel', 'durabilite des avantages concurrentiels',
@@ -78,6 +82,13 @@
     return { on: hit, manual: false, kind: hit ? 'suggested' : 'none' };
   }
 
-  const api = { build, norm, state, TERMS_FR, TERMS_EN, EXCLUSIONS };
+  // Mots repérés pour une notice : le titre ; pour un chapitre sans résultat, le titre de l'ouvrage (le mot est alors suivi de « (ouvrage) »).
+  function forItem(builder, it) {
+    const w = builder.match((it && it.title) || '');
+    if (w.length || !it || it.itemType !== 'bookSection') return w;
+    return builder.match(it.bookTitle || '').map((x) => x + ' (ouvrage)');
+  }
+
+  const api = { build, norm, state, forItem, TERMS_FR, TERMS_EN, EXCLUSIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DDRS = api;
 })(typeof self !== 'undefined' ? self : this);

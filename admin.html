@@ -412,7 +412,7 @@
 
     const DDRS_M = DDRS.build();
     function ddrsOf(it){
-      if (!it.ddrsM) it.ddrsM = DDRS_M.match(it.title);
+      if (!it.ddrsM) it.ddrsM = DDRS.forItem(DDRS_M, it);
       return Object.assign({ words: it.ddrsM }, DDRS.state((it.flags || {}).ddrs, it.ddrsM));
     }
     const AX_M = AXES.build();
