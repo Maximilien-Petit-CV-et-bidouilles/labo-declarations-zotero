@@ -410,7 +410,7 @@
         const norm = EDIT >= 0 ? r.list[EDIT] : r.list[r.list.length - 1];
         const warn = collisions(norm);
         if (warn.length && !$('edWarns').dataset.ok) {
-          $('edWarns').innerHTML = '<strong>Attention, risque de confusion de signatures.</strong> Une signature abrégée (par exemple « K. Nom ») pourrait correspondre aussi à : ' + warn.map(escapeHtml).join(', ') + '. Dans ce cas, la signature n’est attribuée à personne (et signalée dans Contrôle). Cliquez de nouveau sur « Valider la fiche » pour confirmer.';
+          $('edWarns').innerHTML = '<strong>Attention, risque de confusion de signatures.</strong> Une signature abrégée (par exemple « K. Nom ») pourrait correspondre aussi à : ' + warn.map(escapeHtml).join(', ') + '. Dans ce cas, la signature n’est attribuée à personne (et signalée dans Collaborations). Cliquez de nouveau sur « Valider la fiche » pour confirmer.';
           $('edWarns').hidden = false; $('edWarns').dataset.ok = '1'; return;
         }
         delete $('edWarns').dataset.ok; DRAFT = r.list; closeEditor($('add')); render();
