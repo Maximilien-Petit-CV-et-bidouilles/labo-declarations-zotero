@@ -21,7 +21,7 @@
   };
 
   // Rapport entre distance réelle du trajet et distance à vol d'oiseau (hypothèses)
-  const DETOUR = { avion: 1.05, train: 1.2, voiture: 1.3, commun: 1.3 };
+  const DETOUR = { avion: 1.05, train: 1.2, voiture: 1.2, commun: 1.2 };
 
   const MODES = {
     avion: 'Avion',
