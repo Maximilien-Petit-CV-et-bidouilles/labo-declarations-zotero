@@ -186,7 +186,7 @@
     const C = window.CollabCore, L = typeof CHERCHEURS !== "undefined" ? CHERCHEURS : null, found = new Set();
     if (C && L) { const m = C.matcher(L); items.forEach((it) => m(it).forEach((i) => found.add(L[i].nom))); }
     const list = [...found].sort((a, b) => a.localeCompare(b, "fr"));
-    return `<p>Le fichier ne peut pas porter l’affiliation : elle se règle dans X2HAL, à l’étape «\u00a0Générer les affiliations\u00a0». Pour chaque auteur du laboratoire, gardez une seule structure, le <b>LAREQUOI</b> d’AuréHAL, et supprimez les autres propositions.</p>`
+    return `<p>Le fichier ne peut pas porter l’affiliation : elle se règle dans X2HAL, à l’étape «\u00a0Générer les affiliations\u00a0». Pour chaque auteur du laboratoire, gardez une seule structure, le <b>LAREQUOI</b> (n°\u00a0<b>442419</b> dans AuréHAL), et supprimez les autres propositions.</p>`
       + (list.length ? `<p>Auteurs du laboratoire dans ce lot (${list.length})\u00a0:</p><ul>${list.map((x) => `<li>${html(x)}</li>`).join("")}</ul>` : "")
       + `<p class="muted">Un coauteur extérieur ne doit pas être rattaché au LAREQUOI.</p>`;
   }

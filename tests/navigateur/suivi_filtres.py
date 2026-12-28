@@ -74,7 +74,7 @@ with sync_playwright() as p:
     q=page(); q.click('#x2hal'); q.wait_for_timeout(200); f=q.inner_text('#x2fix').replace('\u00a0',' '); chk('X2HAL : notices à corriger','Noms d’auteurs à vérifier : 29 notices' in f and 'sans ville ni pays (obligatoire) : 1 notice' in f and 'exportée en français : 30 notices' in f,f)
     q.click('#x2fix [data-k=names] summary'); chk('X2HAL : lien vers la notice Zotero',q.get_attribute('#x2fix [data-k=names] a:has-text("%s")'%W(40),'href').endswith('/K0040') and 'nom mal coupé' in q.inner_text('#x2fix [data-k=names]'))
     q.select_option('#x2peer','yes'); q.select_option('#x2aud','international'); q.wait_for_timeout(100); chk('X2HAL : une liste ouverte le reste',q.evaluate("document.querySelector('#x2fix [data-k=names]').open"))
-    q.click('#x2dlg summary:has-text("Affiliations")'); a=q.inner_text('#x2aff'); chk('X2HAL : affiliations, auteurs du laboratoire','LAREQUOI' in a and 'Adrien Passant' in a and 'Fictif' not in a and 'extérieur' in a,a)
+    q.click('#x2dlg summary:has-text("Affiliations")'); a=q.inner_text('#x2aff'); chk('X2HAL : affiliations, auteurs du laboratoire','LAREQUOI' in a and '442419' in a and 'Adrien Passant' in a and 'Fictif' not in a and 'extérieur' in a,a)
     q.screenshot(path=OUT+'x2hal.png'); q.add_script_tag(content=AXE); v=q.evaluate("axe.run('#x2dlg',{runOnly:['wcag2a','wcag2aa']})")['violations']; chk('X2HAL : axe',not v,[x['id'] for x in v])
     q.select_option('#x2split','one'); 
     with q.expect_download() as d: q.click('#x2go')
