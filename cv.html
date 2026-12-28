@@ -599,6 +599,9 @@
     .pub-sel { list-style: none; border: 1px solid var(--rule); background: var(--page); max-height: 460px; overflow: auto; margin-top: 8px; }
     .pub-sel[hidden] { display: none; }
     .pub-sel li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border-bottom: 1px solid var(--rule); font-size: .88rem; }
+    .pub-sel li button { margin-left: auto; flex: none; font: inherit; font-size: .8rem; font-weight: 600; padding: 5px 10px; border: 1px solid var(--rule-dark); background: var(--page); color: var(--ink); border-radius: 2px; cursor: pointer; }
+    .pub-sel li button:hover { background: var(--accent-light); }
+    @media (max-width: 680px) { .pub-sel li { flex-wrap: wrap; } .pub-sel li label { flex: 1 1 calc(100% - 40px); min-width: 0; overflow-wrap: anywhere; } .pub-sel li button { margin-left: 30px; } }
     .pub-sel li.grp { font-weight: 700; background: var(--field-bg, #faf9f7); padding: 8px 14px; }
     .pub-sel li:last-child { border-bottom: none; }
     .pub-sel li.off label, .pub-sel li.off a { color: var(--muted); } .pub-sel li.off b { font-weight: 400; }
@@ -655,7 +658,7 @@
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Générer un CV</span></p>
       <h1>Générer un <em>CV</em></h1>
-      <p class="page-desc">Choisissez un chercheur : ses publications sont reprises de la base Zotero du laboratoire. Complétez les textes, décochez ce que vous ne voulez pas garder, puis imprimez en PDF ou exportez en Word. Vos textes sont enregistrés automatiquement dans ce navigateur. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc">Choisissez un chercheur : ses publications sont reprises de la base Zotero du laboratoire. Complétez les textes, décochez ce que vous ne voulez pas garder, puis imprimez en PDF ou exportez en Word. Vos textes sont enregistrés automatiquement dans ce navigateur, séparément pour chaque personne. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
     </div>
 
@@ -678,6 +681,9 @@
           <label><span>Langue du CV</span>
             <select id="lang"><option value="fr">Français</option><option value="en">Anglais</option></select>
           </label>
+          <label><span>Style des références</span>
+            <select id="refStyle"><option value="lab">Style du laboratoire</option><option value="apa">APA (7e édition)</option></select>
+          </label>
         </div>
         <div class="checks"><label><input type="checkbox" id="showIds" checked> Afficher les identifiants (ORCID, IdRef, HAL…)</label></div>
         <div class="checks"><label><input type="checkbox" id="oneName" checked> Écrire son nom toujours de la même façon dans les publications</label></div>
@@ -697,6 +703,7 @@
         <div class="tools">
           <button type="button" class="btn-secondary" id="txt-save">Enregistrer les textes dans un fichier</button>
           <button type="button" class="btn-secondary" id="txt-load">Charger un fichier de textes</button>
+          <button type="button" class="btn-secondary" id="txt-clear">Vider les textes</button>
           <input type="file" id="txt-file" class="txt-file" accept=".json,application/json" aria-label="Fichier de textes">
         </div>
         <p class="hint">Le fichier permet de retrouver vos textes sur un autre ordinateur ou navigateur.</p>
@@ -732,6 +739,7 @@
           <label><input type="checkbox" name="type" value="conferencePaper" checked> Communications</label>
           <label><input type="checkbox" id="withEditor"> Inclure les directions d’ouvrage (éditeur)</label>
         </fieldset>
+        <div class="checks"><label><input type="checkbox" id="merge" checked> Regrouper les traductions d’un même article</label></div>
         <div class="tools">
           <button type="button" class="btn-secondary" id="pub-all">Tout cocher</button>
           <button type="button" class="btn-secondary" id="pub-none">Tout décocher</button>
@@ -779,6 +787,7 @@
   <script src="/chercheurs.js"></script>
   <script src="/assets/collab-core.js"></script>
   <script src="/assets/theses-core.js"></script>
+  <script src="/controle-qualite.js"></script>
   <script src="/assets/cv.js"></script>
   <script src="/assets/site.js" defer></script>
 </body>
