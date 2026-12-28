@@ -8,9 +8,15 @@
   <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/fonts.css">
   <style>
-    :root { --bg: #f7f5f1; --page: #fff; --rule: #d9d2c8; --rule-dark: #7d7364; --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --ink: #2c2620; }
+    :root { --bg: #f7f5f1; --page: #fff; --rule: #d9d2c8; --rule-dark: #7d7364; --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --ink: #2c2620; --shadow: 0 2px 12px rgba(26,24,20,.07); }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 16px; line-height: 1.5; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    @media (max-width: 740px) { .topnav { padding: 0 12px; overflow-x: auto; } }
     .contact { background: var(--page); border: 1px solid var(--rule); border-left: 4px solid var(--accent); padding: 16px 20px; margin-bottom: 28px; }
     .ideas [aria-pressed=true], .choix [aria-pressed=true] { background: var(--accent) !important; color: #fff !important; }
     .contact h2 { font-size: 1.05rem; }
@@ -37,7 +43,7 @@
     .themes li { padding-left: 2px; margin-bottom: 3px; }
     .more { margin-top: auto; padding-top: 14px; font-size: .9rem; }
     .src { color: var(--muted); font-size: .9rem; margin-top: 28px; max-width: 70ch; }
-    @media print { .search, #count { display: none; } #list > li { break-inside: avoid; } }
+    @media print { .topnav, .search, #count { display: none; } #list > li { break-inside: avoid; } }
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/site.css">
@@ -45,8 +51,21 @@
 <body class="layout-wide tool">
   <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
-    <a class="brand" href="https://www.larequoi.uvsq.fr/"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
   </header>
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/theses.html"><span class="icon" aria-hidden="true">🎓</span> Thèses</a>
+    <a href="/presse.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">📰</span> Presse</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
 
   <main id="contenu" tabindex="-1">
     <div class="sh-head">
@@ -124,5 +143,6 @@
     FILTERS.forEach(b => b.addEventListener('click', () => { format = format === b.dataset.f ? '' : b.dataset.f; show(); }));
     show();
   </script>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>
