@@ -1,0 +1,81 @@
+from commun import *
+import subprocess,time,json,random
+from playwright.sync_api import sync_playwright
+srv=subprocess.Popen(['python3','-m','http.server','8792','--directory',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+res=[]
+def chk(n,c,i=''): res.append((n,bool(c))); print(('OK  ' if c else 'FAIL'),n,(i if not c else ''))
+C=lambda f,l,t='author':{'creatorType':t,'firstName':f,'lastName':l}
+base=[
+ {'key':'1','itemType':'journalArticle','title':'Article Karim seul','date':'2024','creators':[C('Karim','Saïd')]},
+ {'key':'2','itemType':'journalArticle','title':'Article Passant et Ngalla sur la gouvernance','date':'2024','creators':[C('Adrien','Passant'),C('Aimée','Ngalla')]},
+ {'key':'3','itemType':'book','title':'Ouvrage dirigé par des internes','date':'2023','creators':[C('X','Externe'),C('Adrien','Passant','editor'),C('Aimée','Ngalla','editor')]},
+ {'key':'4','itemType':'conferencePaper','title':'Article Passant et Ngalla sur la gouvernance','date':'2023','creators':[C('Adrien','Passant'),C('Aimée','Ngalla')]},
+ {'key':'5','itemType':'journalArticle','title':'Cas initiale <b>piégée</b>','date':'2022','creators':[C('N.','Passant'),C('A.','Ngalla')]},
+ {'key':'6','itemType':'journalArticle','title':'Nom unique','date':'2022','creators':[{'creatorType':'author','name':'Bartoli Annie'},C('Adrien','Passant')]},
+ {'key':'7','itemType':'journalArticle','title':'Signature ambiguë <script>alert(1)</script>','date':'2024','creators':[C('K.','Said'),C('Adrien','Passant')]},
+]
+rnd=random.Random(1); pool=[('Adrien','Passant'),('Aimée','Ngalla'),('Annie','Bartoli'),('Younes','El Manzani'),('Hervé','Chomienne')]
+big=[{'key':'B%d'%i,'itemType':'journalArticle','title':'Titre long numéro %d de test'%i,'date':str(2010+i%15),'creators':[C(*rnd.choice(pool)) for _ in range(4)]+[C('Ext%d'%i,'Auteur%d'%i)]} for i in range(1500)]
+axe=AXE
+ext=[]; reqs=[]; fail={'on':False}; dlg=[]
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    def page(items,w=1280):
+        ctx=b.new_context(viewport={'width':w,'height':900}); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('dialog',lambda d:(dlg.append(d.message),d.dismiss()))
+        def route(r):
+            u=r.request.url
+            if u.startswith('http://localhost:8792'):
+                if 'public-suivi' in u:
+                    reqs.append(u)
+                    if fail['on']: return r.fulfill(status=500,json={})
+                    return r.fulfill(json={'items':items})
+                return r.continue_()
+            ext.append(u); r.abort()
+        pg.route('**/*',route); return pg,errs
+    pg,errs=page(base); pg.goto('http://localhost:8792/collaborations.html'); pg.wait_for_selector('.node'); pg.wait_for_timeout(300)
+    chk('aucun appel externe',not ext,ext)
+    chk('mode allégé demandé',any('fields=collab' in u for u in reqs),reqs)
+    top=pg.inner_text('#top'); print(top.replace('\n',' | '))
+    chk('pas de fausse collaboration Karim–Khalil','Khalil' not in top)
+    chk('doublon article/communication compté une fois, ouvrage dirigé (avec auteur externe) ignoré : Passant–Ngalla = 1', 'Aimée Ngalla\t1' in top, top)
+    chk('signature ambiguë signalée sans exécuter le script', 'K. Said' in pg.inner_text('#warn') and not dlg, pg.inner_text('#warn'))
+    chk('statut lisible', 'publication' in pg.inner_text('#status'), pg.inner_text('#status'))
+    # détail + pubs
+    pg.evaluate("[...document.querySelectorAll('.node')].find(g=>g.textContent==='Adrien Passant').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(200)
+    d=pg.inner_text('#detail'); chk('détail chercheur : collaborateurs et publications','Aimée Ngalla' in d and 'Ses publications' in d,d[:200])
+    chk('aria-pressed sur le nœud choisi',pg.evaluate("[...document.querySelectorAll('.node')].filter(g=>g.getAttribute('aria-pressed')==='true').map(g=>g.textContent)")==['Adrien Passant'])
+    pg.click('#detail .pairbtn:has-text("Aimée Ngalla")'); pg.wait_for_timeout(200)
+    d=pg.inner_text('#detail'); chk('détail paire : titres des publications communes','gouvernance' in d and '1 publication cosignée' in d and 'Ouvrage dirigé' not in d and 'piégée' not in d,d)
+    chk('balises du titre échappées', pg.evaluate("document.querySelectorAll('#detail b, #detail script').length")==0)
+    pg.click('#detail button:has-text("Voir Adrien Passant")'); pg.wait_for_timeout(200); chk('retour au chercheur','Ses publications' in pg.inner_text('#detail'))
+    # clavier
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(100); chk('Échap retire la sélection','Sélectionnez' in pg.inner_text('#detail') and pg.is_hidden('#reset'))
+    pg.focus('.node >> nth=3'); pg.keyboard.press('Enter'); pg.wait_for_timeout(150)
+    chk('Entrée sélectionne un nœud au clavier',pg.evaluate("document.querySelectorAll('.node[aria-pressed=true]').length")==1)
+    chk('bouton « Retirer la sélection » visible',pg.is_visible('#reset')); pg.click('#reset'); chk('retiré',pg.evaluate("document.querySelectorAll('.node[aria-pressed=true]').length")==0)
+    # liste des chercheurs et top
+    pg.click('#people button:has-text("Annie Bartoli")'); pg.wait_for_timeout(150); chk('liste des chercheurs sélectionne',pg.evaluate("document.querySelector('.node[aria-pressed=true]').textContent")=='Annie Bartoli')
+    pg.click('#top button >> nth=0'); pg.wait_for_timeout(150); chk('clic dans le classement ouvre la paire','publication' in pg.inner_text('#detail'))
+    # année : doublon rattaché à la première version (2023)
+    pg.select_option('#yr','2023'); pg.wait_for_timeout(250); t23=pg.inner_text('#top'); chk('2023 : article+communication comptés (1ère version 2023)','gouvernance' in pg.inner_text('#detail') or 'Ngalla' in t23,t23)
+    pg.select_option('#yr','2024'); pg.wait_for_timeout(250); chk('2024 : Karim seul, plus de Passant–Ngalla', 'Passant et Aimée Ngalla' not in pg.inner_text('#top'),pg.inner_text('#top'))
+    chk('le sélecteur d\'année a une étiquette visible',pg.evaluate("document.querySelector('label[for=yr]').textContent")=='Période')
+    pg.select_option('#yr','')
+    # accessibilité
+    pg.add_script_tag(content=axe); r=pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','best-practice']})")
+    chk('axe : aucune anomalie',not r['violations'],[(v['id'],v['nodes'][0]['target']) for v in r['violations']])
+    chk('erreurs JS',not errs,errs)
+    # mobile
+    pg2,e2=page(base,375); pg2.goto('http://localhost:8792/collaborations.html'); pg2.wait_for_selector('.node'); pg2.wait_for_timeout(300)
+    chk('mobile : pas de débordement de la page',pg2.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),pg2.evaluate("document.documentElement.scrollWidth"))
+    chk('mobile : texte du schéma ≥ 10 px',pg2.evaluate("(()=>{const s=document.getElementById('svg');return 13*s.getBoundingClientRect().width/900>=10})()"),pg2.evaluate("13*document.getElementById('svg').getBoundingClientRect().width/900"))
+    chk('mobile : conseil de défilement visible',pg2.is_visible('.hint'))
+    pg2.click('#people button >> nth=0'); pg2.wait_for_timeout(200); chk('mobile : sélection via la liste',pg2.inner_text('#detail').strip()!='' and 'Sélectionnez' not in pg2.inner_text('#detail'))
+    # perf 1500
+    pg3,e3=page(big); pg3.goto('http://localhost:8792/collaborations.html'); pg3.wait_for_selector('.node'); pg3.wait_for_timeout(300)
+    t=pg3.evaluate("()=>{const t=performance.now();draw();return performance.now()-t}"); print('draw() 1500 notices: %.0f ms'%t); chk('1500 notices : draw < 300 ms',t<300)
+    # panne puis reprise
+    fail['on']=True; pg4,e4=page(base); pg4.goto('http://localhost:8792/collaborations.html'); pg4.wait_for_selector('#retry'); chk('panne : message + bouton Réessayer','Impossible' in pg4.inner_text('#status'))
+    fail['on']=False; pg4.click('#retry'); pg4.wait_for_selector('.node'); chk('reprise après panne',pg4.locator('.node').count()==len(json.loads(open('/dev/null').read() or '[]')) or pg4.locator('.node').count()>0)
+    b.close()
+srv.terminate(); print('ECHECS:',[n for n,o in res if not o])

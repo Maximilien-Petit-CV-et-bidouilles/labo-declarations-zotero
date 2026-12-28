@@ -79,7 +79,8 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `hal-status.js`, `controle-qualite.js`, `depot-aide.js`, `hal-bibtex.js` | Modules partagés : statut HAL des notices, contrôle qualité, aide au dépôt, export BibTeX pour X2HAL |
 | `netlify/functions/` | Fonctions serveur (tableau ci-dessous) |
 | `netlify/functions/lib/` | Bibliothèques communes : `guard.js` (anti-abus, réponses JSON, origine), `auth.js` (authentification, `ADMIN_EMAILS`), `journal.js`, `blobstore.js`, `backup-health.js` (état de la sauvegarde), `budget.js` (budget d'écriture), `zotero-item.js` (construction des notices, `sanitizeExtra`), `zotero-all.js` (lecture paginée), `dlab.js` (bloc `[DLAB]`), `tex.js` (lignes `tex.…`), `chercheurs.js` + `chercheurs-seed.json` |
-| `tests/` | Tests automatisés (`npm test`) |
+| `tests/` | Tests automatisés (`npm test`) et parcours complets dans un navigateur (`python3 tests/tout.py`) : voir `tests/LISEZMOI.md` |
+| `CLAUDE.md` | Méthode de travail et pièges connus, pour reprendre le projet dans une nouvelle discussion |
 | `_headers`, `_redirects`, `robots.txt` | En-têtes de sécurité et de cache, redirections, robots |
 
 ### Fonctions serveur

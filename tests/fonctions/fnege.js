@@ -1,0 +1,28 @@
+const ROOT=require('path').join(__dirname,'../..');
+const F=require((ROOT+'/assets/fnege-core.js'));
+const data=require((ROOT+'/assets/fnege.json'));
+let fails=[];const ok=(c,m)=>{console.log(c?'OK  ':'FAIL',m);if(!c)fails.push(m)};
+const C=F.create(data); ok(C.size===893,'893 revues');
+const a=(o)=>Object.assign({itemType:'journalArticle',issn:'',publicationTitle:''},o);
+let m=C.match(a({issn:'0001-4273'})); ok(m.kind==='issn'&&/ACADEMY OF MANAGEMENT JOURNAL/.test(m.journal.t),'ISSN papier');
+m=C.match(a({issn:'1948-0989'})); ok(m.kind==='issn','ISSN électronique');
+m=C.match(a({issn:'00014273'})); ok(m.kind==='issn','ISSN sans tiret');
+m=C.match(a({issn:'1234-5678, 0001-4273'})); ok(m.kind==='issn','plusieurs ISSN dans le champ');
+m=C.match(a({publicationTitle:'Academy of Management Journal'})); ok(m.kind==='title','titre seul (casse)');
+m=C.match(a({publicationTitle:'The Learning Organization'})); ok(m.kind==='issn'||m.kind==='title'||m.kind==='ambiguous','The Learning Organization: '+m.kind);
+m=C.match(a({issn:'0092-0703',publicationTitle:'Appetite'})); ok(m.kind==='issn'&&m.journal.t==='APPETITE','ISSN partagé départagé par le titre');
+m=C.match(a({issn:'0092-0703'})); ok(m.kind==='ambiguous','ISSN partagé sans titre → à vérifier');
+m=C.match(a({issn:'9999-9999',publicationTitle:'Revue inconnue'})); ok(m.kind==='none','revue absente');
+m=C.match({itemType:'book',issn:'0001-4273'}); ok(m.kind==='na','livre sans objet');
+let r=C.rank(C.match(a({issn:'0001-4273'})),'2024','latest'); ok(r.code==='1*'&&r.edition==='2025','AMJ 2025 = 1*');
+r=C.rank(C.match(a({issn:'0001-4273'})),'2018','year'); ok(r.edition==='2019','année 2018 → édition 2019');
+r=C.rank(C.match(a({issn:'0001-4273'})),'2022','year'); ok(r.edition==='2022','année 2022 → édition 2022');
+r=C.rank(C.match(a({issn:'0001-4273'})),'','year'); ok(r.edition==='2025','année absente → 2025');
+const j=data.journals.find(x=>x.r[0]===''); r=C.rank(C.match(a({issn:j.i[0]})),'2019','year'); ok(r.code==='NC','pas classée en 2019 → NC');
+r=C.rank(C.match(a({issn:'9999-9999'})),'2024','latest'); ok(r.code==='NC'&&r.kind==='none','absente → NC');
+r=C.rank(C.match({itemType:'book'}),'2024','latest'); ok(r===null,'livre → null');
+ok(F.normTitle('Revue française de gestion')==='revue francaise de gestion','normalisation accents');
+// tous les ISSN de la liste se retrouvent eux-mêmes
+let miss=0; data.journals.forEach(jj=>jj.i.forEach(i=>{const mm=C.match(a({issn:i,publicationTitle:jj.t})); if(!mm.journal) miss++;})); ok(miss===0,'chaque revue retrouvée par son ISSN+titre (échecs: '+miss+')');
+let missT=0; data.journals.forEach(jj=>{const mm=C.match(a({publicationTitle:jj.t})); if(!mm.journal) missT++;}); ok(missT===0,'chaque revue retrouvée par son titre (échecs: '+missT+')');
+console.log(fails.length?'ECHECS '+fails:'TOUT OK');
