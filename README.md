@@ -40,11 +40,12 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `suivi.html`, `chercheur.html` | Suivi HAL et Communication, classement FNEGE, carte des communications, fiche par chercheur | libre (données publiques) |
 | `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
 | `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |
-| `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, à mettre à jour à la main), six formats acceptés par défaut (politique du laboratoire), refus notés dans `REFUS`, même fichier, contact presse unique. Non référencée par les moteurs de recherche | libre |
+| `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, relevé du 28/12/2026), six formats acceptés par défaut (politique du laboratoire). Les changements faits dans `admin-presse.html` s'y ajoutent, contact presse unique. Non référencée par les moteurs de recherche | libre |
 | `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
 | `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion |
+| `admin-presse.html` | Page Presse : thèmes, formats refusés, retrait d'une personne | connexion |
 | `admin-corrections.html` | Corrections proposées : compléter ISSN, langue, DOI, volume, numéro, pages, prénoms abrégés, et les communications (lieu, réponses HAL), avec validation et annulation | connexion |
 | `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser, et interrupteur | connexion |
 | `admin-restaurer.html` | Comparer une sauvegarde à Zotero (supprimées, modifiées, ajoutées), récupérer les notices supprimées, remettre d'anciennes valeurs (avec annulation) | connexion |
@@ -106,6 +107,8 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex ; IdRef est interrogé par le navigateur) et mémoire des écartées (une à une, ou 25 par envoi). La sélection cochée passe à la page Import par le navigateur (`larequoi.selection`), jamais par l'adresse |
 | `admin-chercheurs` | connexion | Gestion de la liste des chercheurs |
+| `presse` | libre | Réglages de la page Presse ; en panne, la page n'affiche pas la liste plutôt que d'ignorer un refus |
+| `admin-presse` | connexion | Modification d'une fiche de la page Presse (Blobs `presse`, un enregistrement par personne) |
 | `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
 | `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai, interrupteur |
 | `attente-etat` | libre | La salle d’attente est-elle allumée ? (annonce aux visiteurs) |
@@ -133,6 +136,7 @@ Le champ **Extra** de Zotero porte, en plus du texte libre :
 | `restaurations` | Remises en état depuis une sauvegarde : valeurs avant et après, pour l'annulation | sans limite |
 | `backups` | Sauvegardes automatiques `zotero-AAAA-MM-JJ.json.gz` | 30 dernières |
 | `chercheurs` | Versions de la liste des chercheurs | 30 dernières |
+| `presse` | Réglages de la page Presse, un enregistrement par chercheur (`f/<fiche>`) | illimitée |
 | `corrections` | Lots de corrections faites depuis `admin-corrections.html` (valeurs posées, résultat, annulation) | tous |
 | `attente` | Notices envoyées sans connexion, en attente d’un administrateur (une par enregistrement, avec le nom du déclarant) | jusqu’à la décision ; notices refusées : 30 jours |
 | `write-budget` | Compteurs horaires d'écriture (anti-abus, aucune donnée personnelle) | illimitée (pas de purge) |

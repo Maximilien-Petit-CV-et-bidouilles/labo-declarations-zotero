@@ -3,6 +3,7 @@ Disallow: /admin.html
 Disallow: /admin-hal.html
 Disallow: /admin-journal.html
 Disallow: /admin-chercheurs.html
+Disallow: /admin-presse.html
 Disallow: /admin-attente.html
 Disallow: /admin-corrections.html
 Disallow: /admin-restaurer.html

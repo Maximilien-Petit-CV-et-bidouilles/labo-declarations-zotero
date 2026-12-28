@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Page Presse (administration)</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    a.btnlink { display: inline-block; padding: 5px 10px; font-size: .8rem; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 2px; text-decoration: none; }
+    a.btnlink:hover { background: #6d1421; color: #fff; }
+    @media (max-width: 740px) { .topnav { padding: 0 12px; overflow-x: auto; } }
+    .find { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 16px 0; }
+    .find label { display: block; font-size: .85rem; color: var(--muted); }
+    .find input { width: min(100%, 380px); }
+    .find > div { flex: 1 1 260px; }
+    #list { list-style: none; }
+    #list > li { background: var(--page); border: 1px solid var(--rule); border-top-width: 0; padding: 14px 18px; }
+    #list > li:first-child { border-top-width: 1px; }
+    .line { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+    .line > div { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+    .line h2 { font-size: 1.02rem; }
+    .mini { color: var(--muted); font-size: .88rem; }
+    .mini .no { color: var(--bad); font-weight: 600; }
+    .mini .yes { color: var(--ok); font-weight: 600; }
+    .ed { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 14px; }
+    .ed label.t, .ed legend { display: block; font-weight: 600; margin-bottom: 4px; }
+    .ed textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--rule-dark); background: var(--field-bg); color: var(--text); }
+    .ed fieldset { border: 0; margin-top: 16px; }
+    .hint { color: var(--muted); font-size: .85rem; }
+    .check { display: flex; gap: 10px; align-items: center; min-height: 36px; }
+    .check input { width: 20px; height: 20px; flex: none; }
+    .fmts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 0 16px; }
+    .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .err { margin-top: 12px; background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+  </header>
+
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/theses.html"><span class="icon" aria-hidden="true">🎓</span> Thèses</a>
+    <a href="/presse.html"><span class="icon" aria-hidden="true">📰</span> Presse</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Back-office</span></p>
+      <h1>Page <em>Presse</em></h1>
+      <p class="sh-desc">Modifiez les thèmes d’un chercheur, retirez un format qu’il refuse, ou retirez-le de la page. Chaque fiche enregistrée est visible sur la page Presse en une à deux minutes.</p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+      <a class="btnlink" href="/admin.html">← Retour au back-office</a>
+      <a class="btnlink" href="/presse.html" target="_blank" rel="noopener">Voir la page Presse</a>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+    <div id="gate" class="panel">🔒 Connectez-vous pour gérer la page Presse.</div>
+
+    <div id="app" hidden>
+      <div class="find">
+        <div><label for="q">Rechercher un chercheur</label><input id="q" type="search" autocomplete="off"></div>
+        <p class="mini" id="info" role="status" aria-live="polite"></p>
+      </div>
+      <ul id="list"></ul>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/assets/presse-core.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const API = '/.netlify/functions/admin-presse', P = PresseCore;
+    let DATA = null, OPEN = '', START = '', SAVED = '', BUSY = false;   // DATA : fiches enregistrées ; OPEN : fiche en cours ; START : son contenu à l'ouverture
+
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg'); el.className = kind || 'info'; el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
+    }
+    function showAuthUI(user){
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged; $('app').hidden = !logged;
+    }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; e.data = data; return e;
+    }
+    async function api(body){
+      const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (!user) throw failure(401);
+      const token = await user.jwt();
+      const opts = { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' };
+      if (body) { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      let r; try { r = await fetch(API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
+      return data;
+    }
+    function problem(e){
+      console.error(e); setMsg(e.message, 'error');
+      if (e.status === 401) openLogin();
+      if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+    }
+
+
+    const one = (c) => Object.assign({ themes: c.themes, refus: [], masque: false, at: '' }, DATA[c.slug]);
+    const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+    function status(c){
+      const f = one(c);
+      if (f.masque) return '<span class="no">Retiré de la page</span>';
+      return (f.themes.length ? plural(f.themes.length, 'thème') : 'Aucun thème') + ' · ' + (f.refus.length ? '<span class="no">Refuse\u00a0: ' + f.refus.map(x => escapeHtml(P.FORMATS[x])).join(', ') + '</span>' : 'accepte tous les formats');
+    }
+    function editor(c){
+      const f = one(c);
+      return `<form class="ed" id="ed" novalidate>
+        <label class="t" for="themes">Thèmes, un par ligne</label>
+        <textarea id="themes" rows="${Math.max(4, f.themes.length + 1)}" aria-describedby="h-t">${escapeHtml(f.themes.join('\n'))}</textarea>
+        <p class="hint" id="h-t">10 thèmes au plus.</p>
+        <fieldset><legend>Formats acceptés</legend><p class="hint">Décochez ce que le chercheur refuse.</p>
+          <div class="fmts">${Object.entries(P.FORMATS).map(([k, l]) => `<label class="check"><input type="checkbox" name="fmt" value="${k}"${f.refus.includes(k) ? '' : ' checked'}> ${escapeHtml(l)}</label>`).join('')}</div></fieldset>
+        <fieldset><legend>Affichage</legend><label class="check"><input type="checkbox" id="vis"${f.masque ? '' : ' checked'}> Afficher cette personne sur la page Presse</label></fieldset>
+        <div class="err" id="err" role="alert" hidden></div>
+        <p class="hint" id="note" role="status"></p>
+        <div class="btnrow"><button type="submit" class="primary">Enregistrer</button><button type="button" class="ghost" data-cancel>Annuler</button><button type="button" class="ghost" data-origin>Remettre les réglages d’origine</button></div>
+      </form>`;
+    }
+    function render(){
+      const q = P.norm($('q').value), rows = P.FICHES.filter(c => c.slug === OPEN || P.norm(c.nom + ' ' + c.alias).includes(q));
+      $('list').innerHTML = rows.map(c => `<li data-slug="${c.slug}"><div class="line"><div><h2>${escapeHtml(c.nom)}</h2><p class="mini">${status(c)}${c.slug === SAVED ? ' · <span class="yes">✓ Enregistré</span>' : ''}</p></div>
+        <button type="button" class="ghost" data-edit="${c.slug}" aria-expanded="${c.slug === OPEN}" aria-label="Modifier ${escapeHtml(c.nom)}">Modifier</button></div>${c.slug === OPEN ? editor(c) : ''}</li>`).join('');
+      const hid = P.FICHES.filter(c => one(c).masque).length, no = P.FICHES.filter(c => !one(c).masque && one(c).refus.length).length;
+      $('info').textContent = rows.length ? plural(P.FICHES.length - hid, 'personne') + ' sur la page · ' + no + ' avec un refus · ' + plural(hid, 'retirée') : 'Aucun chercheur à ce nom.';
+    }
+    const read = () => ({ themes: $('themes').value.split('\n').map(t => t.trim()).filter(Boolean), refus: [...document.querySelectorAll('[name=fmt]')].filter(x => !x.checked).map(x => x.value), masque: !$('vis').checked });
+    const dirty = () => !!OPEN && JSON.stringify(read()) !== START;
+    const leave = () => !dirty() || confirm('Les modifications non enregistrées de cette fiche seront perdues. Continuer\u00a0?');
+    const back = (slug) => { const b = document.querySelector(`[data-edit="${slug}"]`); if (b) b.focus(); };
+    function open(slug){
+      OPEN = slug; if (slug) SAVED = ''; render();
+      if (slug) { START = JSON.stringify(read()); $('themes').focus(); }
+    }
+    async function save(ev){
+      ev.preventDefault(); if (BUSY) return;
+      const slug = OPEN, c = P.FICHES.find(x => x.slug === slug);
+      BUSY = true; $('ed').querySelector('[type=submit]').disabled = true; $('err').hidden = true;
+      try {
+        const d = await api(Object.assign({ slug, seen: one(c).at }, read()));
+        DATA[slug] = d.fiche; SAVED = slug; open(''); back(slug);
+        setMsg(`Fiche de ${c.nom} enregistrée. Elle sera à jour sur la page Presse d’ici une à deux minutes.`, 'ok');
+      } catch (e) {
+        if (e.status === 401 || e.status === 403) problem(e);
+        else { console.error(e); $('err').textContent = e.message; $('err').hidden = false; }
+        const b = $('ed') && $('ed').querySelector('[type=submit]'); if (b) b.disabled = false;
+      }
+      BUSY = false;
+    }
+    async function reload(){
+      setMsg('Chargement…');
+      try { DATA = (await api()).fiches; render(); setMsg(''); } catch (e) { $('app').hidden = true; problem(e); }
+    }
+    $('list').addEventListener('submit', save);
+    $('list').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b || BUSY) return;
+      if (b.dataset.edit) { const s = b.dataset.edit; if (!leave()) return; open(s === OPEN ? '' : s); if (!OPEN) back(s); }
+      else if ('cancel' in b.dataset) { const s = OPEN; if (!leave()) return; open(''); back(s); }
+      else if ('origin' in b.dataset) {
+        $('themes').value = P.FICHES.find(c => c.slug === OPEN).themes.join('\n');
+        document.querySelectorAll('[name=fmt], #vis').forEach(x => { x.checked = true; });
+        $('note').textContent = 'Réglages d’origine remis\u00a0: touchez «\u00a0Enregistrer\u00a0» pour les appliquer.';
+      }
+    });
+    $('q').addEventListener('input', () => {
+      const typed = OPEN ? read() : null; render();
+      if (typed) { $('themes').value = typed.themes.join('\n'); $('vis').checked = !typed.masque; document.querySelectorAll('[name=fmt]').forEach(x => { x.checked = !typed.refus.includes(x.value); }); }
+    });
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
+    window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+    if (window.netlifyIdentity){
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); if (!OPEN) reload(); });
+      window.netlifyIdentity.on('logout', () => { OPEN = ''; $('list').innerHTML = ''; showAuthUI(null); setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.init();
+    } else {
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    }
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

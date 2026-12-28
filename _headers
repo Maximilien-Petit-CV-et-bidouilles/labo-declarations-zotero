@@ -29,6 +29,10 @@
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
 
+/admin-presse.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
 /admin-attente.html
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store

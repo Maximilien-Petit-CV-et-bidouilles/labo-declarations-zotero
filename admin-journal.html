@@ -183,6 +183,7 @@
               <option value="restore">Publication rétablie</option>
               <option value="backup">Sauvegarde (téléchargée ou automatique)</option>
               <option value="chercheurs">Liste des chercheurs</option>
+              <option value="presse">Page Presse</option>
               <option value="corrections">Correction de notices</option>
               <option value="restauration">Récupération depuis une sauvegarde</option>
               <option value="attente">Envoi accepté ou refusé</option>
@@ -244,7 +245,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-    const LABELS = { status:'Statut HAL / Communication', ignore:'Publication écartée', restore:'Publication rétablie', backup:'Sauvegarde (téléchargée ou automatique)', chercheurs:'Liste des chercheurs', corrections:'Correction de notices', attente:'Envoi accepté ou refusé', restauration:'Récupération depuis une sauvegarde' };
+    const LABELS = { status:'Statut HAL / Communication', ignore:'Publication écartée', restore:'Publication rétablie', backup:'Sauvegarde (téléchargée ou automatique)', chercheurs:'Liste des chercheurs', presse:'Page Presse', corrections:'Correction de notices', attente:'Envoi accepté ou refusé', restauration:'Récupération depuis une sauvegarde' };
     let ROWS = [], NEXT = null, BUSY = false;
 
     let msgTimer = 0;
