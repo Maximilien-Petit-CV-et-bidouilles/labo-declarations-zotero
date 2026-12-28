@@ -188,6 +188,7 @@
   });
   const savedDecl = safeStore.get('larequoi.declarant');
   if (savedDecl && LAB.includes(savedDecl)) decl.value = savedDecl;
+  LabSession.linkedName(decl, LAB);
 
   // ───────────── type de publication ─────────────
   const BLOCKS = { book: 'book-fields', bookSection: 'section-fields', journalArticle: 'article-fields' };

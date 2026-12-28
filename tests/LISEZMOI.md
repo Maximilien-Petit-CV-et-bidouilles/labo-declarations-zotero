@@ -32,4 +32,5 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 | Contrôle, Collaborations, fiche chercheur, CV | `controle`, `collaborations*`, `homonymes` |
 | Communication (formulaire) | `conference_carbone` |
 | Formulaires et salle d’attente | `formulaires_attente` |
+| Lien personnel d’un chercheur | `lien_chercheur` |
 | Tout le site | `toutes_les_pages`, `accessibilite_generale` |

@@ -349,6 +349,7 @@
           <td data-label="Statut"><span class="tag ${off ? 'off' : 'ok'}">${off ? 'Archivé' + (c.depart ? ' (' + escapeHtml(c.depart) + ')' : '') : 'Actif'}</span></td>
           <td data-label="Actions"><div class="actions">
             <button type="button" class="ghost rowbtn" data-edit="${i}" aria-label="Modifier ${escapeHtml(c.nom)}">Modifier</button>
+            ${off || !SAVED.some(x => x.nom === c.nom && x.actif !== false) ? '' : `<button type="button" class="ghost rowbtn" data-link="${i}" aria-label="Copier le lien de ${escapeHtml(c.nom)}">Copier le lien</button>`}
             <button type="button" class="ghost rowbtn" data-toggle="${i}" aria-label="${off ? 'Réactiver' : 'Archiver'} ${escapeHtml(c.nom)}">${off ? 'Réactiver' : 'Archiver'}</button>
           </div></td></tr>`;
       }).join('') : '<tr><td colspan="4" class="muted">Aucun chercheur pour ces critères.</td></tr>';
@@ -444,7 +445,14 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
 
+    // lien personnel : la fiche du chercheur, d'où il déclare avec son nom déjà choisi
+    async function copyLink(name){
+      const url = location.origin + '/chercheur.html?nom=' + encodeURIComponent(name);
+      try { await navigator.clipboard.writeText(url); setMsg(`Lien de ${name} copié. Vous pouvez le coller dans un e-mail.`, 'ok'); }
+      catch (e) { setMsg(`Copie impossible sur ce navigateur. Lien de ${name}\u00a0: ${url}`, 'error'); }
+    }
     $('rows').addEventListener('click', (ev) => {
+      const l = ev.target.closest('[data-link]'); if (l) { copyLink(DRAFT[+l.dataset.link].nom); return; }
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.edit != null) openEditor(+b.dataset.edit);
       else if (b.dataset.toggle != null) {

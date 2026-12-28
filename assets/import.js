@@ -30,6 +30,7 @@
   decl.insertAdjacentHTML('beforeend', '<option value="__other">Autre personne (hors liste)</option>');
   decl.addEventListener('change', () => { $('declarantOtherWrap').hidden = decl.value !== '__other'; if (decl.value && decl.value !== '__other') safe.set('larequoi.declarant', decl.value); clearErr('declarant'); });
   const saved = safe.get('larequoi.declarant'); if (saved && LAB.includes(saved)) decl.value = saved;
+  LabSession.linkedName(decl, LAB);
   document.querySelectorAll('.check input').forEach((i) => i.addEventListener('change', () => i.closest('.check').classList.toggle('is-checked', i.checked)));
   ['optHal', 'optComms', 'declarantOther'].forEach((id) => $(id).addEventListener('input', () => clearErr(id)));
 

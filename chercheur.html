@@ -650,7 +650,12 @@
     main section { background: var(--page); border: 1px solid var(--rule); padding: 18px; margin-top: 18px; }
     main select { padding: 10px; width: 100%; }
     main li { margin: 0 0 12px 18px; }
-  </style>
+      .act-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    #contenu #act .act-links a { display: inline-block; padding: 10px 16px; border: 1px solid var(--accent, #8b1a2a); color: var(--accent, #8b1a2a); background: #fff; font-weight: 600; text-decoration: none; border-radius: 2px; }
+    #contenu #act .act-links a:hover { background: #f5e8eb; }
+    #contenu #act .act-links a:first-child { background: var(--accent, #8b1a2a); color: #fff; }
+    #contenu #act .act-links a:first-child:hover { background: #6d1421; }
+</style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/site.css">
 </head>
@@ -683,6 +688,7 @@
     </div>
     <select id="who" aria-label="Chercheur"><option value="">Choisir un chercheur…</option></select>
     <h2 id="name"></h2>
+    <section id="act" hidden aria-labelledby="h-act"><h2 id="h-act">Déclarer</h2><p class="act-links"><a id="act-pub">Déclarer une publication</a><a id="act-conf">Déclarer une communication</a><a id="act-imp">Importer un CV</a></p></section>
     <section id="ids" hidden></section>
     <section id="viz" hidden><h2>Publications par année</h2><div class="chartWrap"><canvas id="chart"></canvas></div></section>
     <section id="pubs" hidden></section>
@@ -717,6 +723,9 @@
 
     async function show(ch){
       $('name').textContent = ch.nom;
+      // les anciens membres ne figurent pas dans les formulaires
+      [['act-pub', 'publication'], ['act-conf', 'conference'], ['act-imp', 'import']].forEach(([id, page]) => { $(id).href = `/${page}.html?nom=${encodeURIComponent(ch.nom)}`; });
+      $('act').hidden = ch.actif === false;
       const ids = [['IdRef','idref'],['ORCID','orcid'],['IdHAL','idhal'],['HAL','hal'],['Google Scholar','scholar'],['Cairn','cairn']].filter(([,k]) => ch[k]);
       $('ids').innerHTML = '<h2>Identifiants</h2><ul>' + ids.map(([l,k]) => `<li>${link(ch[k], l)}</li>`).join('') + '</ul>';
       $('ids').hidden = $('pubs').hidden = false;
@@ -781,7 +790,7 @@
 
     [...CHERCHEURS].sort((a,b) => a.nom.localeCompare(b.nom, 'fr')).forEach(c => $('who').add(new Option(c.nom + (c.actif === false ? ' (ancien membre)' : ''), c.nom)));
     $('who').addEventListener('change', e => { if (e.target.value) location.search = '?nom=' + encodeURIComponent(e.target.value); });
-    const chosen = CHERCHEURS.find(c => c.nom === new URLSearchParams(location.search).get('nom'));
+    const asked = norm(new URLSearchParams(location.search).get('nom')), chosen = asked && (CHERCHEURS.find(c => norm(c.nom) === asked) || CHERCHEURS.find(c => (c.variantes || []).some(v => norm(v) === asked)));      // ancien nom : le lien déjà envoyé marche encore
     if (chosen) { $('who').value = chosen.nom; show(chosen); }
   </script>
   <script src="/assets/site.js" defer></script>

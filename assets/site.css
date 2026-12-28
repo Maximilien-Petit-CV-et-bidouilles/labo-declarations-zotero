@@ -123,3 +123,4 @@ main td.sel input[type=checkbox] { width: 24px; height: 24px; }
 .session-ask { border: 1px solid var(--accent); background: #fff; padding: 14px 16px; margin: 14px 0; }
 .session-ask .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .session-ask .btn-secondary.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
+.linked-name { display: block; margin-top: 6px; font-size: .85rem; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--muted); }

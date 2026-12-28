@@ -2,6 +2,7 @@
    Un administrateur déjà connecté dans l'Admin est reconnu ici : ses notices vont directement dans Zotero. Pour tous les autres, rien n'est chargé de l'extérieur.
    C'est le serveur qui décide (netlify/functions/lib/attente.js) ; cette page ne fait qu'annoncer ce qui va se passer.
    LabSession.send(adresse, contenu, { box, wait }) → envoi d'un formulaire : { r, body } ou { stopped:true } ; lève une erreur si le réseau est coupé.
+   LabSession.linkedName(liste déroulante, noms) : lien personnel (« ?nom=Marie Durand ») → nom du déclarant déjà choisi.
    LabSession.ready → Promise ; .waits() ; .signed() ; .headers() → Promise<en-têtes> ; .problem(options) → Promise<'login' | 'anonymous' | 'stop'> ; .onchange */
 (function () {
   'use strict';
@@ -73,9 +74,19 @@
 
   const state = fetch('/.netlify/functions/attente-etat').then((r) => (r.ok ? r.json() : {})).then((d) => { S.on = !!d.on; }).catch(() => {});
   const known = !remembered() ? Promise.resolve() : widget().then((w) => { S.user = w.currentUser() || null; S.lost = !S.user && remembered(); }).catch((e) => { console.error(e); S.lost = true; });
+  // Le lien ne prouve pas qui envoie : le nom reste modifiable, une mention le rappelle, et il n'est pas retenu pour les visites suivantes
+  function linkedName(select, names) {
+    const key = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-.\s]+/g, ' ').trim();
+    let asked = ''; try { asked = key(new URLSearchParams(location.search).get('nom')); } catch (_) { return; }
+    const name = asked && names.find((n) => key(n) === asked); if (!name) return;
+    select.value = name; const h = document.createElement('span'); h.className = 'linked-name'; h.id = 'linked-name'; h.textContent = 'Nom choisi d’après le lien. Changez-le si ce n’est pas vous.';
+    select.insertAdjacentElement('afterend', h); select.setAttribute('aria-describedby', h.id);
+    select.addEventListener('change', () => { h.remove(); select.removeAttribute('aria-describedby'); }, { once: true });
+  }
+
   const api = window.LabSession = {
     ready: Promise.all([state, known]).then(changed),
-    waits: () => S.on && !S.user, signed: () => !!S.user, problem, send,
+    waits: () => S.on && !S.user, signed: () => !!S.user, problem, send, linkedName,
     async headers() { return S.user ? { Authorization: 'Bearer ' + (await S.user.jwt()) } : {}; },
     set onchange(f) { S.onchange = f; },
   };

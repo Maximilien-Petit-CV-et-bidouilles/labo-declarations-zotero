@@ -175,6 +175,7 @@
   });
   const savedDecl = safeStore.get('larequoi.declarant');
   if (savedDecl && LAB.includes(savedDecl)) decl.value = savedDecl;
+  LabSession.linkedName(decl, LAB);
 
   // ───────────── pays (ISO 3166-1, noms en français ; la valeur du choix est le code ISO) ─────────────
   const countrySel = form.elements.country;
