@@ -72,7 +72,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `*.html` | Les pages (style et script propres à chaque page, plus les fichiers communs ci-dessous) |
 | `assets/site.css`, `assets/page.css`, `assets/site.js` | Style et comportements communs (bandeau, menu, pied de page) |
 | `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js, docx et PDF.js hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
-| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS dans les titres), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
+| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
 | `assets/chart-alt.js` | Alternative textuelle des graphiques (nom accessible et tableau des valeurs) |
 | `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js`, `cv-parse.js` | Scripts des formulaires et pages |
 | `assets/carbon-villes.json`, `assets/fnege.json` | Données (villes GeoNames, classement FNEGE) |
@@ -245,7 +245,11 @@ Contrôle signale aussi les **traductions probables** : mêmes auteurs, même re
 
 ### Thème DDRS et axes de recherche
 
-Le repérage du thème « développement durable et responsabilité sociétale » (`assets/ddrs-core.js`) et des axes (`assets/axes-core.js`) est une **suggestion** fondée sur les mots du titre : chaque mot repéré est affiché pour que la personne juge. Les dictionnaires s'éditent en tête de ces fichiers.
+Le repérage du thème « développement durable et responsabilité sociétale » (`assets/ddrs-core.js`) et des axes (`assets/axes-core.js`) est une **suggestion** : chaque mot repéré est affiché, avec l'endroit où il l'a été, pour que la personne juge. Les dictionnaires s'éditent en tête de ces fichiers, où les règles sont détaillées.
+
+- **Ce qui est lu** : titre, mots-clés, résumé, titre d'ouvrage, nom de la revue ou du colloque. Le résumé est lu par le serveur (`lib/themes.js`, commun au Suivi et à l'Admin), qui n'envoie au navigateur que les mots repérés (champ `mots`) : environ 1 Ko de plus pour 134 notices.
+- **DDRS** : un mot sûr du titre suffit ; un mot ambigu (« environnement », « inclusion »…) doit être confirmé par un autre indice ; le résumé seul ne suffit qu'avec deux mots, dont un précis.
+- **Axes** : chaque axe reçoit des points ; le premier est proposé à partir de 6 points, un autre seulement s'il atteint la moitié du score du premier.
 
 ## Sécurité et vie privée
 

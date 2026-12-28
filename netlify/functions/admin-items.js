@@ -8,6 +8,7 @@ const { requireUser } = require("./lib/auth");
 const { fetchAll } = require("./lib/zotero-all");
 const { parseFlags } = require("./lib/dlab");
 const { parseTex } = require("./lib/tex");
+const { motsDuResume, motsCles } = require("./lib/themes");
 const tooMany = limiter(60000, 30);
 
 exports.handler = async (event, context) => {
@@ -95,6 +96,10 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       creators: Array.isArray(d.creators) ? d.creators : [],
       extra: d.extra || "",
       flags: parseFlags(d.extra || ""),
+
+      // repérage DDRS et axes : mêmes indices que la page Suivi
+      tags: motsCles(d.tags),
+      mots: motsDuResume(d.abstractNote),
 
       zoteroUrl: buildZoteroUrl(libraryType, libraryId, d.key)
     }));

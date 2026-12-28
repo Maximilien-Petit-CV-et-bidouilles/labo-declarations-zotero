@@ -11,6 +11,7 @@
 const { parseTex } = require("./lib/tex");
 const { sameSite, limiter } = require("./lib/guard");
 const { parseFlags } = require("./lib/dlab");
+const { motsDuResume, motsCles } = require("./lib/themes");
 const tooMany = limiter(10 * 60 * 1000, 240);
 
 exports.handler = async (event) => {
@@ -217,13 +218,14 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       url: d.url || "",
       proceedingsTitle: d.proceedingsTitle || "",
       series: d.series || "",
-      tags: (Array.isArray(d.tags) ? d.tags : []).map((t) => (t && t.tag) || "").filter((t) => t && !/^HALID:/i.test(t)),
+      tags: motsCles(d.tags),
 
       creators: Array.isArray(d.creators) ? d.creators : [],
       flags: parseFlags(d.extra || ""),
       tex: parseTex(d.extra || ""),
       // résumé : seulement pour les communications (utile à l'export X2HAL, limite le poids de la réponse)
       abstractNote: d.itemType === "conferencePaper" ? String(d.abstractNote || "").slice(0, 3000) : "",
+      mots: motsDuResume(d.abstractNote),
 
       halId: extractHalId(d),
       zoteroUrl: buildZoteroUrl(libraryType, libraryId, d.key),

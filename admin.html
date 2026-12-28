@@ -113,6 +113,7 @@
       td.td-title { display: block; }
       td.td-title::before { content: none; }
       td.right { text-align: left; }
+      td > .cell { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }   /* mots repérés et boutons l'un sous l'autre : rien ne sort de l'écran */
     }
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
@@ -427,10 +428,11 @@
       if (!it.ddrsM) it.ddrsM = DDRS.forItem(DDRS_M, it);
       return Object.assign({ words: it.ddrsM }, DDRS.state((it.flags || {}).ddrs, it.ddrsM));
     }
+    const fewWords = (w) => w.slice(0, 4).join(', ') + (w.length > 4 ? '…' : '');   // quatre mots suffisent pour juger
     const AX_M = AXES.build();
     const EDITING = new Set();   // notices dont l'éditeur d'axes est ouvert
     function axesOf(it){
-      if (!it.axM) it.axM = AX_M.match(it.title);
+      if (!it.axM) it.axM = AX_M.forItem(it);
       return AXES.state(it.flags, it.axM);
     }
     function axesCell(it){
@@ -444,7 +446,7 @@
       if (s.axes.length) html += `<div class="axes">${s.axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('')}</div>`;
       else if (s.suggested.length) {
         html += `<div class="axes">${s.suggested.map(a => `<span class="chip chip-sug" title="Mots repérés : ${escapeHtml((s.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('')}</div>`
-          + `<div class="dnote">Suggestion d’après le titre : ${escapeHtml(s.suggested.map(a => a + ' (' + (s.words[a] || []).join(', ') + ')').join(' ; '))}</div>`;
+          + s.suggested.map(a => `<div class="dnote">${escapeHtml(a)} : ${escapeHtml(fewWords(s.words[a] || []))}</div>`).join('');
       } else html += `<span class="tag">Aucun axe</span>` + (s.dismissed ? '<div class="dnote">Suggestions écartées</div>' : '');
       let acts = '';
       if (s.suggested.length) acts += btn('confirm', 'Confirmer', ` data-val="${escapeHtml(s.suggested.join(','))}"`) + btn('dismiss', 'Écarter');
@@ -460,7 +462,7 @@
       if (d.kind === 'suggested') acts = btn('yes', 'Confirmer') + btn('no', 'Écarter');
       else if (d.kind === 'none') acts = btn('yes', 'Ajouter');
       else acts = btn('auto', 'Remettre en automatique');
-      const words = d.words.length ? `<div class="dnote">Mots repérés : ${escapeHtml(d.words.join(', '))}</div>` : '';
+      const words = d.words.length ? `<div class="dnote">Mots repérés : ${escapeHtml(fewWords(d.words))}</div>` : '';
       return `<span class="tag ${lab[0]}">${lab[1]}</span>${words}<div class="act">${acts}</div>`;
     }
 
@@ -502,8 +504,8 @@
           <td data-label="Auteurs"><div class="clamp" title="${escapeHtml(authors)}">${escapeHtml(authors)}</div></td>
           <td data-label="HAL">${requestCell(it, 'hal')}</td>
           <td data-label="Communication">${requestCell(it, 'comms')}</td>
-          <td data-label="Thème DDRS">${ddrsCell(it)}</td>
-          <td data-label="Axes">${axesCell(it)}</td>
+          <td data-label="Thème DDRS"><div class="cell">${ddrsCell(it)}</div></td>
+          <td data-label="Axes"><div class="cell">${axesCell(it)}</div></td>
           <td data-label="Statut"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>`;
         tbody.appendChild(tr);
       }

@@ -64,7 +64,7 @@ with sync_playwright() as p:
     pg.click('#reset'); pg.wait_for_timeout(200); ok(pg.input_value('#filterAxis')=='all','réinitialiser')
     ok(ext==[],'aucune requête externe'); ok(errs==[],'pas d\'erreur JS '+str(errs))
     axe=AXE; pg.evaluate(axe); print('   axe',pg.evaluate("axe.run().then(r=>r.violations.map(v=>v.id+':'+v.nodes.length))")); pg.screenshot(path=OUT+'axa.png'); pg.close()
-    pg,errs=page('admin',375); pg.goto('http://localhost:8814/admin.html'); pg.wait_for_selector('#rows td.right'); ok(pg.evaluate('document.documentElement.scrollWidth')<=376,'admin mobile sans débordement'); pg.close()
+    pg,errs=page('admin',375); pg.goto('http://localhost:8814/admin.html'); pg.wait_for_selector('#rows td.right'); ok(pg.evaluate('document.documentElement.scrollWidth')<=376,'admin mobile sans débordement'); ok(pg.evaluate("[...document.querySelectorAll('#rows .cell button')].length>0&&[...document.querySelectorAll('#rows .cell button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"),'admin mobile : boutons DDRS et axes entièrement dans l’écran'); pg.close()
     # Suivi
     items=mk()
     pg,errs=page('suivi'); pg.goto('http://localhost:8814/suivi.html'); pg.wait_for_selector('#rows td.title'); pg.wait_for_timeout(500)

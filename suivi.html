@@ -1506,13 +1506,13 @@
         const ddrsHtml = !it.dd.on ? ''
           : it.dd.manual
             ? `<div class="axes"><span class="chip chip-ddrs chip-ddrs-ok" title="Thème DDRS confirmé par l’administration">DDRS</span><span class="visually-hidden"> thème DDRS confirmé</span></div>`
-            : `<div class="axes"><span class="chip chip-ddrs" title="Suggestion automatique d’après le titre. Mots repérés : ${escapeHtml(it.ddrs.join(', '))}">DDRS ?</span><span class="visually-hidden"> thème DDRS repéré dans le titre : ${escapeHtml(it.ddrs.join(', '))}</span></div>`;
+            : `<div class="axes"><span class="chip chip-ddrs" title="Suggestion automatique, non confirmée. Mots repérés : ${escapeHtml(it.ddrs.join(', '))}">DDRS ?</span><span class="visually-hidden"> thème DDRS suggéré automatiquement : ${escapeHtml(it.ddrs.join(', '))}</span></div>`;
 
         const axes = parseAxes(it.flags || {});
         const axesHtml = axes.length
           ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>`
           : it.axs.suggested.length
-            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique d’après le titre, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) d’après le titre : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
+            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) automatiquement : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
             : '';
 
         const authorsHtml = authorsCell(it);
@@ -1593,7 +1593,7 @@
         const axes = it.flags?.axes !== 'none' ? it.flags?.axes : '';
         it.ddrs = DDRS.forItem(DDRS_M, it);
         it.dd = DDRS.state((it.flags || {}).ddrs, it.ddrs);
-        it.axs = AXES.state(it.flags, AX_M.match(it.title));
+        it.axs = AXES.state(it.flags, AX_M.forItem(it));
         // auteurs cherchables dans les deux ordres : « Nom Prénom » (affiché) et « Prénom Nom »
         const authorsBoth = (it.creators || []).map(c => [CollabCore.creatorLabel(c), [c.firstName, c.lastName, c.name].filter(Boolean).join(' ')]).flat();
         it.hay = normSearch([it.title, it.bookTitle, it.publicationTitle, it.conferenceName,
