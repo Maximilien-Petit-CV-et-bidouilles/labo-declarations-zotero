@@ -4,7 +4,7 @@
 (function (root) {
   const SITE = 'https://www.larequoi.uvsq.fr/';
   const S = { MCF: ['Maître de conférences', 'Maîtresse de conférences'], PR: ['Professeur des universités', 'Professeure des universités'], EC: ['Enseignant chercheur', 'Enseignante chercheuse'], CH: ['Chercheur', 'Chercheuse'], ATER: ['ATER', 'ATER'] };
-  // Ce que chacun accepte ou refuse, d'après sa propre réponse. Pas de réponse → ne rien écrire : on ne suppose ni oui ni non.
+  // Ce que chacun accepte ou refuse, d'après sa propre réponse. Pas de réponse → ne rien écrire : le format s'affiche « à confirmer ».
   // Exemple : 'm-prenom-nom': { oui: ['presse', 'radio'], non: ['tv'] },
   const FORMATS = { presse: 'Interview presse écrite', radio: 'Radio, podcast', tv: 'Plateau TV', video: 'Vidéo en ligne', article: 'Article, tribune', conference: 'Conférence ou débat grand public' };
   const REPONSES = {
@@ -65,11 +65,18 @@
     if (!parts.length) return [];
     return list.filter(c => { const t = norm([c.nom, c.alias, ...c.themes].join(' ')); return parts.every(w => hit(t, w)); });
   }
-  // Libellés acceptés et refusés, toujours dans l'ordre de FORMATS.
+  // Libellés acceptés, à confirmer (sans réponse) et refusés, toujours dans l'ordre de FORMATS.
   function medias(c) {
     const pick = k => Object.keys(FORMATS).filter(f => ((c.medias || {})[k] || []).includes(f)).map(f => FORMATS[f]);
-    return { oui: pick('oui'), non: pick('non') };
+    const oui = pick('oui'), non = pick('non');
+    return { oui, attente: Object.values(FORMATS).filter(x => !oui.includes(x) && !non.includes(x)), non };
   }
-  const api = { FICHES, FORMATS, REPONSES, medias, find, norm };
+  // Filtre par format : on écarte les refus, et ceux qui ont dit oui passent devant.
+  function byFormat(list, f) {
+    if (!FORMATS[f]) return list.slice();
+    const yes = c => medias(c).oui.includes(FORMATS[f]), no = c => medias(c).non.includes(FORMATS[f]);
+    return [...list.filter(yes), ...list.filter(c => !yes(c) && !no(c))];
+  }
+  const api = { FICHES, FORMATS, REPONSES, medias, byFormat, find, norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PresseCore = api;
 })(this);

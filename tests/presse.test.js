@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { FICHES, FORMATS, REPONSES, medias, find } = require('../assets/presse-core.js');
+const { FICHES, FORMATS, REPONSES, medias, byFormat, find } = require('../assets/presse-core.js');
 const names = q => find(FICHES, q).map(c => c.nom.split(' ').slice(1).join(' '));
 
 test('presse : 31 fiches, adresses officielles uniques, aucune coordonnée personnelle', () => {
@@ -27,8 +27,11 @@ test('presse : recherche par sujet', () => {
   assert.deepEqual(names('de la'), []);
 });
 test('presse : préférences médias, sans rien supposer', () => {
-  assert.deepEqual(medias({ medias: null }), { oui: [], non: [] });
-  assert.deepEqual(medias({ medias: { oui: ['radio', 'presse'], non: ['tv'] } }), { oui: ['Interview presse écrite', 'Radio, podcast'], non: ['Plateau TV'] });
+  assert.deepEqual(medias({ medias: null }), { oui: [], attente: Object.values(FORMATS), non: [] });
+  assert.deepEqual(medias({ medias: { oui: ['radio', 'presse'], non: ['tv'] } }), { oui: ['Interview presse écrite', 'Radio, podcast'], attente: ['Vidéo en ligne', 'Article, tribune', 'Conférence ou débat grand public'], non: ['Plateau TV'] });
+  const L = [{ medias: null }, { medias: { non: ['tv'] } }, { medias: { oui: ['tv'] } }];
+  assert.deepEqual(byFormat(L, 'tv'), [L[2], L[0]]);
+  assert.equal(byFormat(L, '').length, 3);
   const slugs = FICHES.map(c => c.url.split('/').pop());
   for (const [slug, r] of Object.entries(REPONSES)) {
     assert.ok(slugs.includes(slug), slug);
