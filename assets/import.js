@@ -64,10 +64,15 @@
     return 'csv';
   }
 
+  // sélection de « Publications à examiner » : la zone « Coller un CV » laisse la place ; un bouton la rouvre
+  const LOAD_TITLE = $('h-load').textContent;
+  function listMode(on) { $('card-load').classList.toggle('from-list', on); $('list-other').hidden = !on; $('desc-cv').hidden = on; $('h-load').textContent = on ? 'Votre sélection' : LOAD_TITLE; }
+  $('list-other-go').addEventListener('click', () => { listMode(false); $('paste').focus(); });
+
   // force : 'cv' pour un document Word, qui n'est jamais un tableau CSV ; picked : sélection de « Publications à examiner »
   async function analyse(text, filename, force, picked) {
     if (busy) return;
-    busy = true; $('analyse').disabled = true;
+    busy = true; $('analyse').disabled = true; listMode(!!picked);
     say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
     rows = []; skipped = []; editing = -1; owner = null; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', '');
@@ -92,7 +97,7 @@
       rows = built.map((b, i) => ({ n: i + 1, ok: b.ok, item: b.item || null, reason: b.reason || '', cv: b.cv || null, label: b.label || (b.item && b.item.title) || '', src: b.item ? b.item._src : '', status: '', detail: '', dupLink: '', selected: false, result: null }));
       renderSkipped();
       if (byLine()) {
-        say('load-status', `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
+        say('load-status', picked ? `${rows.length > 1 ? `Complément de vos ${rows.length} publications` : 'Complément de votre publication'} : le tableau ci-dessous se remplit.` : `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
         ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); await searchCv();
       } else { $('cv-search').hidden = true; libReady = true; say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe(); }
       say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : picked ? `${many(rows.length, 'publication reçue', 'publications reçues')} de « Publications à examiner ». Vérifiez l’aperçu, puis importez.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
@@ -102,7 +107,7 @@
     } catch (e) {
       console.error(e);
       say('load-status', 'Impossible de lire ce contenu : ' + (e && e.message ? e.message : e), 'err');
-    } finally { busy = false; $('analyse').disabled = false; if (rows.length) updateCounts(); }
+    } finally { busy = false; $('analyse').disabled = false; if (rows.length) updateCounts(); else listMode(false); }
   }
 
   function readBib(text) {
@@ -280,7 +285,7 @@
     finally { searching = false; libReady = true; rows.forEach((x) => { x.cv.pending = false; }); $('cv-search').classList.add('is-done'); }
     shareConf(rows); judgeRows();
     const n = (s) => rows.filter((x) => x.status === s).length;
-    stage((skipSearch ? 'Recherche arrêtée' : 'Recherche terminée') + ` : ${many(n('ok') + n('warn'), 'prête', 'prêtes')}, ${n('read')} à relire.`);
+    stage((sourceLabel === FROM_LIST ? (skipSearch ? 'Complément arrêté' : 'Complément terminé') : skipSearch ? 'Recherche arrêtée' : 'Recherche terminée') + ` : ${many(n('ok') + n('warn'), 'prête', 'prêtes')}, ${n('read')} à relire.`);
   }
   $('cv-skip').addEventListener('click', () => { skipSearch = true; stage('Arrêt de la recherche…'); });
 
@@ -449,7 +454,7 @@
     return null;
   }
   async function resume(d) {
-    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = d.from === FROM_LIST ? FROM_LIST : 'CV'; editing = -1; owner = null; $('cv-search').hidden = true;
+    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = d.from === FROM_LIST ? FROM_LIST : 'CV'; listMode(sourceLabel === FROM_LIST); editing = -1; owner = null; $('cv-search').hidden = true;
     try {
       skipped = Array.isArray(d.skipped) ? d.skipped : [];
       rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested, flagged: !!x.flagged }; });
@@ -861,6 +866,7 @@
   });
   $('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) { $('paste').value = ''; await loadFile(f); } });
   $('reset').addEventListener('click', () => {
+    listMode(false);
     rows = []; lastList = []; skipped = []; editing = -1; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', ''); dropDraft(); say('paste-status', ''); $('file').value = ''; $('paste').value = ''; say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
   });

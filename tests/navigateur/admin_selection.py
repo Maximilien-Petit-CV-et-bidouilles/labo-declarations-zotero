@@ -71,12 +71,15 @@ try:
     ok(pg.locator('.tag.ok',has_text='envoyée vers Import').count()==3 and pg.locator('[data-pick]:checked').count()==0,'liste d’origine : trois lignes marquées, décochées')
     R=lambda s:im.locator('#rows tr',has_text=s).first
     ok(im.locator('#rows tr').count()==3 and sorted(hids[0])==['hal-01111111','hal-02222222'],'trois lignes, notices HAL lues dans HAL',im.inner_text('#load-status')); ok('Publications à examiner' in sp(im.inner_text('#load-status')) and 'selection' not in im.url,'message, adresse propre',im.url)
+    ok(im.is_hidden('#paste') and im.is_hidden('#file') and im.inner_text('#h-load').lower()=='votre sélection' and im.is_hidden('#desc-cv') and 'Complément terminé' in im.inner_text('#cv-search-text'),'zone « Coller un CV » repliée, « Complément »',im.inner_text('#card-load'))
     ok(len(asked)<=1 and not any('complet' in u for u in asked),'notices HAL non recherchées ailleurs',asked)
     t=R('déjà complet').inner_text(); ok('Reconnue dans HAL' in t and R('déjà complet').locator('input').is_checked(),'article : reconnu, coché',t)
     t=R('présentée à Lyon').inner_text(); ok('Colloque inventé' in t and 'Lyon' in t,'communication : colloque et ville',t); ok('compléter' in t,'public manquant signalé',t); ok(R('présentée à Lyon').locator('input[type=checkbox]').is_enabled(),'… sans bloquer')
     t=R('seul Cairn').inner_text(); ok('Le livre inventé' in t and 'Éditions Test' in t and '11-29' in t,'chapitre de Cairn : livre, éditeur, pages',t); ok('Reconnue dans Cairn' in t,'chapitre : Cairn fait foi',t)
     v=axe(im); ok(not v,'axe, aperçu',v); im.screenshot(path=OUT+'sel_import.png',full_page=True)
-    im.reload(); im.wait_for_timeout(500); ok(im.is_visible('#cv-draft'),'page rechargée : reprise proposée'); im.click('#cv-draft-go'); im.wait_for_timeout(300); ok(im.locator('#rows tr').count()==3 and len(hids)==1,'reprise sans nouvelle recherche')
+    for w in (375,320): im.set_viewport_size({'width':w,'height':900}); ok(im.evaluate(wide),'aperçu à %d px'%w); im.screenshot(path=OUT+'sel_import%d.png'%w)
+    im.set_viewport_size({'width':1280,'height':900})
+    im.reload(); im.wait_for_timeout(500); ok(im.is_visible('#cv-draft') and im.is_visible('#paste'),'page rechargée : reprise proposée'); im.click('#cv-draft-go'); im.wait_for_timeout(300); ok(im.locator('#rows tr').count()==3 and len(hids)==1,'reprise sans nouvelle recherche')
     # une relecture en cours n'est jamais remplacée sans accord
     put=lambda:im.evaluate("localStorage.setItem('larequoi.selection',JSON.stringify({at:Date.now(),items:[{title:'Une autre sélection importante',year:2025,type:'ART',authors:['Morel Zoé'],srcs:['Cairn']}]}))")
     said=[]; put(); im.once('dialog',lambda g:(said.append(sp(g.message)),g.dismiss())); im.goto(U+'/import.html?selection=1'); im.wait_for_timeout(500)
@@ -88,6 +91,8 @@ try:
     im.click('#go'); im.wait_for_selector('#card-report:not([hidden])'); g={x['title'][:12]:x for x in sent}
     ok(len(sent)==3,'trois notices envoyées',list(g)); c=json.dumps(g.get('Une communic',{}),ensure_ascii=False); ok(all(k in c for k in ('conferencePaper','Colloque inventé','Lyon','2025-05-12')),'communication envoyée avec son colloque',c)
     x=g.get('Un chapitre ',{}) or next((x for x in sent if 'Cairn' in x['title']),{}); c=json.dumps(x,ensure_ascii=False); ok('bookSection' in c and '9782000000001' in c and 'Passant' in c,'chapitre envoyé avec ISBN et auteur',c)
+    ok(im.is_hidden('#paste'),'reprise : zone repliée aussi'); n=im.locator('#rows tr').count(); im.click('#list-other-go'); ok(im.is_visible('#paste') and im.is_visible('#analyse') and im.is_hidden('#list-other') and im.evaluate("document.activeElement.id")=='paste' and im.locator('#rows tr').count()==n,'bouton : la zone revient, l’aperçu reste')
+    im.fill('#paste','@article{a, title={Un titre}, author={Dupont, Marie}, journal={R}, year={2024}}'); im.click('#analyse'); im.wait_for_function("!document.getElementById('analyse').disabled"); ok(im.locator('#rows tr').count()==1 and im.is_visible('#paste'),'… et sert comme d’habitude')
     ok(not errs,'aucune erreur JS',errs)
     im.goto(U+'/import.html?selection=1'); im.wait_for_timeout(500); ok('plus disponible' in sp(im.inner_text('body')) or im.is_visible('#cv-draft'),'sélection déjà utilisée : dite'); cx.close()
     for w in (375,320):

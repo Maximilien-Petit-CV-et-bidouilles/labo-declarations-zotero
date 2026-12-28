@@ -579,6 +579,8 @@
     .linkbtn { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
     .cv-skipped { margin: 12px 0; font-size: .85rem; } .cv-skipped ul { margin: 6px 0 6px 18px; } .cv-skipped li { margin-bottom: 4px; overflow-wrap: anywhere; }
     .cv-skipped summary { cursor: pointer; font-weight: 600; }
+    /* sélection venue de « Publications à examiner » : la zone « Coller un CV » est repliée */
+    #card-load.from-list .f-section > :not(.f-section-head):not(#load-status):not(#list-other) { display: none; }
     .cv-draft { border: 1px solid var(--rule-dark); background: #faf9f7; padding: 14px 16px; margin-bottom: 18px; } .cv-draft .row { margin-top: 10px; }
     #card-load.is-drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
     .cv-search { margin-top: 12px; font-size: .9rem; } .cv-search progress { width: 100%; margin: 8px 0; } .cv-search.is-done progress, .cv-search.is-done button { display: none; }
@@ -645,7 +647,7 @@
     <div class="page-head">
       <p class="breadcrumb">LAREQUOI · Zotero · <span>Import par lot</span></p>
       <h1>Importer des <em>publications</em></h1>
-      <p class="page-desc">Collez la liste de publications de votre CV, ou chargez votre CV Word, un fichier CSV ou BibTeX. Vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <p class="page-desc"><span id="desc-cv">Collez la liste de publications de votre CV, ou chargez votre CV Word, un fichier CSV ou BibTeX. </span>Vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
       <div id="session-bar" class="session-bar" role="status" hidden></div>
     </div>
@@ -675,6 +677,7 @@
           <button type="button" class="btn-secondary" id="reset">Réinitialiser</button>
         </div>
         <p id="load-status" class="status" role="status" aria-live="polite"></p>
+        <div class="row" id="list-other" hidden><button type="button" class="btn-secondary" id="list-other-go">Importer un CV ou un fichier</button></div>
         <details class="help">
           <summary>Formats acceptés</summary>
           <ul>
