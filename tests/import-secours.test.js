@@ -133,3 +133,20 @@ test("livres : plusieurs notices de la même œuvre et de la même année sont a
   assert.equal(C.sure(court, [b("Le jardinage", "tome 1", 1977, "1"), b("Le jardinage", "tome 2", 1977, "2")]), null);
   assert.equal(C.sure(cv, [b(T, S, 1976, "1"), b(T, S, 1978, "2")]), null);
 });
+
+test("livres : un article n'est jamais proposé, les autres éditions le sont, un sous-titre collé au titre n'empêche pas la reconnaissance", () => {
+  const who = [{ given: "Marie", family: "Durand" }], b = (title, sub, year, isbn) => C.fromBook({ source: "BnF", title, sub, year, isbn: isbn || "", publisher: "", authors: [{ family: "Durand", given: "Marie" }] });
+  const cr = (type, year, title) => C.record({ DOI: "10.1000/x" + year, type, title: [title || "Le phenomene potager"], issued: { "date-parts": [[year]] }, author: who.concat({ given: "X", family: "Critique" }) });
+  const cv = it({ itemType: "book", title: "Le phénomène potager", date: "1963" });
+  // compte rendu du livre, même titre et mêmes auteurs : ni reconnu, ni proposé
+  assert.equal(C.pick(cv, [cr("journal-article", 1963)]), null); assert.deepEqual(C.near(cv, [cr("journal-article", 1963), cr("book-chapter", 1963)]), []);
+  assert.deepEqual(C.near(it({ title: "Le phénomène potager", date: "1963" }), [cr("book", 1963)]), []);      // et l'inverse
+  // autres éditions : proposées, la plus proche d'abord, jamais reconnues d'office
+  const ed = [b("Le Phénomène potager", "essai", 1985), b("Le Phénomène potager", "essai", 1971)];
+  assert.equal(C.sure(cv, ed), null); assert.deepEqual(C.near(cv, ed).map((r) => r.years[0]), [1971, 1985]);
+  assert.deepEqual(C.near(cv, [b("Le Phénomène viticole", "", 1985)]), []);
+  // sous-titre collé au titre
+  assert.ok(C.sure(cv, [b("Le Phénomène potager, essai sur les tendances jardinières", "", 1963)])); assert.ok(C.sure(cv, [b("Le Phénomène potager : essai", "", 1964)]));
+  assert.equal(C.sure(cv, [b("Le Phénomène potager, tome 2", "", 1963)]), null); assert.equal(C.sure(cv, [b("Le Phénomène potager en ville", "", 1963)]), null);
+  assert.equal(C.sure(it({ itemType: "book", title: "Stratégie", date: "1963" }), [b("Stratégie, structure et décision", "", 1963)]), null);      // un seul mot : trop court pour être sûr
+});

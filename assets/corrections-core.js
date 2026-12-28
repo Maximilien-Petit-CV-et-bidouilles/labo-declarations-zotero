@@ -60,10 +60,16 @@
     return rec.titles.some((t) => { const o = titleKey(t); if (o === k) return true;
       const [s, l] = o.length < k.length ? [o, k] : [k, o]; return s.split(' ').length >= 5 && l.startsWith(s + ' '); });
   }
+  // Livre dont le catalogue colle le sous-titre au titre (« Le phénomène X, essai sur… ») : la ponctuation marque la fin du titre. Un tome n'est pas un sous-titre.
+  function gluedTitle(a, rec) {
+    const k = titleKey(a); if (rec.type !== 'book' || k.split(' ').filter((w) => w.length > 2).length < 2) return false;
+    return rec.titles.some((t) => [...t.matchAll(/\s*[,:;.]\s+/g)].some((m) => titleKey(t.slice(0, m.index)) === k && !/^(?:tomes?|vol(?:ume)?s?|t|parties?|livre|n)\b\.?\s*[°\divxlc]/i.test(t.slice(m.index + m[0].length))));
+  }
+  const bookTitle = (it, rec) => sameTitle(it.title, rec) || (it.itemType === 'book' && gluedTitle(it.title, rec));
   const KINDS = { journalArticle: ['journal-article'], book: ['book', 'monograph', 'edited-book', 'reference-book'], bookSection: ['book-chapter', 'book-section'] };
   function sameWork(it, rec) {
     const y = yearOf(it), first = (it.creators || []).find(isAuthor);
-    if (!(KINDS[it.itemType] || KINDS.journalArticle).includes(rec.type) || !sameTitle(it.title, rec) || !y || !rec.years.some((v) => Math.abs(v - y) <= 1) || !first) return false;
+    if (!(KINDS[it.itemType] || KINDS.journalArticle).includes(rec.type) || !bookTitle(it, rec) || !y || !rec.years.some((v) => Math.abs(v - y) <= 1) || !first) return false;
     const mine = words([first.firstName, first.lastName, first.name].filter(Boolean).join(' '));
     return rec.authors.some((a) => { const f = words(a.family); return f.length && f.every((w) => mine.includes(w)); });
   }
@@ -162,9 +168,11 @@
   // Ressemblance d'une notice trouvée avec la ligne du CV, de 0 à 1,2 ; 0 si elle n'est pas présentable (autre auteur, autre époque, titre éloigné)
   function closeness(it, rec) {
     const people = (it.creators || []).filter((c) => isAuthor(c) && (c.lastName || c.name)).map((c) => words(c.lastName || c.name)), a = sig(it.title), y = yearOf(it);
+    const isBook = KINDS.book.includes(rec.type); if ((it.itemType === 'book') !== isBook) return 0;      // le compte rendu d'un livre porte souvent son titre et le nom de son auteur
     if (!a.size || !rec.authors.length || !people.some((p) => rec.authors.some((x) => { const f = words(x.family); return f.length && (f.every((w) => p.includes(w)) || p.every((w) => f.includes(w))); }))) return 0;
-    const gap = y && rec.years.length ? Math.min(...rec.years.map((v) => Math.abs(v - y))) : 2; if (gap > 3) return 0;
-    const dice = Math.max(0, ...rec.titles.map((t) => { const b = sig(t); if (!b.size) return 0; const n = [...a].filter((w) => b.has(w)).length, small = Math.min(a.size, b.size); return n / small >= 0.8 && small >= 3 ? Math.max(0.6, 2 * n / (a.size + b.size)) : 2 * n / (a.size + b.size); }));
+    const gap = y && rec.years.length ? Math.min(...rec.years.map((v) => Math.abs(v - y))) : 2, same = isBook && bookTitle(it, rec);
+    if (gap > 3) return same ? 0.6 - 0.001 * Math.min(gap, 100) : 0;      // même livre, autre édition : à proposer, après les notices plus proches
+    const dice = Math.max(same ? 0.9 : 0, ...rec.titles.map((t) => { const b = sig(t); if (!b.size) return 0; const n = [...a].filter((w) => b.has(w)).length, small = Math.min(a.size, b.size); return n / small >= 0.8 && small >= 3 ? Math.max(0.6, 2 * n / (a.size + b.size)) : 2 * n / (a.size + b.size); }));
     return dice < 0.55 ? 0 : dice + (gap ? -0.05 * gap : 0.2);
   }
   // Les plus proches d'abord, sans répétition

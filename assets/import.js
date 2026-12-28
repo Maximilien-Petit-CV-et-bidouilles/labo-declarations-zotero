@@ -156,7 +156,7 @@
       const sure = judged.find((x) => x[0] === 'sure'), prob = judged.find((x) => x[0] === 'prob');
       if (sure) { it.halId = HalStatus.idN(sure[1].id); it._cv.found = 'HAL'; it._cv.url = sure[1].uri || halPage(it.halId); ids.set(it.halId, it); }
       else if (h.via === 'id' && !prob) { it._cv.badDoi = it.halId; it.halId = ''; }
-      else if (prob) { const d = prob[1], id = HalStatus.idN(d.id); it._cv.cands.push({ source: 'HAL', halId: id, title: d.title, who: (d.authors || []).slice(0, 6).join(', '), info: String(d.year || ''), url: d.uri || halPage(id) }); }
+      else if (prob && (it.pubType === 'book') === /^D?OUV/.test(prob[1].type || (it.pubType === 'book' ? 'OUV' : ''))) { const d = prob[1], id = HalStatus.idN(d.id); it._cv.cands.push({ source: 'HAL', halId: id, title: d.title, who: (d.authors || []).slice(0, 6).join(', '), info: String(d.year || ''), url: d.uri || halPage(id) }); }
     });
     if (!ids.size) return;
     (await halRecords([...ids.keys()])).forEach((rec, id) => { const it = ids.get(id); if (it) it._cv.added = CorrectionsCore.enrich(it, rec, PEOPLE, match); });
@@ -251,7 +251,7 @@
     if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `${v.confirmed ? 'Confirmée avec' : 'Reconnue dans'} ${IN(v.found)}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', v.reviewed ? '' : again, bad, base].filter(Boolean).join(' '); return; }
     x.status = 'read'; x.selected = false;
     const c = v.cands[0], and = (l) => l.join(', ').replace(/, ([^,]+)$/, ' et $1');
-    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} ». Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', again, bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
+    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} »${otherEdition(x.item, c) ? ` (${c.rec.years[0]}, peut-être une autre édition)` : ''}. Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', again, bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
   }
 
   function renderSkipped() {
@@ -293,7 +293,7 @@
     const opts = (l, cur) => l.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
     const v = rows[i].cv, c = rows[i].status === 'read' ? v.cands[0] : null, more = left ? ', suivante' : '';
     const ask = !c ? '' : `<div class="cand" role="group" aria-label="Publication proche trouvée dans ${esc(IN(c.source))}"><p><b>Est-ce celle-ci ?</b> Trouvée dans ${esc(IN(c.source))}${v.cands.length > 1 ? ` (${v.cands.length} propositions)` : ''}.</p>
-      <p class="t-title">${esc(c.title)}</p><p class="t-sub">${esc([c.who, c.info].filter(Boolean).join(' · '))}${/^https:\/\//.test(c.url || '') ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Voir la notice</a>` : ''}</p>${otherEdition(it, c) ? `<p class="status warn">L’année diffère de celle du CV (${esc(yearIn(it.date))}) : c’est peut-être une autre édition. Son ISBN ne sera pas repris.</p>` : ''}
+      <p class="t-title">${esc(c.title)}</p><p class="t-sub">${esc([c.who, c.info].filter(Boolean).join(' · '))}${/^https:\/\//.test(c.url || '') ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Voir la notice</a>` : ''}</p>${otherEdition(it, c) ? `<p class="status warn">L’année diffère de celle du CV (${esc(yearIn(it.date))}) : c’est peut-être une autre édition. Son ISBN et son DOI ne seront pas repris.</p>` : ''}
       <div class="row"><button type="button" class="btn-primary" data-yes="${i}">Oui, compléter${more}</button><button type="button" class="btn-secondary" data-no="${i}">Non</button></div></div>`;
     return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p>${ask}${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
       <label><span>Type</span><select data-e="pubType">${opts(Object.entries(TYPE_LABEL), it.pubType)}</select></label>
@@ -360,7 +360,7 @@
   // « Oui » : la ligne est complétée avec la notice trouvée. Son titre remplace celui du CV, c'est lui que l'on vient de confirmer.
   async function accept(i) {
     const x = rows[i], v = x.cv, c = v.cands[0]; if (!c) return;
-    readEdit(i); let rec = c.rec || null; if (rec && otherEdition(x.item, c)) rec = { ...rec, isbn: '', edition: '' };
+    readEdit(i); let rec = c.rec || null; if (rec && otherEdition(x.item, c)) rec = { ...rec, isbn: '', doi: '', edition: '' };
     if (c.halId) {
       busy = true; $('edit-' + i).querySelectorAll('button').forEach((b) => { b.disabled = true; });
       try { rec = (await halRecords([c.halId])).get(c.halId) || null; } catch (_) { rec = null; } finally { busy = false; }
