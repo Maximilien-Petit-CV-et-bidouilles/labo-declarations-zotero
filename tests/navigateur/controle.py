@@ -20,6 +20,7 @@ with sync_playwright() as p:
     pg.route('**/*',lambda r: r.fulfill(json={'items':items}) if 'public-suivi' in r.request.url else (r.continue_() if r.request.url.startswith('http://localhost:8794') else r.abort()))
     pg.goto('http://localhost:8794/controle.html'); pg.wait_for_selector('#cards button'); pg.wait_for_timeout(300)
     card=lambda s:int(pg.locator('#cards button[data-s="%d"] b'%s).inner_text())
+    chk('ouverture sur « Évaluation » : sans les notices d’avant 2024',pg.input_value('#yr')=='eval' and card(0)==len([i for i in items if i['date']=='' or '2022' not in i['date'] and '2023' not in i['date']]),card(0)); pg.select_option('#yr',''); pg.wait_for_timeout(200)
     # 1. filtre chercheur
     pg.select_option('#who','Khalil Ait Said'); pg.wait_for_timeout(200)
     chk('filtre Khalil : 1 seule publication (plus celle de Karim)',card(0)==1,card(0))

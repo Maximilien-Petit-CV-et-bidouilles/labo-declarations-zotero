@@ -203,6 +203,7 @@
         <div class="btns"><button type="button" class="primary" id="go">Écrire dans Zotero</button><button type="button" class="ghost" id="cancel">Annuler</button></div>
       </div>
 
+      <p style="margin-top:14px"><label for="fPer">Période</label> <select id="fPer"></select></p>
       <h2 class="sec">Propositions automatiques</h2>
       <div class="controls-block">
         <div class="corr-tools" style="border-bottom:1px solid var(--rule)">
@@ -264,6 +265,7 @@
   <script src="/assets/collab-core.js"></script>
   <script src="/assets/fnege-core.js"></script>
   <script src="/assets/revues-core.js"></script>
+  <script src="/assets/periode-core.js"></script>
   <script src="/controle-qualite.js"></script>
   <script src="/assets/corrections-core.js"></script>
   <script src="/assets/pays.js"></script>
@@ -272,6 +274,8 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    $('fPer').innerHTML = Periode.html() + '<option value="">Tout</option>';
+    const pool = () => ITEMS.filter(it => Periode.match(it, $('fPer').value));      // notices de la période choisie
     const LIMIT = 20;                                  // notices par envoi (même limite que le serveur)
     const FIELD = { ISSN: 'ISSN', language: 'Langue', DOI: 'DOI', biblio: 'Volume, numéro, pages', firstNames: 'Prénom', volume: 'volume', issue: 'numéro', pages: 'pages', place: 'Lieu', publisher: 'Éditeur', ISBN: 'ISBN',
       'x-country': 'Pays', 'x-audience': 'Public', 'x-peerreviewing': 'Comité de lecture', 'x-invitedcommunication': 'Communication invitée', 'x-proceedings': 'Actes' };
@@ -342,7 +346,7 @@
     // Propositions : champs vides (et prénoms abrégés), d'après Mir@bel, la liste FNEGE, les autres notices, le titre, la liste des chercheurs et Crossref
     function propose(){
       const tr = QC.translations(ITEMS), out = [], who = CollabCore.creatorMatcher(PEOPLE);
-      ITEMS.forEach(it => {
+      pool().forEach(it => {
         const base = { key: it.key, title: it.title || '(sans titre)', url: it.zoteroUrl, sub: [QC.yearOf(it), it.publicationTitle || it.bookTitle || it.conferenceName].filter(Boolean).join(' · '), tr: tr.has(it) };
         const add = (field, set, show, from, more) => out.push({ ...base, field, set, show, from, ...more });
         const rec = CR && CR.recs.get(it.key), found = !!rec && CR.found.has(it.key);
@@ -391,7 +395,7 @@
     }
     function renderManual(){
       const stop = !HEALTH || HEALTH.state !== 'ok', dis = stop || BUSY ? ' disabled' : '';
-      const list = ITEMS.filter(it => it.itemType === 'conferencePaper').map(it => ({ it, m: missing(it) })).filter(x => x.m.place || x.m.ask.length);
+      const list = pool().filter(it => it.itemType === 'conferencePaper').map(it => ({ it, m: missing(it) })).filter(x => x.m.place || x.m.ask.length);
       $('man').innerHTML = list.length ? list.map(({ it, m }) => {
         const d = DRAFT.get(it.key) || {}, k = escapeHtml(it.key), t = escapeHtml(it.title || '(sans titre)');
         const sel = (f, lab, opts, none) => `<label><span>${lab}</span><select data-man="${k}" data-f="${f}"${dis}><option value="">${none}</option>${opts.map(([v, l]) => `<option value="${v}"${d[f] === v ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></label>`;
@@ -424,12 +428,14 @@
       renderManual(); count();
     }
     function count(){
+      const cvOld = ITEMS.filter(it => Periode.isArchive(it) && SUG.has(it.key) && Object.keys(SUG.get(it.key).set).length).length;
       const k = pickedKeys().size, over = k > LIMIT, a = $('apply');
       a.disabled = BUSY || !PICKED.size || over || !HEALTH || HEALTH.state !== 'ok';
       a.textContent = PICKED.size ? `Appliquer (${PICKED.size})` : 'Appliquer';
-      $('info').textContent = `${PROPS.length} correction(s) proposée(s) sur ${new Set(PROPS.map(p => p.key)).size} notice(s). ${PICKED.size} cochée(s)` + (over ? `, sur ${k} notices : ${LIMIT} au plus par envoi, décochez-en ${k - LIMIT}.` : '.');
+      $('info').textContent = `${PROPS.length} correction(s) proposée(s) sur ${new Set(PROPS.map(p => p.key)).size} notice(s). ${PICKED.size} cochée(s)` + (over ? `, sur ${k} notices : ${LIMIT} au plus par envoi, décochez-en ${k - LIMIT}.` : '.')
+        + (cvOld && $('fPer').value === 'eval' ? ` Dans les archives, ${cvOld} notice(s) ont aussi des compléments venus d’un CV.` : '');
     }
-    function setBusy(v){ BUSY = v; ['all', 'none', 'go', 'cancel', 'fField', 'cr'].forEach(i => { $(i).disabled = v; }); document.querySelectorAll('[data-undo], [data-man]').forEach(b => { b.disabled = v; }); if (v) document.querySelectorAll('[data-save]').forEach(b => { b.disabled = true; }); count(); }
+    function setBusy(v){ BUSY = v; ['all', 'none', 'go', 'cancel', 'fField', 'fPer', 'cr'].forEach(i => { $(i).disabled = v; }); document.querySelectorAll('[data-undo], [data-man]').forEach(b => { b.disabled = v; }); if (v) document.querySelectorAll('[data-save]').forEach(b => { b.disabled = true; }); count(); }
 
     async function load(keepReport){
       if (BUSY) return; setBusy(true); setMsg('Lecture des notices…', 'info'); if (!keepReport) $('report').hidden = true; hideConfirm();
@@ -481,7 +487,7 @@
     function hideConfirm(){ PENDING = null; $('confirm').hidden = true; }
 
     function crHint(){
-      const n = CorrectionsCore.plan(ITEMS).jobs.length, s = Math.ceil(n * 2 / 10) * 10;
+      const n = CorrectionsCore.plan(pool()).jobs.length, s = Math.ceil(n * 2 / 10) * 10;
       $('crInfo').textContent = n ? `Pour les DOI, les volumes, numéros et pages, et certains prénoms. Environ ${s < 60 ? s + ' secondes' : Math.ceil(s / 60) + ' minute(s)'}.` : 'Rien à chercher dans Crossref.';
       $('cr').hidden = !n;
     }
@@ -489,7 +495,7 @@
       if (BUSY) return; setBusy(true); hideConfirm();
       const before = PROPS.length;
       try {
-        CR = await CorrectionsCore.crossref(ITEMS, (i, n) => { if (i % 5 === 0) $('crInfo').textContent = `Recherche dans Crossref : ${Math.round(100 * i / n)} %`; });
+        CR = await CorrectionsCore.crossref(pool(), (i, n) => { if (i % 5 === 0) $('crInfo').textContent = `Recherche dans Crossref : ${Math.round(100 * i / n)} %`; });
         propose();
         $('crInfo').textContent = `Recherche terminée : ${Math.max(0, PROPS.length - before)} proposition(s) de plus.`
           + (CR.mismatch ? ` ${CR.mismatch} notice(s) mise(s) de côté : leur DOI mène à un autre titre dans Crossref.` : '')
@@ -527,6 +533,7 @@
       hideConfirm(); render();
     });
     $('none').addEventListener('click', () => { PICKED.clear(); hideConfirm(); render(); });
+    $('fPer').addEventListener('change', () => { PICKED.clear(); hideConfirm(); CR = null; propose(); crHint(); render(); });
     $('fField').addEventListener('change', () => { PICKED.clear(); hideConfirm(); render(); });     // jamais de ligne cochée hors de l'écran
     $('apply').addEventListener('click', () => {
       const ps = PROPS.filter(p => PICKED.has(idOf(p))), by = new Map(), names = new Map(), n = {};

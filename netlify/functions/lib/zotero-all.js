@@ -44,17 +44,22 @@ async function page(cfg, start, timeout, itemType, trashed) {
 async function once(cfg, opts) {
   const timeout = (opts && opts.timeout) || 15000, max = (opts && opts.max) || 20000;
   const seen = new Map();
-  let start = 0, total = null, version = null;
-  for (let guard = 0; guard < 500 && start < max; guard++) {
-    const p = await page(cfg, start, timeout, opts && opts.itemType, opts && opts.trashed);
-    if (version == null) version = p.version;
-    if (total == null) total = p.total;
-    if (!p.items.length) break;
-    p.items.forEach((z) => { const k = z && (z.key || (z.data && z.data.key)); if (k) seen.set(k, z); });
-    start += p.items.length;
-    if (!p.hasMore) break;
+  const read = (at) => page(cfg, at, timeout, opts && opts.itemType, opts && opts.trashed);
+  const keep = (p) => p.items.forEach((z) => { const k = z && (z.key || (z.data && z.data.key)); if (k) seen.set(k, z); });
+  const first = await read(0), total = first.total;
+  keep(first);
+  if (first.hasMore && first.items.length === PAGE && total != null) {
+    // total connu : pages suivantes par quatre à la fois, sinon une grande bibliothèque dépasserait le temps accordé à la fonction
+    const starts = [], pages = []; let next = 0;
+    for (let s = PAGE; s < Math.min(total, max); s += PAGE) starts.push(s);
+    const lane = async () => { while (next < starts.length) { const i = next++; pages[i] = await read(starts[i]); } };
+    await Promise.all(Array.from({ length: Math.min(4, starts.length) }, lane));
+    pages.forEach(keep);
+  } else {
+    let p = first, start = first.items.length;
+    for (let guard = 0; guard < 500 && p.hasMore && p.items.length && start < max; guard++) { p = await read(start); keep(p); start += p.items.length; }
   }
-  return { items: [...seen.values()], total, version };
+  return { items: [...seen.values()], total, version: first.version };
 }
 
 // -> { items, total, version, complete }

@@ -710,6 +710,7 @@
   <script src="/chercheurs.js"></script>
   <script src="/assets/chart-alt.js"></script>
   <script src="/assets/collab-core.js"></script>
+  <script src="/assets/periode-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/depot-aide.js"></script>
@@ -746,7 +747,7 @@
       const paint = (HAL = new Map()) => {
       const tagFor = it => { const h = HAL.get(it.key); if (!h) return ''; const l = HalStatus.LABELS[h.s]; const t = `<span class="tag ${l.cls}">${l.txt}</span>`; return /^https:\/\//.test(h.url || '') ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">${t}</a>` : t; };
       const cnt = k => mine.filter(it => HAL.get(it.key)?.s === k).length;
-      const sum = HAL.size ? `<p class="legend">${cnt('coll')} sur HAL (labo) · ${cnt('hal')} hors labo · ${cnt('prob')} à vérifier · <b>${cnt('todo')} à déposer</b> <button type="button" id="x2hal">Exporter pour X2HAL</button></p>` : '<p class="legend">Vérification HAL en cours…</p>';
+      const sum = HAL.size ? `<p class="legend">${cnt('coll')} sur HAL (labo) · ${cnt('hal')} hors labo · ${cnt('prob')} à vérifier · <b>${cnt('todo')} à déposer</b>${cnt('abs') ? ` · ${cnt('abs')} d’avant ${Periode.START} hors de HAL` : ''} <button type="button" id="x2hal">Exporter pour X2HAL</button></p>` : '<p class="legend">Vérification HAL en cours…</p>';
       $('pubs').innerHTML = sum + `<h2>Publications (${mine.length})</h2>` + (mine.length ? '<ul>' + mine.map(it =>
         `<li>${CollabCore.doiUrl(it.doi) ? link(CollabCore.doiUrl(it.doi), it.title) : esc(it.title)}<div class="mini">${esc(year(it))} · ${esc(it.publicationTitle || it.bookTitle || it.conferenceName || it.publisher)} ${tagFor(it)}</div>${HAL.get(it.key)?.s === 'coll' ? `<div class="aide" data-k="${esc(it.key)}"></div>` : ''}</li>`).join('') + '</ul>'
         : '<p>Aucune publication trouvée dans la base.</p>');

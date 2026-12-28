@@ -1,6 +1,6 @@
 // netlify/functions/admin-hal-author.js
 // Lecture seule : publications HAL d'un chercheur (pour la page « Publications à examiner »).
-//   GET ?field=authIdPerson_i|authIdFormPerson_s|authIdHal_s &value=<identifiant> [&from=2020]
+//   GET ?field=authIdPerson_i|authIdFormPerson_s|authIdHal_s &value=<identifiant> [&from=2020][&to=2023]
 //   GET ?ids=hal-1,hal-2 (60 au plus)  : notices données par IdRef
 //   → { total, docs:[{ halId, uri, doi, title, year, type, authors, venue, inColl }] }
 // Réservé aux comptes connectés. Seuls trois champs HAL et des valeurs de forme stricte sont acceptés :
@@ -68,10 +68,12 @@ exports.handler = async (event, context) => {
     }
     const from = /^(19|20)\d{2}$/.test(String(qs.from || "")) ? String(qs.from) : String(new Date().getFullYear() - 5);
 
+    const to = /^(19|20)\d{2}$/.test(String(qs.to || "")) ? String(qs.to) : "*";
+
     const q = field === "authIdPerson_i" ? `${field}:${value}` : `${field}:"${value}"`;
     const params = new URLSearchParams({
       q, wt: "json", fl: FL, rows: "300", sort: "producedDateY_i desc",
-      fq: `producedDateY_i:[${from} TO *]`,
+      fq: `producedDateY_i:[${from} TO ${to}]`,
     });
     params.append("fq", "docType_s:(ART OR COMM OR COUV OR OUV)");
     // pagination : jusqu'à PAGES pages de 300 ; au-delà, la réponse est marquée « tronquée »

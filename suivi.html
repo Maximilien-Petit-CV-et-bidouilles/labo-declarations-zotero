@@ -687,7 +687,7 @@
     .fold { margin-top: 20px; background: var(--page); border: 1px solid var(--rule); }
     .fold summary { padding: 14px 24px; cursor: pointer; font-weight: 600; }
 
-    .hal-stats { grid-template-columns: repeat(5, 1fr); }
+    .hal-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
     .fnege-stats { grid-template-columns: repeat(8, 1fr); }
     .fnege-stats .fnege-cap { grid-column: 1 / -1; padding: 10px 14px 0; font-size: .8rem; color: var(--muted); background: var(--page); }
     .fnege-stats button.stat b { font-size: 1.3rem; }
@@ -792,6 +792,7 @@
             <option value="hal">HAL, hors labo</option>
             <option value="prob">À vérifier</option>
             <option value="todo">À déposer</option>
+            <option value="abs">Absentes de HAL, avant 2024</option>
             <option value="err">Non vérifié</option>
           </select>
           <select id="filterAxis" aria-label="Axe de recherche">
@@ -802,7 +803,7 @@
             <option value="none">Sans axe</option>
             <option value="suggested">Axe suggéré (non confirmé)</option>
           </select>
-          <select id="filterYear" aria-label="Année">
+          <select id="filterYear" aria-label="Période">
             <option value="all">Toutes années</option>
           </select>
           <select id="filterDdrs" aria-label="Thème DDRS">
@@ -853,6 +854,7 @@
         <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false" title="Présente dans HAL, mais pas rattachée au LAREQUOI."><b id="hHal">—</b><span>HAL, hors labo</span></button>
         <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false" title="Une notice HAL lui ressemble : à comparer."><b id="hProb">—</b><span>HAL : à vérifier</span></button>
         <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false" title="Introuvable dans HAL."><b id="hTodo">—</b><span>à déposer</span></button>
+        <button type="button" class="stat hstat" data-hal="abs" aria-pressed="false" hidden title="Publications d’avant 2024 introuvables dans HAL : aucun dépôt n’est demandé."><b id="hAbs">—</b><span>absentes de HAL, avant 2024</span></button>
         <button type="button" class="stat hstat" data-hal="err" aria-pressed="false" title="HAL n’a pas répondu pour ces publications. « Rafraîchir » relance la vérification."><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
       <div class="stats-grid fnege-stats" role="group" aria-label="Rang FNEGE de la revue des articles">
@@ -994,6 +996,7 @@
   <script src="/chercheurs.js"></script>
   <script src="/assets/chart-alt.js"></script>
   <script src="/assets/collab-core.js"></script>
+  <script src="/assets/periode-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/fnege-core.js"></script>
@@ -1415,8 +1418,7 @@
       const base = ALL.filter(it => {
         if (fType !== 'all' && it.itemType !== fType) return false;
 
-        const y = it.year || '';
-        if (fYear !== 'all' && y !== fYear) return false;
+        if (!Periode.match(it, fYear)) return false;
 
         const flags = it.flags || {};
 
@@ -1456,13 +1458,14 @@
       document.querySelectorAll('.stat[data-needs]').forEach(el => el.setAttribute('aria-pressed', el.dataset.needs === fNeeds));
 
       // compteurs HAL ; « … » tant que HAL n'a pas répondu
-      const hc = { coll:0, hal:0, prob:0, todo:0, err:0 };
+      const hc = { coll:0, hal:0, prob:0, todo:0, abs:0, err:0 };
       let pending = 0;
       for (const it of forHal){ const h = HAL.get(it.key); if (!h) pending++; else if (hc[h.s] !== undefined) hc[h.s]++; }
       const hv = n => pending && !n ? '…' : String(n);
       $('hColl').textContent = hv(hc.coll); $('hHal').textContent = hv(hc.hal);
       $('hProb').textContent = hv(hc.prob); $('hTodo').textContent = hv(hc.todo);
-      $('hErr').textContent = String(hc.err);
+      $('hErr').textContent = String(hc.err); $('hAbs').textContent = hv(hc.abs);
+      $('hAbs').parentElement.hidden = !hc.abs && fHal !== 'abs';
       document.querySelectorAll('.hstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.hal === fHal));
 
       // compteurs FNEGE : articles seulement
@@ -1570,8 +1573,8 @@
       const years = [...new Set(items.map(i => i.year).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
       const sel = $('filterYear');
       const cur = sel.value;
-      sel.innerHTML = `<option value="all">Toutes années</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
-      sel.value = years.includes(cur) ? cur : 'all';
+      sel.innerHTML = `<option value="all">Toutes années</option>` + Periode.html() + years.map(y => `<option value="${y}">${y}</option>`).join('');
+      sel.value = years.includes(cur) || cur === 'eval' || cur === 'arch' ? cur : 'all';
     }
 
     // Vérification HAL : résultats reçus au fil de l'eau, affichage regroupé, page courante conservée

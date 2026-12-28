@@ -9,7 +9,7 @@ def chk(n,c,i=''): res.append((n,bool(c))); print(('OK  ' if c else 'FAIL'),n,(i
 A=[{'creatorType':'author','firstName':'A','lastName':'Passant'}]
 def W(i): return 'q'+''.join(chr(97+(i//(26**k))%26) for k in range(3))+'x'
 # 60 articles : 20 sur HAL (par DOI), 10 hors labo, 30 à déposer ; un sur trois sur la RSE
-def mk(req=False): return [{'key':'K%04d'%i,'itemType':'journalArticle','title':('La RSE vue par ' if i%3==0 else 'Le contrôle vu par ')+W(i),'date':'%d-01-01'%(2026-i//10),'creators':A,'flags':{'hal_create':'yes'} if req and i==0 else {},
+def mk(req=False): return [{'key':'K%04d'%i,'itemType':'journalArticle','title':('La RSE vue par ' if i%3==0 else 'Le contrôle vu par ')+W(i),'date':'%d-01-01'%(2026-i//20),'creators':A,'flags':{'hal_create':'yes'} if req and i==0 else {},
   'doi':'10.1234/d%d'%i if i<20 else '','publicationTitle':'Revue inventée','halId':'','tags':[],'zoteroUrl':'https://www.zotero.org/groups/1/items/K%04d'%i} for i in range(60)]
 docs=[{'id':'hal-%d'%i,'doi':'10.1234/d%d'%i,'uri':'https://hal.science/hal-%d'%i,'title':'x','year':2026} for i in range(20)]
 S={'items':mk(),'live':'ok','copy':'ok','hal':'ok'}; log=[]; held=[]
@@ -69,7 +69,7 @@ with sync_playwright() as p:
     box=pg.locator('#x2prob'); off=box.screenshot(); chk('X2HAL : case au style normal',box.evaluate("e=>getComputedStyle(e).appearance")=='auto')
     box.check(); pg.wait_for_timeout(100); chk('X2HAL : une case cochée se voit',box.screenshot()!=off)
     # contenu de l'export : domaine, réglages du lot, notices à corriger, affiliations
-    pg.click('#x2cancel'); keep=S['items']; S['items']=[dict(x) for x in keep]
+    pg.click('#x2cancel'); keep=S['items']; S['items']=[dict(x,date='2025'+x['date'][4:]) for x in keep]
     S['items'][40].update(creators=[{'creatorType':'author','firstName':'Zoé El','lastName':'Fictif'}],doi='10.1234/a_b%c',tags=['FNEGE 4','gouvernance']); S['items'][41].update(itemType='conferencePaper',conferenceName='Colloque inventé'); S['items'][42].update(creators=[{'creatorType':'author','firstName':'Adrien','lastName':'Passant'}])
     q=page(); q.click('#x2hal'); q.wait_for_timeout(200); f=q.inner_text('#x2fix').replace('\u00a0',' '); chk('X2HAL : notices à corriger','Noms d’auteurs à vérifier : 29 notices' in f and 'sans ville ni pays (obligatoire) : 1 notice' in f and 'exportée en français : 30 notices' in f,f)
     q.click('#x2fix [data-k=names] summary'); chk('X2HAL : lien vers la notice Zotero',q.get_attribute('#x2fix [data-k=names] a:has-text("%s")'%W(40),'href').endswith('/K0040') and 'nom mal coupé' in q.inner_text('#x2fix [data-k=names]'))

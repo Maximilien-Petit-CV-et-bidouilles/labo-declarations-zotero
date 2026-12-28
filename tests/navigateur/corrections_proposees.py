@@ -11,7 +11,7 @@ WID="window.netlifyIdentity=(function(){const h={},u={email:'a@b.fr',jwt:async()
 try:
   with sync_playwright() as p:
     b=p.chromium.launch()
-    def page(w=1280):
+    def page(w=1280,tout=True):
         pg=b.new_page(viewport={'width':w,'height':900}); pg.errs=[]; pg.on('pageerror',lambda e:pg.errs.append(str(e))); pg.on('dialog',lambda d:d.accept())
         def route(r):
             if r.request.url.endswith('/chercheurs.js'): return r.fulfill(content_type='application/javascript',body="const CHERCHEURS=[{nom:'Anita Montclar',variantes:[],actif:true},{nom:'Jasmine Yucca',variantes:[],actif:true}];")
@@ -32,8 +32,12 @@ try:
                 try: o=urllib.request.urlopen(q); return r.fulfill(status=200,content_type='application/json',body=o.read().decode())
                 except urllib.error.HTTPError as e: return r.fulfill(status=e.code,content_type='application/json',body=e.read().decode())
             r.continue_()
-        pg.route('**/*',route); pg.goto('http://localhost:%d/admin-corrections.html'%P); pg.wait_for_timeout(2500); return pg
+        pg.route('**/*',route); pg.goto('http://localhost:%d/admin-corrections.html'%P); pg.wait_for_timeout(2500)
+        if tout: pg.select_option('#fPer',''); pg.wait_for_timeout(100)
+        return pg
     def ax(pg): pg.add_script_tag(content=axe); return pg.evaluate('axe.run().then(r=>r.violations.map(v=>v.id+" "+v.nodes[0].target))')
+    pg=page(tout=False); y=pg.evaluate("PROPS.map(p=>Periode.isArchive(ITEMS.find(i=>i.key===p.key)))"); chk('ouverture sur « Évaluation » : aucune archive, compléments d’un CV signalés',pg.input_value('#fPer')=='eval' and len(y)>0 and not any(y) and 'Dans les archives, 2 notice(s)' in pg.inner_text('#info'),pg.inner_text('#info'))
+    pg.select_option('#fPer','arch'); pg.wait_for_timeout(100); y=pg.evaluate("PROPS.map(p=>Periode.isArchive(ITEMS.find(i=>i.key===p.key)))"); chk('archives seules',len(y)>0 and all(y)); pg.close()
     pg=page(); n0=pg.locator('#rows tr').count(); print('   ',pg.inner_text('#info'))
     chk('propositions',n0>40); chk('rien coché',pg.locator('#rows input:checked').count()==0 and pg.locator('#apply').is_disabled()); chk('rien écrit',J('/state')['posts']==0)
     chk('pas de XSS',pg.evaluate('window.XSS')is None and '<img src=x' in pg.inner_text('#rows')); chk('traductions marquées','Traduction probable' in pg.inner_text('#rows'))

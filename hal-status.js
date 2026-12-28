@@ -1,4 +1,4 @@
-// Statut HAL de chaque publication : coll (dans la collection du labo) / hal (hors collection) / prob / todo / err
+// Statut HAL de chaque publication : coll (dans la collection du labo) / hal (hors collection) / prob / todo / abs (absente, avant la période d'évaluation) / err
 // Rapprochement : identifiant HAL ou DOI (certain), sinon titre + année + type de document + auteurs.
 (function () {
   // lettres non décomposées par Unicode (mêmes règles que assets/collab-core.js) ; les alphabets non latins sont conservés
@@ -50,6 +50,7 @@
     hal: { txt: "HAL, hors labo", cls: "warn" },
     prob: { txt: "À vérifier", cls: "warn" },
     todo: { txt: "À déposer", cls: "bad" },
+    abs: { txt: "Absente de HAL", cls: "" },          // avant la période d'évaluation : constaté, sans relance de dépôt
     err: { txt: "Non vérifié", cls: "" },
   };
   const rank = (j) => (j === "sure" ? 2 : j === "prob" ? 1 : 0);
@@ -88,6 +89,7 @@
   async function run(items, onDone, opts) {
     opts = opts || {};
     const res = new Map();
+    const put = (it, o) => res.set(it.key, o.s === "todo" && window.Periode && Periode.isArchive(it) ? { ...o, s: "abs" } : o);
     const done = () => { if (onDone) onDone(res); };
     let coll;
     try {
@@ -110,7 +112,7 @@
     // les notices restantes : recherche dans tout HAL (résultats mis en cache pour la durée TTL)
     const cache = opts.cache ? cacheLoad() : null;
     const todo = [];
-    rest.forEach((it) => { const c = cache && !opts.fresh && cache[sig(it)]; if (c) res.set(it.key, c.o); else todo.push(it); });
+    rest.forEach((it) => { const c = cache && !opts.fresh && cache[sig(it)]; if (c) put(it, c.o); else todo.push(it); });
     done();
 
     const chunks = []; for (let i = 0; i < todo.length; i += 40) chunks.push(todo.slice(i, i + 40));
@@ -124,7 +126,7 @@
         const b = best(it, h.candidates || []);
         out = !b ? { s: "todo" } : b.j === "sure" ? { s: b.doc.inColl ? "coll" : "hal", url: b.doc.uri } : { s: "prob", url: b.doc.uri };
       }
-      res.set(it.key, out); if (cache) cache[sig(it)] = { o: out, t: Date.now() };
+      put(it, out); if (cache) cache[sig(it)] = { o: out, t: Date.now() };
     });
     async function worker() {
       while (next < chunks.length) {

@@ -128,6 +128,8 @@ Le champ **Extra** de Zotero porte, en plus du texte libre :
 - une ligne `Declarant:` (nom du déclarant, choisi dans la liste ou saisi librement ; **aucune adresse e-mail n'est enregistrée** ; non exposée par la page Suivi) ;
 - un bloc `[DLAB]…[/DLAB]` géré par `lib/dlab.js` : demandes (`hal_create`, `comms_publish`), traitement (`hal_done`, `comms_done`, dates), `hal_id`, `comms_link`, `axes`, `ddrs`, et les lignes `carbon_*` pour les communications. Le serveur ne touche qu'aux lignes concernées et conserve le reste tel quel ; `sanitizeExtra` valide ce qui arrive du navigateur.
 
+**Deux périodes dans une seule base** (`assets/periode-core.js`, année limite `START` = 2024) : « Évaluation » (depuis 2024, notices sans date comprises) et « Archives » (avant). C'est l'année de publication qui décide, rien n'est écrit dans Zotero. Le Suivi montre tout ; Contrôle et Corrections s'ouvrent sur « Évaluation ». Pour une archive, le contrôle ne signale que titre, auteurs, type et doublons, et une absence de HAL est constatée (`abs`) sans dépôt demandé ni export X2HAL. Collecte : `admin-hal.html`, période « Archives », notices de la collection HAL du laboratoire cochées d'avance, 200 par envoi.
+
 ### Netlify Blobs
 
 | Magasin | Contenu | Conservation |

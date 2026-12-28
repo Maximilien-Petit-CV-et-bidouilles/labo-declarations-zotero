@@ -89,17 +89,17 @@
 
   // → { hal: [identifiants], docs: [{ halId, uri, doi, title, year, type, authors, venue, src }], aside: n } ; null si la réponse n'a pas la forme attendue
   // aside : thèses, articles grand public, catalogues étrangers (copies de fiches, homonymes fréquents) et références illisibles
-  function docs(json, from) {
+  function docs(json, from, to) {
     const all = roles(json); if (!all) return null;
     const hal = new Set(), out = new Map(); let aside = 0;
     all.filter((r) => MINE[r.code]).forEach((r) => r.docs.forEach((d) => {
-      if (d.referentiel === 'hal') { const id = d.id.toLowerCase().replace(/v\d+$/, ''), y = lastYear(d.citation); if (/^[a-z0-9]+-\d{5,10}$/.test(id) && (!y || y >= from)) hal.add(id); return; }
+      if (d.referentiel === 'hal') { const id = d.id.toLowerCase().replace(/v\d+$/, ''), y = lastYear(d.citation); if (/^[a-z0-9]+-\d{5,10}$/.test(id) && (!y || (y >= from && !(to && y > to)))) hal.add(id); return; }
       const read = READ[d.referentiel]; if (!read) { aside++; return; }
       const uri = d.URL.replace(/^http:/, 'https:').replace(/#id$/, '').replace(/\?lang=\w+$/, ''); let x = null;
       try { x = read(d); } catch (e) { console.error(e); }
       const title = x ? bare(x.title) : '';
       if (!x || title.length < 3 || (!x.year && !x.doi)) { aside++; return; }
-      if (x.year && x.year < from) return;
+      if (x.year && (x.year < from || (to && x.year > to))) return;
       const key = x.doi ? 'doi:' + x.doi : 'ir:' + hash(d.referentiel + uri);
       if (!out.has(key)) out.set(key, { halId: key, uri, doi: x.doi || '', title, year: x.year || null, type: x.type, authors: x.authors.map(person), people: x.order ? [] : x.authors.map(split), venue: bare(x.venue), place: x.place || '', publisher: x.publisher || '', pages: x.pages || '', issue: x.issue || '', isbn: x.isbn || '', inColl: false, src: NAME[d.referentiel] });
     }));

@@ -185,7 +185,7 @@
               <option value="oa">OpenAlex (chercheurs avec ORCID)</option>
               <option value="ir">IdRef (Cairn, Sudoc, Érudit, HAL…)</option>
             </select></div>
-          <div class="field"><label for="from">Publications depuis</label>
+          <div class="field"><label for="from">Période</label>
             <select id="from" style="width:100%"></select></div>
           <div class="field"><label for="whoSel">Chercheur à analyser</label>
             <select id="whoSel" style="width:100%"><option value="all">Tous les chercheurs</option></select></div>
@@ -267,6 +267,7 @@
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script src="/chercheurs.js"></script>
+  <script src="/assets/periode-core.js"></script>
   <script src="/assets/hal-todo-core.js"></script>
   <script src="/assets/idref-core.js"></script>
   <script>
@@ -331,7 +332,7 @@
     }
     (function init(){
       const y = new Date().getFullYear();
-      $('from').innerHTML = Array.from({ length: 12 }, (_, i) => y - i).map(v => `<option value="${v}"${v === y - 4 ? ' selected' : ''}>${v}</option>`).join('');
+      $('from').innerHTML = Array.from({ length: 12 }, (_, i) => y - i).map(v => `<option value="${v}"${v === y - 4 ? ' selected' : ''}>Depuis ${v}</option>`).join('') + `<option value="arch">${Periode.OPTIONS[1][1]}</option>`;
       const names = RES.map(r => r.nom).sort((a, b) => a.localeCompare(b, 'fr'));
       fillWho();
       $('fWho').insertAdjacentHTML('beforeend', names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''));
@@ -350,12 +351,12 @@
     // ── analyse ──
     const wait = (ms) => new Promise(ok => setTimeout(ok, ms));
     // IdRef est interrogé par ce navigateur (il ne répond pas aux serveurs du site), un chercheur à la fois, un appel par seconde au plus
-    async function askIdref(ppn, from){
+    async function askIdref(ppn, from, to){
       for (let turn = 0; ; turn++) {
         try {
           const r = await fetch(IdrefCore.url(ppn), { signal: AbortSignal.timeout(20000), credentials: 'omit' });
           if (!r.ok) throw new Error('IdRef ' + r.status);
-          const d = IdrefCore.docs(await r.json(), +from); if (!d) throw new Error('IdRef : réponse inattendue');
+          const d = IdrefCore.docs(await r.json(), +from, to); if (!d) throw new Error('IdRef : réponse inattendue');
           return d;
         } catch (e) { if (turn) throw e; await wait(2000); }
       }
@@ -363,7 +364,7 @@
     async function run(){
       if (RUNNING) return;
       RUNNING = true; $('run').disabled = true; setMsg('');
-      const from = $('from').value, only = $('whoSel').value, on = sourcesOf(), oa = on.includes('oa');
+      const old = $('from').value === 'arch', from = old ? '1950' : $('from').value, to = old ? Periode.START - 1 : 0, until = to ? '&to=' + to : '', only = $('whoSel').value, on = sourcesOf(), oa = on.includes('oa');
       const people = RES.filter(r => only === 'all' || r.nom === only);
       const list = people.filter(r => on.some(k => HAS[k](r)));
       const missing = only === 'all' ? people.filter(r => !on.some(k => HAS[k](r))).map(r => r.nom) : [];
@@ -383,12 +384,12 @@
         const one = async ({ k, r }) => {
           try {
             if (k === 'ir') {
-              const d = await askIdref(r.ppn, from); add('ir', r, d.docs); aside += d.aside;
+              const d = await askIdref(r.ppn, from, to); add('ir', r, d.docs); aside += d.aside;
               d.hal.forEach(id => viaIdref.set(id, (viaIdref.get(id) || []).concat(r.nom)));
             } else {
               const d = await api(k === 'oa'
-                ? '/.netlify/functions/admin-openalex-author?orcid=' + encodeURIComponent(r.orcid) + '&from=' + encodeURIComponent(from)
-                : '/.netlify/functions/admin-hal-author?field=' + encodeURIComponent(r.q.field) + '&value=' + encodeURIComponent(r.q.value) + '&from=' + encodeURIComponent(from));
+                ? '/.netlify/functions/admin-openalex-author?orcid=' + encodeURIComponent(r.orcid) + '&from=' + encodeURIComponent(from) + until
+                : '/.netlify/functions/admin-hal-author?field=' + encodeURIComponent(r.q.field) + '&value=' + encodeURIComponent(r.q.value) + '&from=' + encodeURIComponent(from) + until);
               if (d.truncated) truncated.push(r.nom);
               add(k, r, (d.docs || []).map(x => k === 'oa'
                 ? { ...x, halId: x.key, uri: x.doi ? 'https://doi.org/' + x.doi : /^oa:W\d+$/.test(x.key) ? 'https://openalex.org/' + x.key.slice(3) : '', inColl: false, src: 'OpenAlex' }
@@ -408,10 +409,10 @@
           $('progress').textContent = `Lecture dans HAL des notices signalées par IdRef : ${Math.min(i + 50, ids.length)} sur ${ids.length}…`;
           try {
             const d = await api('/.netlify/functions/admin-hal-author?ids=' + part.map(encodeURIComponent).join(','));
-            (d.docs || []).filter(x => !x.year || x.year >= +from).forEach(x => got.hal.push({ ...x, hal: x.halId, src: 'HAL', who: (viaIdref.get(low(x.halId)) || []).slice() }));
+            (d.docs || []).filter(x => !x.year || (x.year >= +from && !(to && x.year > to))).forEach(x => got.hal.push({ ...x, hal: x.halId, src: 'HAL', who: (viaIdref.get(low(x.halId)) || []).slice() }));
           } catch (e) { if (e.status === 401 || e.status === 403) throw e; console.error(e); lost += part.length; }
         }
-        DOCS = HalTodo.merge([...got.hal, ...got.oa, ...got.ir]).map(doc => Object.assign(doc, { match: index.classify(doc) }));
+        DOCS = HalTodo.merge([...got.hal, ...got.oa, ...got.ir]).filter(d => !to || d.year <= to).map(doc => Object.assign(doc, { match: index.classify(doc) }));
         // croisement avec HAL (par DOI uniquement) : ce qui est déjà déposé se pré-remplit depuis HAL
         let halCross = true;
         const need = DOCS.filter(d => d.doi && !d.hal && d.match.status !== 'known');
@@ -425,7 +426,7 @@
             chunk.forEach(d => { const h = m[d.halId]; if (h && h.id) { d.inHal = String(h.id); d.halUri = String(h.uri || ''); } });
           }
         } catch (e) { halCross = false; }
-        const bits = [`${DOCS.length} publication(s) trouvée(s) dans ${on.map(k => LABEL[k]).join(', ')} pour ${list.length} chercheur(s), depuis ${from}.`];
+        const bits = [`${DOCS.length} publication(s) trouvée(s) dans ${on.map(k => LABEL[k]).join(', ')} pour ${list.length} chercheur(s), ${old ? 'avant ' + Periode.START : 'depuis ' + from}.`];
         if (failed.length) bits.push(`Échec pour : ${failed.join(', ')} — relancez l’analyse pour ces chercheurs.`);
         if (lost) bits.push(`HAL n’a pas répondu pour ${lost} notice(s) signalée(s) par IdRef : relancez l’analyse.`);
         if (missing.length) bits.push(`${on.length > 1 ? 'Sans aucun identifiant' : { hal: 'Sans identifiant HAL exploitable', oa: 'Sans ORCID', ir: 'Sans IdRef' }[on[0]]} (non analysés) : ${missing.join(', ')}.`);
@@ -436,7 +437,13 @@
         if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
         $('progress').textContent = bits.join(' ');
         $('results').hidden = false;
-        PICK.clear(); fillYears(); SHOWN = 100; render();
+        PICK.clear(); fillYears(); SHOWN = 100;
+        if (old) {      // archives : ce qui est sûr et complet est coché d'avance (collection HAL du laboratoire, sans doublon)
+          DOCS.filter(d => group(d) === 'todo' && d.inColl && d.hal).forEach(d => PICK.add(d.halId));
+          $('view').value = 'todo'; ['fWho', 'fType', 'fYear'].forEach(i => { $(i).value = 'all'; }); $('q').value = '';
+          $('progress').textContent += ` ${PICK.size} publication(s) de la collection HAL du laboratoire cochée(s) d’avance.`;
+        }
+        render();
       } catch (e) {
         console.error(e);
         setMsg(e.message, 'error'); $('progress').textContent = 'Analyse interrompue.';
@@ -512,7 +519,7 @@
     }
 
     // ── choix par lot : seules comptent les publications cochées ET visibles avec les filtres du moment ──
-    const PICK = new Set();
+    const PICK = new Set(), LOT = 200;      // LOT : publications envoyées en une fois vers la page Import
     const pickable = () => $('view').value !== 'known';
     const picked = (list) => (list || filtered()).filter(d => PICK.has(d.halId));
     const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
@@ -521,18 +528,18 @@
       $('pickAll').checked = n > 0 && n === list.length; $('pickAll').indeterminate = n > 0 && n < list.length; $('pickAll').disabled = !list.length;
       $('pickAllText').textContent = `Tout cocher (${list.length})`;
       $('pickN').textContent = n ? plural(n, 'cochée', 'cochées') : '';
-      $('bulkImport').hidden = back; $('bulkImport').disabled = !n; $('bulkImport').textContent = n ? `Importer la sélection (${n})` : 'Importer la sélection';
+      $('bulkImport').hidden = back; $('bulkImport').disabled = !n; $('bulkImport').textContent = n > LOT ? `Importer les ${LOT} premières` : n ? `Importer la sélection (${n})` : 'Importer la sélection';
       $('bulkDrop').disabled = !n || !IGNORED_OK; $('bulkDrop').textContent = back ? 'Rétablir la sélection' : 'Écarter la sélection';
     }
     // la sélection passe par ce navigateur ; la page Import s'ouvre dans un nouvel onglet, et cette liste reste ouverte
     function sendPicked(){
-      const l = picked(); if (!l.length) return;
+      const all = picked(), l = all.slice(0, LOT); if (!l.length) return;
       const items = l.map(d => ({ hal: d.hal || d.inHal || '', doi: d.doi || '', title: d.title, year: d.year, type: d.type, authors: (d.authors || []).slice(0, 60), people: (d.people || []).slice(0, 60), venue: d.venue || '', place: d.place || '', publisher: d.publisher || '', pages: d.pages || '', issue: d.issue || '', isbn: d.isbn || '', srcs: d.links.map(x => x.src) }));
       try { localStorage.setItem('larequoi.selection', JSON.stringify({ at: Date.now(), items })); }
       catch (e) { console.error(e); setMsg('Votre navigateur refuse de garder la sélection (navigation privée ?). Importez les publications une par une.', 'error'); return; }
       const w = window.open('/import.html?selection=1', '_blank'); if (!w) { location.assign('/import.html?selection=1'); return; }
       l.forEach(d => { d.sent = true; PICK.delete(d.halId); });
-      setMsg(plural(l.length, 'publication envoyée', 'publications envoyées') + ' vers la page Import, ouverte dans un autre onglet.', 'ok'); render();
+      setMsg(plural(l.length, 'publication envoyée', 'publications envoyées') + ' vers la page Import, ouverte dans un autre onglet.' + (all.length > l.length ? ` Il en reste ${all.length - l.length} cochée(s)\u00a0: terminez cet import, puis revenez ici pour la suite.` : ''), 'ok'); render();
     }
     async function dropPicked(){
       const l = picked(), act = $('view').value === 'ignored' ? 'restore' : 'ignore'; if (!l.length) return;

@@ -1,5 +1,8 @@
 // Contrôle qualité des notices Zotero avant dépôt dans HAL (X2HAL) : repère ce qui manque ou pose problème
 (function () {
+  const Periode = typeof module !== "undefined" ? require("./assets/periode-core.js") : window.Periode;
+  // Avant la période d'évaluation, on ne signale que l'indispensable (assets/periode-core.js)
+  const ARCHIVE = new Set(["title", "authors", "type", "dup"]);
   // lettres non décomposées par Unicode (mêmes règles que assets/collab-core.js) ; les alphabets non latins sont conservés
   const FOLD = { "ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "þ": "th", "ı": "i" };
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[łøßæœđðþı]/g, (c) => FOLD[c]).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -99,7 +102,8 @@
     const TR = translations(all || items);
     const out = [];
     items.forEach((it) => {
-      const c = []; const add = (code, detail, links) => c.push({ code, detail: detail || "", links: links || [] });
+      const old = Periode.isArchive(it);
+      const c = []; const add = (code, detail, links) => { if (!old || ARCHIVE.has(code)) c.push({ code, detail: detail || "", links: links || [] }); };
       const type = it.itemType;
       if (!norm(it.title)) add("title");
       const creators = (Array.isArray(it.creators) ? it.creators : []).filter((x) => !x.creatorType || x.creatorType === "author" || x.creatorType === "editor");

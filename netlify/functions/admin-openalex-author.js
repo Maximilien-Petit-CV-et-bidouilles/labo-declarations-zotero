@@ -1,6 +1,6 @@
 // netlify/functions/admin-openalex-author.js
 // Lecture seule : publications d'un chercheur d'après OpenAlex, retrouvées par son ORCID (pour « Publications à examiner »).
-//   GET ?orcid=0000-0003-0015-1354 [&from=2022]
+//   GET ?orcid=0000-0003-0015-1354 [&from=2022][&to=2023]
 //   → { total, truncated, docs:[{ key, doi, title, year, type, authors, venue }] }
 // Réservé aux comptes connectés. L'ORCID doit avoir sa forme stricte : rien n'est inséré tel quel dans la requête.
 // Pas de recherche par nom (trop d'homonymes). Types gardés : articles, livres, chapitres (communications si la source est un colloque).
@@ -64,8 +64,10 @@ exports.handler = async (event, context) => {
     if (!ORCID_RE.test(orcid)) return json(400, { error: "bad_request", message: "ORCID invalide." });
     const from = /^(19|20)\d{2}$/.test(String(qs.from || "")) ? String(qs.from) : String(new Date().getFullYear() - 5);
 
+    const to = /^(19|20)\d{2}$/.test(String(qs.to || "")) ? `,to_publication_date:${qs.to}-12-31` : "";
+
     const params = new URLSearchParams({
-      filter: `author.orcid:https://orcid.org/${orcid},from_publication_date:${from}-01-01,type:article|book|book-chapter|review`,
+      filter: `author.orcid:https://orcid.org/${orcid},from_publication_date:${from}-01-01${to},type:article|book|book-chapter|review`,
       "per-page": String(MAX),
       sort: "publication_year:desc",
       select: "id,doi,title,display_name,publication_year,type,authorships,primary_location",
