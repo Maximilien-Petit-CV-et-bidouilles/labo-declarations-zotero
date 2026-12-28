@@ -11,6 +11,7 @@ import * as netlifyBlobs from "@netlify/blobs";
 import all from "./lib/zotero-all.js";
 import blob from "./lib/blobstore.js";
 import journal from "./lib/journal.js";
+import attente from "./lib/attente.js";
 
 blob.useBlobs(netlifyBlobs);
 
@@ -35,6 +36,8 @@ export default async function handler() {
     for (const old of keys.slice(0, Math.max(0, keys.length - KEEP))) await store.delete(old);
 
     await journal.record(null, WHO, { action: "backup", target: name, detail: `${r.items.length} notices, ${Math.round(gz.length / 1024)} Ko${r.complete ? "" : " — INCOMPLÈTE (écart avec le total Zotero)"}` });
+    // ménage de la salle d'attente (refusées depuis plus de 30 jours) ; sans effet sur la sauvegarde s'il échoue
+    try { await attente.purge(null); } catch (e) { console.error("backup-auto (salle d'attente) :", e && e.message); }
     return new Response("ok");
   } catch (e) {
     console.error("backup-auto :", e && e.message ? e.message : e);

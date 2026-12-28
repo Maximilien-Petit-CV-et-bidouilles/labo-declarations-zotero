@@ -45,6 +45,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
 | `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion |
 | `admin-corrections.html` | Corrections proposées : compléter ISSN, langue, DOI, volume, numéro, pages, prénoms abrégés, et les communications (lieu, réponses HAL), avec validation et annulation | connexion |
+| `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser. Pas encore branchée aux formulaires ni à l’import | connexion |
 | `admin-journal.html` | Journal des actions du back-office, export CSV | connexion |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales ; la page Confidentialité reste à faire valider par le DPO | libre |
 | `auth.html`, `404.html` | Activation d'un compte invité (Netlify Identity), page d'erreur | libre |
@@ -104,6 +105,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
 | `admin-chercheurs` | connexion | Gestion de la liste des chercheurs |
 | `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
+| `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai |
 | `admin-journal`, `admin-backup` | connexion | Journal ; sauvegarde complète téléchargeable |
 | `backup-auto.mjs` | planifiée | Sauvegarde quotidienne |
 | `theses-auto.mjs` | planifiée | Renouvelle chaque nuit la liste des thèses (theses.fr), cinq essais entre 3 h et 7 h UTC |
@@ -127,6 +129,7 @@ Le champ **Extra** de Zotero porte, en plus du texte libre :
 | `backups` | Sauvegardes automatiques `zotero-AAAA-MM-JJ.json.gz` | 30 dernières |
 | `chercheurs` | Versions de la liste des chercheurs | 30 dernières |
 | `corrections` | Lots de corrections faites depuis `admin-corrections.html` (valeurs posées, résultat, annulation) | tous |
+| `attente` | Notices envoyées sans connexion, en attente d’un administrateur (une par enregistrement, avec le nom du déclarant) | jusqu’à la décision ; notices refusées : 30 jours |
 | `write-budget` | Compteurs horaires d'écriture (anti-abus, aucune donnée personnelle) | illimitée (pas de purge) |
 | `hal-ignored` | Publications écartées, avec l'adresse de l'administrateur, la date et le motif : mémoire de la page « Publications à examiner » (clé `i/<identifiant>`) | illimitée |
 
@@ -164,7 +167,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `docx` et `pdf` (lecture des fichiers), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `docx` et `pdf` (lecture des fichiers), `attente` (salle d’attente), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -197,6 +200,10 @@ Quand HAL et Crossref ne trouvent rien, les articles et chapitres sont cherchés
 ### Corrections proposées
 
 Les propositions sont calculées dans le navigateur (`assets/revues-core.js` pour les ISSN, `controle-qualite.js` pour la langue, `assets/corrections-core.js` pour les prénoms et Crossref). Crossref est interrogé depuis le navigateur, sur demande, une requête par seconde au plus (limite du service) ; un DOI n'est proposé que si le titre, l'année et le premier auteur concordent. Le lieu et les réponses HAL des communications se saisissent à la main (lignes `tex.x-…` du champ Extra). Le serveur revérifie tout : champs et valeurs autorisés, champ encore vide dans Zotero, version de la notice, sauvegarde de la nuit complète. Le lot est enregistré avant l'écriture. Seule valeur remplacée : un prénom abrégé. L'annulation ne touche un champ que s'il contient encore la valeur posée. L'outil ne supprime et ne fusionne jamais de notice.
+
+### Salle d’attente
+
+Construite en trois étapes : (1) la page Admin et le stockage, **faite** ; (2) la page Import, avec l’envoi direct pour un administrateur connecté et un interrupteur ; (3) les formulaires Publication et Conférence, et la recherche de doublons parmi les notices en attente. `netlify/functions/lib/attente.js` garde chaque notice telle qu’elle partirait dans Zotero. À l’acceptation, un jeton d’écriture propre à chaque notice empêche Zotero de la créer deux fois, même si le stockage montre encore une notice déjà traitée. Les doublons (`assets/attente-core.js`) sont signalés et jamais cochés d’avance. L’envoi d’essai n’est jamais écrit dans Zotero.
 
 ### Liste des chercheurs (gestion depuis le back-office)
 

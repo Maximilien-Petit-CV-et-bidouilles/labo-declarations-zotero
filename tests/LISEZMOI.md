@@ -28,7 +28,7 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 | Corrections proposées | `corrections_proposees` |
 | Suivi | `suivi_*`, `revues_mirabel` |
 | Thèses | `theses` |
-| Admin | `admin*`, `alerte_sauvegarde`, `liste_sauvegardes` |
+| Admin | `admin*` (dont `admin_attente`, la salle d’attente), `alerte_sauvegarde`, `liste_sauvegardes` |
 | Contrôle, Collaborations, fiche chercheur, CV | `controle`, `collaborations*`, `homonymes` |
 | Communication (formulaire) | `conference_carbone` |
 | Tout le site | `toutes_les_pages`, `accessibilite_generale` |

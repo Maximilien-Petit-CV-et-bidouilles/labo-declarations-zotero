@@ -155,6 +155,7 @@
         <select id="autoBackups" title="Sauvegardes automatiques : une par nuit, les 30 dernières sont conservées"></select>
         <button type="button" class="ghost" id="autoBackupDl">Télécharger</button>
       </span>
+      <a class="navbtn" href="/admin-attente.html"><span id="waiting">Envois à valider</span> →</a>
       <a class="navbtn" href="/admin-hal.html">Publications HAL à examiner →</a>
       <a class="navbtn" href="/admin-chercheurs.html">Liste des chercheurs →</a>
       <a class="navbtn" href="/admin-corrections.html">Corrections proposées →</a>
@@ -659,6 +660,10 @@
       } catch (e) { sel.innerHTML = '<option value="">Liste momentanément indisponible : rechargez la page dans une minute</option>'; dl.disabled = true; }
       finally { backupsLoading = false; }
     }
+    // nombre de notices en salle d'attente ; en cas d'échec, le lien reste sans nombre
+    async function loadWaiting(){
+      try { const r = await authedFetch('/.netlify/functions/admin-attente?count=1'), d = r.ok ? await r.json() : {}; $('waiting').textContent = 'Envois à valider' + (d.pending ? ` (${d.pending})` : ''); } catch (e) { console.error(e); }
+    }
     $('autoBackupDl').addEventListener('click', async () => {
       const name = $('autoBackups').value; if (!name) return;
       const b = $('autoBackupDl'); b.disabled = true; setMsg('Téléchargement de la sauvegarde…', 'info');
@@ -709,11 +714,11 @@
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => {
         showAuthUI(user);
-        if (user) { load(); loadAutoBackups(); } else setMsg('Cliquez sur « Se connecter ».', 'info');
+        if (user) { load(); loadAutoBackups(); loadWaiting(); } else setMsg('Cliquez sur « Se connecter ».', 'info');
       });
-      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); loadAutoBackups(); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); loadAutoBackups(); loadWaiting(); });
       window.netlifyIdentity.on('logout', () => {
-        showAuthUI(null); ALL = []; VIEW = []; $('rows').innerHTML = ''; $('lastUpdate').textContent = '';
+        showAuthUI(null); $('waiting').textContent = 'Envois à valider'; ALL = []; VIEW = []; $('rows').innerHTML = ''; $('lastUpdate').textContent = '';
         setMsg('Vous êtes déconnecté.', 'info');
       });
       window.netlifyIdentity.init();

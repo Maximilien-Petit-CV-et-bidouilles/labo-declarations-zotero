@@ -1,0 +1,82 @@
+// Salle d'attente : stockage, acceptation, refus, doublons. Zotero, Blobs et la connexion sont simulés ; noms inventés.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const F = (p) => path.join(__dirname, "..", "netlify", "functions", p);
+process.env.ZOTERO_API_KEY = "k"; process.env.ZOTERO_LIBRARY_TYPE = "users"; process.env.ZOTERO_LIBRARY_ID = "1"; process.env.ADMIN_EMAILS = "a@b.fr";
+
+const S = {}; let stale = null;      // stale : liste périmée renvoyée par le stockage (une suppression n'est visible qu'au bout d'une minute)
+require.cache[require.resolve("@netlify/blobs")] = { id: "x", filename: "x", loaded: true, exports: { connectLambda() {}, getStore({ name }) {
+  const m = (S[name] = S[name] || {});
+  return { async get(k) { return m[k] ? JSON.parse(m[k]) : stale && stale[k] ? JSON.parse(stale[k]) : null; }, async setJSON(k, v) { m[k] = JSON.stringify(v); }, async delete(k) { delete m[k]; },
+    async list(o) { return { blobs: [...new Set([...Object.keys(m), ...(name === "attente" && stale ? Object.keys(stale) : [])])].filter((k) => !o || !o.prefix || k.startsWith(o.prefix)).map((key) => ({ key })) }; } };
+} } };
+const A = require(F("lib/attente.js")), { buildItem } = require(F("lib/zotero-item.js"));
+let posts, answer; const tokens = new Set();
+const reset = () => { S.attente = {}; S.journal = {}; stale = null; posts = []; answer = null; tokens.clear(); };
+global.fetch = async (url, o) => {
+  const t = o.headers["Zotero-Write-Token"], res = (st, d) => ({ ok: st < 400, status: st, json: async () => d });
+  if (answer) return answer(res);
+  if (tokens.has(t)) return res(412, {}); tokens.add(t); const [item] = JSON.parse(o.body); posts.push(item); return res(200, { successful: { 0: { key: "KEY" + String(posts.length).padStart(5, "0") } }, failed: {} });
+};
+let ip = 0;
+const call = async (method, body, o = {}) => {
+  const r = await require(F("admin-attente.js")).handler({ httpMethod: method, queryStringParameters: o.qs, headers: { host: "x.fr", origin: o.origin || "https://x.fr", ...(o.out ? {} : { authorization: "Bearer t" }), "x-nf-client-connection-ip": "3.3.3." + ip++ }, body: body && JSON.stringify(body) }, o.out ? {} : { clientContext: { user: { email: o.email || "a@b.fr" } } });
+  return { st: r.statusCode, d: JSON.parse(r.body) };
+};
+const article = (title, o) => buildItem({ pubType: "journalArticle", title, authors: [{ firstName: "Marie", lastName: "Durand" }], date: "2020", publication: "Revue A", extra: "Declarant: Marie Durand\n[DLAB]\nhal_create: yes\n[/DLAB]", ...o }).item;
+const send = (titles, info) => A.put(null, { from: "Import", by: "Marie Durand", ...info }, titles.map((t) => article(t)));
+const journal = () => Object.values(S.journal).map((v) => JSON.parse(v));
+
+test("réservé aux administrateurs, depuis le site", async () => {
+  reset(); assert.equal((await call("GET", null, { out: true })).st, 401); assert.equal((await call("GET", null, { email: "autre@b.fr" })).st, 403); assert.equal((await call("POST", { action: "essai" }, { origin: "https://autre.fr" })).st, 403);
+  for (const b of [{}, { action: "accept", items: [] }, { action: "accept", items: [{ id: "../p" }] }, { action: "refuse", ids: "x" }, { action: "vider", ids: ["1"] }]) assert.equal((await call("POST", b)).st, 400);
+});
+
+test("liste, compteur, acceptation : notice envoyée telle quelle à Zotero, une seule fois", async () => {
+  reset(); const [a, b] = await send(["Premier titre exemplaire", "Second titre exemplaire"]);
+  assert.equal((await call("GET", null, { qs: { count: "1" } })).d.pending, 2); let l = (await call("GET")).d; assert.deepEqual(l.items.map((x) => [x.id, x.by, x.from, x.item.title]), [[a.id, "Marie Durand", "Import", "Premier titre exemplaire"], [b.id, "Marie Durand", "Import", "Second titre exemplaire"]]);
+  const before = { ...S.attente }; let r = (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0];
+  assert.equal(r.ok, true); assert.match(r.url, /users\/1\/items\/KEY00001$/); assert.deepEqual(posts[0], a.item); assert.match(posts[0].extra, /hal_create: yes/);
+  // le stockage montre encore la notice supprimée : ni liste, ni second ajout
+  stale = before; assert.deepEqual((await call("GET")).d.items.map((x) => x.id), [b.id]); r = (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0]; assert.equal(r.already, true); assert.equal(posts.length, 1);
+  // même si la trace d'acceptation s'est perdue, Zotero reconnaît le jeton
+  Object.keys(S.attente).filter((k) => k.startsWith("a/")).forEach((k) => delete S.attente[k]); r = (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0]; assert.equal(r.ok, true); assert.equal(posts.length, 1);
+  assert.equal(journal()[0].action, "attente"); assert.equal(journal()[0].label, "Premier titre exemplaire"); assert.match(journal()[0].detail, /acceptée, envoi de Marie Durand \(Import\)/);
+});
+
+test("correction avant d'accepter : champs de la notice seulement, valeurs contrôlées", async () => {
+  reset(); const [a] = await send(["Titre mal écrti"]), go = (edit) => call("POST", { action: "accept", items: [{ id: a.id, edit }] }).then((r) => r.d.results[0]);
+  for (const [e, m] of [[{ title: " " }, /titre/], [{ extra: "x" }, /non modifiable/], [{ itemType: "book" }, /non modifiable/], [{ bookTitle: "x" }, /non modifiable/], [{ date: "2020-13-01" }, /Date impossible/], [{ creators: [] }, /auteur/], [{ volume: "x".repeat(41) }, /trop long/]]) { const r = await go(e); assert.equal(r.ok, false); assert.match(r.error, m); }
+  assert.equal(posts.length, 0); assert.equal((await go({ title: "Titre bien écrit", creators: [{ firstName: "Marie", lastName: "Durand-Petit" }] })).ok, true);
+  assert.equal(posts[0].title, "Titre bien écrit"); assert.equal(posts[0].creators[0].lastName, "Durand-Petit"); assert.equal(posts[0].extra, a.item.extra);
+});
+
+test("Zotero en panne ou refus de Zotero : la notice reste en attente", async () => {
+  reset(); const [a] = await send(["Un titre exemplaire"]), go = async () => (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0];
+  answer = (res) => res(503, {}); assert.match((await go()).error, /reste en attente/); answer = () => { throw new Error("réseau"); }; assert.equal((await go()).ok, false); answer = (res) => res(200, { successful: {}, failed: { 0: { message: "champ" } } }); assert.match((await go()).error, /Refusée par Zotero : champ/);
+  answer = (res) => res(200, { successful: {}, unchanged: {}, failed: {} }); assert.equal((await go()).ok, false);
+  assert.equal(await A.count(null), 1); assert.equal(journal().length, 0);
+});
+
+test("refus : gardé 30 jours, remis en attente sur demande, puis effacé", async () => {
+  reset(); const [a, b] = await send(["Titre à refuser", "Titre à garder"]);
+  assert.equal((await call("POST", { action: "refuse", ids: [a.id], reason: "hors laboratoire" })).d.done, 1); let l = (await call("GET")).d; assert.deepEqual(l.items.map((x) => x.id), [b.id]); assert.deepEqual([l.refused[0].item.title, l.refused[0].reason, l.refused[0].refusedBy], ["Titre à refuser", "hors laboratoire", "a@b.fr"]);
+  assert.match(journal()[0].detail, /refusée, envoi de Marie Durand : hors laboratoire/); assert.equal((await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0].gone, true);
+  const back = (await call("POST", { action: "restore", ids: [a.id] })).d.items; assert.equal(back.length, 1); assert.notEqual(back[0].id, a.id); l = (await call("GET")).d; assert.equal(l.items.length, 2); assert.equal(l.refused.length, 0); assert.equal(l.items[0].refusedBy, undefined);
+  await call("POST", { action: "refuse", ids: [b.id] }); assert.equal(await A.purge(null, Date.now() + 29 * 864e5), 0); assert.equal(await A.purge(null, Date.now() + 31 * 864e5), 1); assert.equal((await call("GET")).d.refused.length, 0); assert.equal(await A.count(null), 1);
+});
+
+test("envoi d'essai : jamais écrit dans Zotero ni dans le journal", async () => {
+  reset(); const l = (await call("POST", { action: "essai" })).d.items; assert.equal(l.length, 4); assert.ok(l.every((x) => x.essai && x.item && x.item.title));
+  const r = (await call("POST", { action: "accept", items: l.slice(0, 2).map((x) => ({ id: x.id })) })).d.results; assert.ok(r.every((x) => x.ok && x.essai)); await call("POST", { action: "refuse", ids: [l[2].id] }); assert.equal(posts.length, 0); assert.equal(journal().length, 0); assert.equal(await A.count(null), 1);
+});
+
+test("doublons : dans Zotero et entre notices en attente", () => {
+  global.window = global; require("../hal-status.js"); const C = require("../assets/attente-core.js");
+  const x = (id, title, o) => ({ id, title, date: "2020", doi: "", type: "journalArticle", ...o }), lib = [x("z:1", "Planifier le potager en temps de crise", { date: "2020-03" }), x("z:2", "Autre chose", { doi: "10.1000/ABC" })];
+  const l = [x("a", "Planifier le potager en temps de crise"), x("b", "Titre sans rapport avec le reste", { doi: "https://doi.org/10.1000/abc" }), x("c", "Une étude entièrement nouvelle sur les vergers"), x("d", "Planifier le potager en temps de crise", { type: "book" })];
+  const r = C.find(l, lib); assert.deepEqual([...r].map(([k, v]) => [k, v.sure, v.z.id]), [["a", true, "z:1"], ["b", true, "z:2"], ["d", false, "z:1"]]);
+  assert.equal(C.find([l[0]], [l[0]]).size, 0); assert.equal(C.find(l, l).get("a").z.id, "d");
+  assert.deepEqual(C.readPeople("Durand, Marie ; de la Tour, Jean ; Collectif"), [{ lastName: "Durand", firstName: "Marie" }, { lastName: "de la Tour", firstName: "Jean" }, { lastName: "Collectif", firstName: "" }]);
+});
