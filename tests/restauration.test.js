@@ -21,8 +21,9 @@ test("comparaison : supprimées, corbeille, modifiées, ajoutées, identiques", 
 const H = { host: "x.fr", origin: "https://x.fr", authorization: "Bearer t" };
 async function world(lib, fn, opt = {}) {
   Object.assign(process.env, { ZOTERO_API_KEY: "k", ZOTERO_LIBRARY_TYPE: "users", ZOTERO_LIBRARY_ID: "1", ADMIN_EMAILS: "a@b.fr" });
-  const load = Module._load, oldFetch = global.fetch, file = require.resolve("../netlify/functions/admin-restore.js"), log = [], posts = [];
-  Module._load = function (n, ...a) { if (/lib\/journal$/.test(n)) return { record: async (e, u, x) => { log.push(x); return true; } }; return load.call(this, n, ...a); };
+  const load = Module._load, oldFetch = global.fetch, file = require.resolve("../netlify/functions/admin-restore.js"), log = [], posts = [], mem = new Map();
+  const blobs = { setJSON: async (k, v) => { if (opt.noBlobs) throw new Error("x"); mem.set(k, JSON.parse(JSON.stringify(v))); }, get: async (k) => mem.get(k) || null, list: async () => ({ blobs: [...mem.keys()].map((key) => ({ key })) }) };
+  Module._load = function (n, ...a) { if (/lib\/journal$/.test(n)) return { record: async (e, u, x) => { log.push(x); return true; } }; if (/lib\/blobstore$|^\.\/blobstore$/.test(n)) return { openStore: () => blobs }; return load.call(this, n, ...a); };
   const ok = (b, h = {}) => ({ ok: true, status: 200, headers: { get: (n) => h[n] || null }, json: async () => b, text: async () => JSON.stringify(b) });
   global.fetch = async (u, o = {}) => {
     u = String(u);
@@ -38,8 +39,8 @@ async function world(lib, fn, opt = {}) {
     return ok(all.map((d) => ({ key: d.key, data: { ...d } })), { "Total-Results": String(all.length + (opt.short || 0)) });
   };
   delete require.cache[file];
-  let ip = 0; const call = async (method, body, h = H) => { const r = await require(file).handler({ httpMethod: method, headers: { ...h, "x-nf-client-connection-ip": "9.9.9." + ip++ }, body: body && JSON.stringify(body) }, { clientContext: { user: { email: opt.email || "a@b.fr" } } }); return { st: r.statusCode, d: JSON.parse(r.body) }; };
-  try { await fn(call, { log, posts, lib }); } finally { Module._load = load; global.fetch = oldFetch; delete require.cache[file]; }
+  let ip = 0; const call = async (method, body, h = H) => { const r = await require(file).handler({ httpMethod: method, headers: { ...h, "x-nf-client-connection-ip": "9.9.9." + ip++ }, queryStringParameters: opt.q || {}, body: body && JSON.stringify(body) }, { clientContext: { user: { email: opt.email || "a@b.fr" } } }); return { st: r.statusCode, d: JSON.parse(r.body) }; };
+  try { await fn(call, { log, posts, lib, opt }); } finally { Module._load = load; global.fetch = oldFetch; delete require.cache[file]; }
 }
 const LIB = { type: "users", id: "1" }, map = (l) => new Map(l.map((d) => [d.key, d]));
 
@@ -70,4 +71,28 @@ test("refus : autre bibliothèque, sélection invalide, origine, compte, note or
     const r = await call("POST", { library: LIB, items: [{ key: "NNNN2222", itemType: "note", note: "n", parentItem: "AAAA2222" }] }); assert.equal(r.d.results[0].ok, false); assert.equal(w.posts.length, 0);
   });
   await world(new Map(), async (call) => assert.equal((await call("GET")).st, 403), { email: "autre@b.fr" });
+});
+
+const rv = (key, version, set, o = {}) => ({ key, version, itemType: "journalArticle", set, ...o });
+test("remise en état : champs choisis seulement, trace avant écriture, historique, annulation", async () => {
+  await world(map([it("AAAA2222", { version: 9, title: "Titre cassé", date: "1900", extra: "suivi", creators: [] }), it("BBBB2222", { version: 4 })]), async (call, w) => {
+    const old = it("AAAA2222"), r = await call("POST", { action: "revert", library: LIB, from: "s", items: [rv("AAAA2222", 9, { title: old.title, creators: old.creators, language: null })] });
+    assert.equal(r.d.results[0].ok, true); assert.ok(r.d.id); const n = w.lib.get("AAAA2222"); assert.equal(n.title, old.title); assert.equal(n.creators[0].lastName, "Morel"); assert.equal(n.date, "1900"); assert.equal(n.extra, "suivi"); assert.deepEqual(Object.keys(w.posts[0][0]).sort(), ["creators", "key", "language", "title", "version"]);
+    w.opt.q = { history: "1" }; const h = await call("GET"); assert.equal(h.d.batches.length, 1); assert.deepEqual(h.d.batches[0].items[0].fields, ["Titre", "Auteurs", "Langue"]); assert.ok(!JSON.stringify(h.d).includes("cassé")); w.opt.q = {};
+    w.lib.get("AAAA2222").creators = [{ creatorType: "author", firstName: "Ana", lastName: "Test" }];                      // changé depuis par quelqu'un
+    const u = await call("POST", { action: "undo", id: r.d.id }); assert.equal(u.d.results[0].ok, true); assert.match(u.d.results[0].message, /laissés/); assert.equal(w.lib.get("AAAA2222").title, "Titre cassé"); assert.equal(w.lib.get("AAAA2222").creators[0].lastName, "Test");
+    w.opt.q = { history: "1" }; assert.equal((await call("GET")).d.batches[0].undone, true); assert.equal(w.log.length, 2); assert.equal(w.lib.get("BBBB2222").version, 4);
+  });
+});
+test("remise en état refusée : version changée, corbeille, type, champ interdit, valeur illisible, trace impossible", async () => {
+  await world(map([it("AAAA2222", { version: 9, title: "x" }), it("BBBB2222", { deleted: 1 }), it("CCCC3333", { itemType: "book" })]), async (call, w) => {
+    const r = await call("POST", { action: "revert", library: LIB, items: [rv("AAAA2222", 8, { title: "y" }), rv("BBBB2222", 5, { title: "y" }), rv("CCCC3333", 5, { title: "y" }), rv("DDDD2222", 5, { title: "y" })] }); assert.ok(r.d.results.every((x) => !x.ok)); assert.equal(r.d.id, null);
+    assert.equal((await call("POST", { action: "revert", library: LIB, items: [rv("AAAA2222", 9, { title: { a: 1 } })] })).d.results[0].ok, false); assert.match((await call("POST", { action: "revert", library: LIB, items: [rv("AAAA2222", 9, { title: "x" })] })).d.results[0].message, /déjà la même/);
+    for (const set of [{ key: "Z" }, { version: 1 }, { deleted: 1 }, { itemType: "book" }, { parentItem: "AAAA2222" }, { filename: "f" }, {}, null, []]) assert.equal((await call("POST", { action: "revert", library: LIB, items: [rv("AAAA2222", 9, set)] })).st, 400, JSON.stringify(set));
+    assert.equal((await call("POST", { action: "revert", library: { type: "users", id: "2" }, items: [rv("AAAA2222", 9, { title: "y" })] })).st, 409); assert.equal((await call("POST", { action: "autre", library: LIB, items: [] })).st, 400); assert.equal((await call("POST", { action: "undo", id: "../x" })).st, 400); assert.equal((await call("POST", { action: "undo", id: "1234567890123-0123abcd" })).st, 404);
+    w.opt.noBlobs = true; assert.equal((await call("POST", { action: "revert", library: LIB, items: [rv("AAAA2222", 9, { title: "y" })] })).st, 502); assert.equal(w.posts.length, 0); assert.equal(w.lib.get("AAAA2222").title, "x"); assert.equal(w.log.length, 0);
+  });
+});
+test("champs que l'on peut remettre", () => {
+  const r = R.compare([it("AAAA2222"), it("BBBB2222")], [it("AAAA2222", { title: "z" }), it("BBBB2222", { itemType: "book", title: "z" })]); const c = Object.fromEntries(r.modified.map((x) => [x.data.key, x.diff.map((f) => f.can)])); assert.deepEqual(c, { AAAA2222: [true], BBBB2222: [false, false] });
 });

@@ -136,6 +136,8 @@
     .views { padding: 14px 18px; border-top: 1px solid var(--rule); } .views select { max-width: 384px; display: block; }
     .diff { margin-top: 6px; } .diff summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
     .diff dl { margin: 6px 0 0; } .diff dt { font-weight: 600; margin-top: 8px; } .diff dd { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .diff .f { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; } .diff .f input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+    #past li { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); list-style: none; } #past li > div { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
     .diff dd span { color: var(--muted); }
     .title, .mini { overflow-wrap: anywhere; }
     .code { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--muted); word-break: break-all; }
@@ -166,7 +168,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
       <h1>Restaurer une <em>sauvegarde</em></h1>
-      <p class="sh-desc">Compare une sauvegarde à la bibliothèque Zotero actuelle, puis récupère les notices supprimées que vous cochez. Rien n’est écrit sans votre accord, et rien n’est jamais supprimé ni remplacé. <a href="/admin.html">Retour à l’Admin</a></p>
+      <p class="sh-desc">Compare une sauvegarde à la bibliothèque Zotero actuelle, puis récupère les notices supprimées ou remet d’anciennes valeurs, selon ce que vous cochez. Rien n’est écrit sans votre accord, et aucune notice n’est jamais supprimée. <a href="/admin.html">Retour à l’Admin</a></p>
       <div class="sh-rule"></div>
     </div>
 
@@ -203,6 +205,10 @@
           <span class="muted" id="pickN" role="status" aria-live="polite"></span>
           <button type="button" class="primary" id="restore" disabled>Récupérer la sélection</button>
         </div>
+        <div class="bulk" id="bulk2" hidden>
+          <span class="muted" id="fieldN" role="status" aria-live="polite"></span>
+          <button type="button" class="primary" id="revert" disabled>Remettre les valeurs cochées</button>
+        </div>
         <div class="table-wrap">
           <table>
             <caption class="sr">Résultat de la comparaison</caption>
@@ -211,6 +217,10 @@
           </table>
         </div>
       </div>
+      <section class="controls-block" id="past" aria-labelledby="h-past" style="margin-top:20px" hidden>
+        <h2 id="h-past" style="padding:18px 18px 10px">Dernières remises en état</h2>
+        <ul id="pastList"></ul>
+      </section>
     </div>
   </main>
   <footer class="site-footer">
@@ -232,7 +242,8 @@
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const TYPE = { journalArticle:'Article', book:'Ouvrage', bookSection:'Chapitre', conferencePaper:'Communication', report:'Rapport', thesis:'Thèse', attachment:'Pièce jointe', note:'Note' };
     let BACKUP = null, RESULT = null, FROM = '', BUSY = false;
-    const PICK = new Set(), DONE = new Map();            // cochées ; résultat des notices déjà traitées
+    const PICK = new Set(), DONE = new Map(), FIELDS = new Map();            // cochées ; résultat des notices déjà traitées ; notice → champs à remettre
+    let PAST = [];
 
     let msgTimer = 0;
     function setMsg(text, kind){
@@ -316,16 +327,16 @@
         $('info').textContent = 'Lecture de la bibliothèque Zotero actuelle…';
         const cur = await api('/.netlify/functions/admin-restore');
         if (cur.library.id !== b.data.library.id || cur.library.type !== b.data.library.type) throw new Error('Cette sauvegarde vient d’une autre bibliothèque Zotero : comparaison impossible.');
-        BACKUP = b.data; FROM = src.from; RESULT = RestoreCore.compare(BACKUP.items, cur.items); PICK.clear(); DONE.clear();
-        $('info').textContent = `Sauvegarde du ${fmtDate(BACKUP.at) || 'date inconnue'} : ${many(BACKUP.items.length, 'élément', 'éléments')} (notices et pièces jointes).${BACKUP.complete ? '' : ' Attention : cette sauvegarde était incomplète.'} Rien n’a été modifié.`;
+        BACKUP = b.data; FROM = src.from; RESULT = RestoreCore.compare(BACKUP.items, cur.items); PICK.clear(); DONE.clear(); FIELDS.clear();
+        $('info').textContent = `Sauvegarde du ${fmtDate(BACKUP.at) || 'date inconnue'} : ${many(BACKUP.items.length, 'élément', 'éléments')} (notices et pièces jointes).${BACKUP.complete ? '' : ' Attention : cette sauvegarde était incomplète.'} La comparaison n’a rien modifié.`;
         $('view').value = 'deleted'; $('results').hidden = false; render();
       } catch (e) { if (e.status) problem(e); else setMsg(e.message, 'error'); $('info').textContent = 'Comparaison non faite.'; }
-      finally { BUSY = false; $('go').disabled = false; if (!$('results').hidden) renderBulk(); }
+      finally { BUSY = false; $('go').disabled = false; if (!$('results').hidden) { renderBulk(); renderFields(); } }
     }
 
     const NOTE = {
       deleted: 'Notices de la sauvegarde qui ne sont plus dans Zotero. Certaines ont pu être supprimées volontairement, comme un doublon : ne cochez que celles à récupérer.',
-      modified: 'Pour information : cette page ne remet pas encore les anciennes valeurs.',
+      modified: 'Ouvrez une notice et cochez les champs à remettre comme dans la sauvegarde. Les modifications voulues (corrections, demandes traitées) apparaissent aussi : ne cochez que les erreurs.',
       added: 'Notices créées après la sauvegarde. Elles ne sont jamais touchées.' };
     const pickable = () => RESULT.deleted.filter(x => x.can && !DONE.has(x.data.key));
     function stateOf(x){
@@ -347,10 +358,54 @@
       $('note').textContent = NOTE[v]; $('bulk').hidden = v !== 'deleted' || !R.deleted.length; document.querySelector('#results table').classList.toggle('nopick', $('bulk').hidden);
       const open = new Set([...document.querySelectorAll('.diff[open]')].map(e => e.dataset.k));
       $('rows').innerHTML = (v === 'deleted' ? R.deleted.map(x => { const k = x.data.key, ok = x.can && !DONE.has(k); return line(x.data, { html: stateOf(x) }, `<td class="pick" data-label="Choisir">${ok ? `<label><input type="checkbox" data-pick="${escapeHtml(k)}"${PICK.has(k) ? ' checked' : ''}><span class="sr">Choisir ${escapeHtml(x.data.title || 'cette notice')}</span></label>` : ''}</td>`); })
-        : v === 'modified' ? R.modified.map(x => line(x.now, { html: escapeHtml(x.diff.map(f => f.label).join(', ')), more: `<details class="diff" data-k="${escapeHtml(x.data.key)}"${open.has(x.data.key) ? ' open' : ''}><summary>Voir l’avant et l’après</summary><dl>${x.diff.map(f => `<dt>${escapeHtml(f.label)}</dt><dd><span>Sauvegarde : </span>${escapeHtml(f.before || 'vide')}</dd><dd><span>Aujourd’hui : </span>${escapeHtml(f.now || 'vide')}</dd>`).join('')}</dl></details>` }, noPick))
+        : v === 'modified' ? R.modified.map(x => line(x.now, { html: modState(x), more: `<details class="diff" data-k="${escapeHtml(x.data.key)}"${open.has(x.data.key) ? ' open' : ''}><summary>Voir l’avant et l’après</summary><dl>${x.diff.map(f => `<dt>${fieldHead(x, f)}</dt><dd><span>Sauvegarde : </span>${escapeHtml(f.before || 'vide')}</dd><dd><span>Aujourd’hui : </span>${escapeHtml(f.now || 'vide')}</dd>${f.can && !f.before ? '<dd><span>Cocher ce champ effacera la valeur d’aujourd’hui.</span></dd>' : ''}${f.can && f.field === 'extra' ? '<dd><span>Ce champ contient aussi le déclarant et le suivi des demandes : tout revient à l’ancien état.</span></dd>' : ''}`).join('')}</dl></details>` }, noPick))
         : R.added.map(d => line(d, { html: 'Ajoutée le ' + escapeHtml(fmtDate(d.dateAdded) || '—') }, noPick))).join('')
         || `<tr><td colspan="5" class="muted">${v === 'deleted' ? 'Aucune notice supprimée depuis cette sauvegarde.' : v === 'modified' ? 'Aucune notice modifiée.' : 'Aucune notice ajoutée.'}</td></tr>`;
-      renderBulk();
+      $('bulk2').hidden = v !== 'modified' || !R.modified.length;
+      renderBulk(); renderFields();
+    }
+    function modState(x){
+      const d = DONE.get(x.data.key), names = escapeHtml(x.diff.map(f => f.label).join(', '));
+      return d ? `<span class="tag ${d.ok ? 'ok' : 'warn'}">${d.ok ? 'Remise en état' : 'Non remise'}</span><span class="dnote">${escapeHtml(d.ok ? 'Comparez à nouveau pour voir l’état actuel.' : d.message)}</span>` : names + (x.diff.some(f => f.can) ? '' : '<span class="dnote">Rien à remettre ici : corrigez dans Zotero.</span>');
+    }
+    const fieldHead = (x, f) => f.can && !DONE.has(x.data.key) ? `<label class="f"><input type="checkbox" data-key="${escapeHtml(x.data.key)}" data-field="${escapeHtml(f.field)}"${(FIELDS.get(x.data.key) || new Set()).has(f.field) ? ' checked' : ''}> Remettre\u00a0: ${escapeHtml(f.label)}</label>` : escapeHtml(f.label);
+    const picked2 = () => RESULT.modified.filter(x => !DONE.has(x.data.key) && FIELDS.has(x.data.key));
+    function renderFields(){
+      const l = picked2(), n = l.reduce((t, x) => t + FIELDS.get(x.data.key).size, 0);
+      $('fieldN').textContent = n ? `${many(n, 'champ coché', 'champs cochés')} dans ${many(l.length, 'notice', 'notices')}` : 'Aucun champ coché';
+      $('revert').disabled = BUSY || !n;
+    }
+    async function revert(){
+      const l = picked2(); if (BUSY || !l.length) return;
+      const wipes = l.reduce((t, x) => t + x.diff.filter(f => !f.before && FIELDS.get(x.data.key).has(f.field)).length, 0);
+      if (!window.confirm(`Remettre les valeurs cochées dans ${many(l.length, 'notice', 'notices')} ?\n\nLes valeurs actuelles de ces champs seront remplacées.${wipes ? `\nAttention : ${many(wipes, 'champ sera vidé', 'champs seront vidés')}.` : ''}\nVous pourrez annuler depuis cette page.`)) return;
+      BUSY = true; $('go').disabled = true; renderFields(); let stop = null;
+      for (let i = 0; i < l.length; i += 20) {
+        const part = l.slice(i, i + 20); setMsg(`Remise en état… ${i}/${l.length}`, 'info');
+        try {
+          const r = await api('/.netlify/functions/admin-restore', { action:'revert', library: BACKUP.library, from: FROM, items: part.map(x => ({ key: x.data.key, version: x.now.version, itemType: x.now.itemType, set: Object.fromEntries([...FIELDS.get(x.data.key)].map(f => [f, x.data[f] === undefined ? null : x.data[f]])) })) });
+          r.results.forEach(g => DONE.set(g.key, g)); const good = part.filter(x => (DONE.get(x.data.key) || {}).ok);
+          if (r.id) PAST.unshift({ id: r.id, at: new Date().toISOString(), by:'', from: FROM, undone:false, items: good.map(x => ({ key: x.data.key, title: FIELDS.get(x.data.key).has('title') && x.data.title || x.now.title, fields: x.diff.filter(f => FIELDS.get(x.data.key).has(f.field)).map(f => f.label) })) });
+        } catch (e) { stop = e; break; }
+      }
+      BUSY = false; $('go').disabled = false; const ok = l.filter(x => (DONE.get(x.data.key) || {}).ok).length; render(); renderPast();
+      if (stop) problem(stop); else if (ok < l.length) setMsg(`${many(ok, 'notice remise', 'notices remises')} en état sur ${l.length}. Les raisons sont indiquées dans la liste.`, 'error'); else setMsg(`${many(ok, 'notice remise', 'notices remises')} en état dans Zotero.`, 'ok');
+    }
+    // ── annulation ──
+    function renderPast(){
+      $('past').hidden = !PAST.length;
+      $('pastList').innerHTML = PAST.map(b => `<li><div><b>${escapeHtml(fmtDate(b.at))}</b>${b.by ? ' · ' + escapeHtml(b.by) : ''}<details class="diff"><summary>${many(b.items.length, 'notice', 'notices')}</summary>${b.items.map(i => `<p class="mini">${escapeHtml(i.title || '(sans titre)')} : ${escapeHtml(i.fields.join(', '))}</p>`).join('')}</details></div>${b.undone ? '<span class="tag">Annulée</span>' : `<button type="button" class="ghost" data-undo="${escapeHtml(b.id)}" aria-label="Annuler la remise en état du ${escapeHtml(fmtDate(b.at))}">Annuler</button>`}</li>`).join('');
+    }
+    async function loadPast(){ try { PAST = (await api('/.netlify/functions/admin-restore?history=1')).batches || []; renderPast(); } catch (e) { console.error(e); } }
+    async function undo(id){
+      const b = PAST.find(x => x.id === id); if (!b || BUSY || !window.confirm(`Annuler cette remise en état (${many(b.items.length, 'notice', 'notices')}) ?\n\nLes champs que quelqu’un a changés depuis seront laissés intacts.`)) return;
+      BUSY = true; setMsg('Annulation…', 'info');
+      try {
+        const r = await api('/.netlify/functions/admin-restore', { action:'undo', id }), ok = r.results.filter(x => x.ok).length, left = r.results.filter(x => x.message);
+        b.undone = !r.results.some(x => !x.ok && /entre-temps|Refusée/.test(x.message)); renderPast(); $('results').hidden = true; $('info').textContent = 'Comparez à nouveau pour voir l’état actuel.';
+        setMsg(`${many(ok, 'notice revenue', 'notices revenues')} à l’état d’avant.${left.length ? ' ' + [...new Set(left.map(x => x.message))].join(' ') : ''}`, ok === r.results.length ? 'ok' : 'error');
+      } catch (e) { problem(e); }
+      finally { BUSY = false; }
     }
     function renderBulk(){
       const all = pickable(), safe = all.filter(x => !x.twin), n = all.filter(x => PICK.has(x.data.key)).length;
@@ -385,14 +440,17 @@
     $('view').addEventListener('change', render);
     $('pickAll').addEventListener('change', (e) => { if (e.target.checked) pickable().filter(x => !x.twin).forEach(x => PICK.add(x.data.key)); else PICK.clear(); render(); });
     $('rows').addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.pick; if (!k) return; if (e.target.checked) PICK.add(k); else PICK.delete(k); renderBulk(); });
+    $('rows').addEventListener('change', (e) => { const { key, field } = e.target.dataset || {}; if (!field) return; const s = FIELDS.get(key) || new Set(); if (e.target.checked) s.add(field); else s.delete(field); if (s.size) FIELDS.set(key, s); else FIELDS.delete(key); renderFields(); });
     $('restore').addEventListener('click', restore);
+    $('revert').addEventListener('click', revert);
+    $('pastList').addEventListener('click', (e) => { const id = e.target.dataset && e.target.dataset.undo; if (id) undo(id); });
     $('loginBtn').addEventListener('click', openLogin);
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
 
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) { loadList(); } else setMsg('Cliquez sur « Se connecter ».', 'info'); });
-      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); loadList(); });
-      window.netlifyIdentity.on('logout', () => { showAuthUI(null); BACKUP = RESULT = null; PICK.clear(); $('results').hidden = true; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) { loadList(); loadPast(); } else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); loadList(); loadPast(); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); BACKUP = RESULT = null; PICK.clear(); PAST = []; renderPast(); $('results').hidden = true; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
       setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');

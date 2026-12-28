@@ -2,6 +2,9 @@
 (function (root) {
   // champs qui changent sans que personne n'ait rien corrigé
   const SKIP = new Set(['key', 'version', 'dateAdded', 'dateModified', 'relations', 'lastRead', 'md5', 'mtime', 'deleted']);
+  // jamais remis : le type (ses champs changeraient) et ce qui décrit un fichier joint
+  const FIXED = new Set([...SKIP, 'itemType', 'parentItem', 'linkMode', 'contentType', 'charset', 'filename', 'path', 'numPages']);
+  const canRevert = (field) => !FIXED.has(field) && /^[A-Za-z]{2,40}$/.test(field);
   const LABEL = { itemType: 'Type', title: 'Titre', creators: 'Auteurs', date: 'Date', publicationTitle: 'Revue', bookTitle: 'Ouvrage', conferenceName: 'Colloque', proceedingsTitle: 'Actes', publisher: 'Éditeur', institution: 'Institution', place: 'Lieu', eventPlace: 'Lieu du colloque', volume: 'Volume', issue: 'Numéro', pages: 'Pages', series: 'Collection éditoriale', edition: 'Édition', DOI: 'DOI', ISBN: 'ISBN', ISSN: 'ISSN', url: 'Adresse', language: 'Langue', abstractNote: 'Résumé', extra: 'Extra', tags: 'Étiquettes', collections: 'Collections', note: 'Note', parentItem: 'Notice liée', filename: 'Fichier', accessDate: 'Consulté le', shortTitle: 'Titre abrégé', citationKey: 'Clé de citation', rights: 'Droits', libraryCatalog: 'Catalogue' };
   const dataOf = (x) => (x && x.data) || x || {};
   const person = (c) => (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim() + (c.creatorType && c.creatorType !== 'author' ? ' (' + c.creatorType + ')' : '');
@@ -40,7 +43,7 @@
     const out = { deleted: [], modified: [], added: tops.filter((d) => !was.has(d.key)), same: 0 };
     backup.forEach((d) => {
       const state = missing(d);
-      if (!state) { const x = diff(d, now.get(d.key)); if (x.length) out.modified.push({ data: d, now: now.get(d.key), diff: x }); else out.same++; return; }
+      if (!state) { const x = diff(d, now.get(d.key)); if (x.length) { const n = now.get(d.key), sameType = n.itemType === d.itemType; out.modified.push({ data: d, now: n, diff: x.map((f) => ({ ...f, can: sameType && canRevert(f.field) })) }); } else out.same++; return; }
       if (d.parentItem) {
         const p = was.get(d.parentItem); if (p && missing(p)) return;                                   // comptée avec sa notice
         out.deleted.push({ data: d, state, kids: [], files: 0, can: state === 'trash' || (!isFile(d) && now.has(d.parentItem)), twin: null }); return;
@@ -50,7 +53,7 @@
     });
     return out;
   }
-  const api = { read, compare, diff, show, LABEL };
+  const api = { read, compare, diff, show, canRevert, LABEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.RestoreCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

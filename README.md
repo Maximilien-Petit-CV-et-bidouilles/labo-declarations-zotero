@@ -46,7 +46,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion |
 | `admin-corrections.html` | Corrections proposées : compléter ISSN, langue, DOI, volume, numéro, pages, prénoms abrégés, et les communications (lieu, réponses HAL), avec validation et annulation | connexion |
 | `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser, et interrupteur | connexion |
-| `admin-restaurer.html` | Comparer une sauvegarde à Zotero (supprimées, modifiées, ajoutées) et récupérer les notices supprimées | connexion |
+| `admin-restaurer.html` | Comparer une sauvegarde à Zotero (supprimées, modifiées, ajoutées), récupérer les notices supprimées, remettre d'anciennes valeurs (avec annulation) | connexion |
 | `admin-journal.html` | Journal des actions du back-office, export CSV | connexion |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales ; la page Confidentialité reste à faire valider par le DPO | libre |
 | `auth.html`, `404.html` | Activation d'un compte invité (Netlify Identity), page d'erreur | libre |
@@ -109,7 +109,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai, interrupteur |
 | `attente-etat` | libre | La salle d’attente est-elle allumée ? (annonce aux visiteurs) |
 | `admin-journal`, `admin-backup` | connexion | Journal ; sauvegarde complète téléchargeable |
-| `admin-restore` | connexion | Bibliothèque actuelle (corbeille comprise) pour la comparaison ; récupération de notices supprimées |
+| `admin-restore` | connexion | Bibliothèque actuelle (corbeille comprise) pour la comparaison ; récupération de notices supprimées ; remise d'anciennes valeurs et annulation |
 | `backup-auto.mjs` | planifiée | Sauvegarde quotidienne |
 | `theses-auto.mjs` | planifiée | Renouvelle chaque nuit la liste des thèses (theses.fr), cinq essais entre 3 h et 7 h UTC |
 
@@ -129,6 +129,7 @@ Le champ **Extra** de Zotero porte, en plus du texte libre :
 | Magasin | Contenu | Conservation |
 |---|---|---|
 | `journal` | Journal des actions du back-office | illimitée |
+| `restaurations` | Remises en état depuis une sauvegarde : valeurs avant et après, pour l'annulation | sans limite |
 | `backups` | Sauvegardes automatiques `zotero-AAAA-MM-JJ.json.gz` | 30 dernières |
 | `chercheurs` | Versions de la liste des chercheurs | 30 dernières |
 | `corrections` | Lots de corrections faites depuis `admin-corrections.html` (valeurs posées, résultat, annulation) | tous |
@@ -263,7 +264,7 @@ Contrôle signale aussi les **traductions probables** : mêmes auteurs, même re
 
 `netlify/functions/backup-auto.mjs` est une tâche planifiée (tous les jours à 02 h 30 UTC, déploiement de production uniquement). Elle copie toute la bibliothèque Zotero dans Blobs (fichier compressé), garde les 30 plus récentes et écrit une ligne dans le journal (réussie ou en échec). Les administrateurs téléchargent les fichiers depuis `admin.html` ; un export manuel complet y est aussi disponible. La lecture de Zotero est retentée jusqu'à 3 fois en cas d'erreur passagère. L'Admin affiche une alerte si la sauvegarde de la nuit manque ou est incomplète. Les sauvegardes sont dans le même compte Netlify que le site : en télécharger une de temps en temps.
 
-**Restaurer** (`admin-restaurer.html`, règles dans `assets/restore-core.js` et `admin-restore.js`) : la comparaison se fait dans le navigateur, sans rien écrire. Une notice à la corbeille en est sortie telle quelle ; une notice supprimée définitivement est recréée sous la même clé (version 0, donc jamais en double). Rien n'est supprimé ni remplacé. Les fichiers joints (PDF, captures) et le nom des collections ne sont pas dans les sauvegardes. Remettre d'anciennes valeurs à une notice modifiée n'est pas encore possible.
+**Restaurer** (`admin-restaurer.html`, règles dans `assets/restore-core.js` et `admin-restore.js`) : la comparaison se fait dans le navigateur, sans rien écrire. Une notice à la corbeille en est sortie telle quelle ; une notice supprimée définitivement est recréée sous la même clé (version 0, donc jamais en double). Aucune notice n'est supprimée. Une notice modifiée peut retrouver ses anciennes valeurs, champ par champ, si personne ne l'a touchée depuis la comparaison (même version) ; les valeurs remplacées sont gardées dans Blobs (`restaurations`) et l'annulation ne touche que les champs restés tels quels. Les fichiers joints (PDF, captures) et le nom des collections ne sont pas dans les sauvegardes.
 
 ### Thème DDRS et axes de recherche
 
