@@ -17,6 +17,7 @@ with sync_playwright() as p:
             u=r.request.url
             if not u.startswith('http://localhost:8810'): return r.abort()
             log.append(u.split('/')[-1])
+            if 'copie=1' in u: return r.fulfill(status=500,json={})   # copie gardée par Netlify : testée dans suivi_filtres
             if 'public-suivi' in u:
                 if mode['suivi']=='hold': held.append(r); return
                 if mode['suivi']=='fail': return r.fulfill(status=500,json={'error':'x'})

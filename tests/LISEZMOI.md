@@ -26,7 +26,7 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 |---|---|
 | Import | `import_cv`, `import_cv_suite` (recherche en parallèle, colloques, « Mal lue ? », comparaison avec Zotero), `import_word`, `import_pdf`, `import_encodage`, `import_attente` (salle d’attente, connexion expirée) |
 | Corrections proposées | `corrections_proposees` |
-| Suivi | `suivi_*`, `revues_mirabel` |
+| Suivi | `suivi_*` (dont `suivi_filtres` : compteurs, fenêtre X2HAL, copie d’attente), `revues_mirabel` |
 | Thèses | `theses` |
 | Admin | `admin*` (dont `admin_attente`, la salle d’attente), `alerte_sauvegarde`, `liste_sauvegardes` |
 | Contrôle, Collaborations, fiche chercheur, CV | `controle`, `collaborations*`, `homonymes` |

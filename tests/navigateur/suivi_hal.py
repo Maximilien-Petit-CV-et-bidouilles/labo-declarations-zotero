@@ -45,7 +45,7 @@ with sync_playwright() as p:
     chk('changer un filtre revient bien page 1', pg.inner_text('#pageInfo').startswith('1–'), pg.inner_text('#pageInfo'))
     for r in list(held)[2:]: r.fulfill(json={'matches':{}})
     held.clear(); pg.select_option('#filterType','all'); pg.wait_for_timeout(800)
-    chk('fin : message « terminée »', 'terminée' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+    chk('fin : plus de message en cours', pg.inner_text('#msg').strip()=='', pg.inner_text('#msg'))
     ctx.close()
     # faux positifs et types
     pg,errs,ctx=page(); pg.goto('http://localhost:8783/suivi.html'); pg.wait_for_timeout(1500)

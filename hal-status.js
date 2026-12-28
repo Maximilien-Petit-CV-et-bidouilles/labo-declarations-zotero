@@ -91,9 +91,9 @@
     const done = () => { if (onDone) onDone(res); };
     let coll;
     try {
-      const r = await fetch("/.netlify/functions/hal-check");
-      if (!r.ok) throw 0;
-      coll = (await r.json()).docs || [];
+      // opts.ahead : demande déjà lancée à l'ouverture de la page ; si elle a échoué, on réessaie une fois
+      const get = () => fetch("/.netlify/functions/hal-check").then((r) => { if (!r.ok) throw 0; return r.json(); });
+      coll = (await (opts.ahead ? opts.ahead.catch(get) : get())).docs || [];
     } catch (e) { items.forEach((it) => res.set(it.key, { s: "err" })); done(); return res; }
     const byId = new Map(coll.map((d) => [idN(d.id), d]));
     const byDoi = new Map(coll.filter((d) => d.doi).map((d) => [d.doi, d]));

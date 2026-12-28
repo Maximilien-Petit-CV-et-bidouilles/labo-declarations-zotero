@@ -120,8 +120,8 @@
   function open(items, status, label) {
     const ready = status && status.size;
     const css = document.getElementById("x2css") || Object.assign(document.createElement("style"), { id: "x2css", textContent:
-      "#x2dlg{max-width:560px;width:92vw;border:1px solid var(--rule,#ccc);padding:20px;font:inherit}#x2dlg h3{margin:0 0 8px}" +
-      "#x2dlg label{display:block;margin:8px 0}#x2dlg select{width:100%;padding:8px}#x2dlg .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}" +
+      "#x2dlg{margin:auto;max-width:560px;width:92vw;border:1px solid var(--rule,#ccc);padding:20px;font:inherit}#x2dlg h3{margin:0 0 8px}" +
+      "#x2dlg label{display:block;margin:8px 0}#x2dlg input[type=checkbox]{appearance:auto;width:20px;height:20px;min-height:0;margin:0 6px 0 0;padding:0;vertical-align:-4px;accent-color:#8b1a2a}#x2dlg select{width:100%;padding:8px}#x2dlg .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}" +
       "#x2dlg ul{max-height:160px;overflow:auto;font-size:.85rem}#x2dlg .muted{color:var(--muted,#666);font-size:.88rem}" });
     document.head.append(css);
     document.getElementById("x2dlg")?.remove();

@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.fill('#q','Analyse 00'); pg.wait_for_timeout(300)
     lk=pg.locator('#rows a.lab-author'); chk('auteur du labo = lien fiche', lk.count()==1 and 'chercheur.html?nom=Herv%C3%A9%20Chomienne' in lk.first.get_attribute('href'), lk.count())
     chk('auteur externe non lié', 'Erne0 Ext' in pg.inner_text('#rows tr:first-child td.auth') and pg.locator('#rows tr:first-child td.auth a').count()==1)
-    chk('DOI valide = lien https', pg.locator('#rows a[href="https://doi.org/10.1234/abc0"]').count()==1)
+    chk('DOI valide = lien https (titre et ligne DOI)', pg.locator('#rows a[href="https://doi.org/10.1234/abc0"]').count()==2)
     pg.fill('#q','Étude 01'); pg.wait_for_timeout(300)
     chk('DOI dangereux non lié', pg.locator('#rows a[href^="javascript"]').count()==0 and 'javascript:alert(1)' in pg.inner_text('#rows'))
     pg.fill('#q','')

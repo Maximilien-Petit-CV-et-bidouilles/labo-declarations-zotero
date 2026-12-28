@@ -191,6 +191,13 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 
 **Vitesse** : l'attente vient de Zotero (2 à 5 s), pas du calcul. Pour cette page seulement (`?fields=collab`), Netlify garde la réponse 24 h, la sert aussitôt et la renouvelle en arrière-plan ; la date des données est affichée. Les données sont demandées dès l'ouverture, avant la liste des chercheurs. `public-suivi` lit les deux premières pages de Zotero en même temps.
 
+### Suivi
+
+- **Chargement** : données et vérification HAL demandées dès l'ouverture. À une première visite, une copie datée gardée par Netlify (`?copie=1`) est montrée en attendant ; aux suivantes, celle du navigateur. Les données demandées à Zotero la remplacent toujours ; si rien n'a changé, rien n'est recalculé.
+- **Compteurs** : chaque rangée (demandes, HAL, FNEGE) suit tous les filtres sauf le sien.
+- **Demandes** : colonnes, compteurs et filtre sont masqués tant qu'aucune publication n'a de demande HAL ou Communication ; ils restent dans l'export CSV.
+- **Titre** : lien vers le DOI, sinon vers la notice HAL sûre. Le lien Zotero est dans l'export CSV.
+
 ### Notices HAL d’un chercheur (fiche)
 
 `hal-check` (`mode=author`) cherche par idHAL ; à défaut, ou si l’idHAL ne donne rien, par ORCID et IdRef, puis par nom complet et anciens noms (une initiale ne suffit pas). Trouvée par le nom seul, une notice n’est retenue par `chercheur.html` que si elle est dans la collection LAREQUOI, déjà dans Zotero à ce nom, ou cosignée par un membre du laboratoire ; les autres sont montrées à part (« peut-être un homonyme ») et ne sont pas comptées. Les articles, livres et chapitres absents de Zotero s’importent d’un lien (`import.html?hal=…&nom=…`, 20 au plus). Les champs HAL `authORCIDIdExt_s` et `authIdRefIdExt_s` n’ont pas été vérifiés sur la documentation : s’ils ne répondent pas, le nom prend le relais.

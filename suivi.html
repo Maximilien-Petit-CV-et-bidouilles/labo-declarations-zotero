@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LAREQUOI — Suivi, tableau de bord</title>
   <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // demandes lancées dès l'ouverture, pendant que le reste de la page se charge
+    window.SUIVI_AHEAD = fetch('/.netlify/functions/public-suivi', { cache: 'no-store' }); SUIVI_AHEAD.catch(() => {});
+    window.HAL_AHEAD = fetch('/.netlify/functions/hal-check').then(r => { if (!r.ok) throw 0; return r.json(); }); HAL_AHEAD.catch(() => {});
+    // première visite (aucune copie dans ce navigateur) : copie gardée par Netlify, montrée en attendant
+    window.copieNetlify = () => fetch('/.netlify/functions/public-suivi?copie=1').then(r => r.ok ? r.json() : null).catch(() => null);
+    try { if (!localStorage.getItem('suivi.data.v1')) window.COPY_AHEAD = copieNetlify(); } catch (e) {}
+  </script>
   <link rel="stylesheet" href="/assets/fonts.css">
 
   <style>
@@ -295,7 +303,7 @@
 
     /* ══ STATUS LINE ══ */
     .statusline {
-      margin-top: 12px;
+      margin-top: 4px;
       color: var(--muted);
       font-size: .84rem;
       font-style: italic;
@@ -669,6 +677,11 @@
     .pagejump button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
     .pagejump button[hidden] { display: none; }
     @media print { .pagejump { display: none; } }
+    .found { margin-top: 12px; font-weight: 600; }
+    .found a { color: var(--accent); display: inline-block; padding: 4px 0; }
+    #liste { scroll-margin-top: 8px; }
+    /* colonnes, compteurs et filtre des demandes : masqués tant qu'aucune publication n'a de demande */
+    .no-req .req { display: none !important; }
     .jumps { margin-top: 8px; font-size: .84rem; color: var(--muted); }
     .jumps a { color: var(--accent); font-weight: 600; margin-right: 4px; }
     .fold { margin-top: 20px; background: var(--page); border: 1px solid var(--rule); }
@@ -704,7 +717,7 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 
-<body class="layout-wide tool">
+<body class="layout-wide tool no-req">
 
   <!-- BANDEAU INSTITUTIONNEL -->
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -733,7 +746,7 @@
       <div class="page-head-left">
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — <em>Tableau de bord</em></h1>
-        <p class="sub">Cette page présente un tableau de bord des notices de la «&nbsp;moulinette&nbsp;» du LAREQUOI. Vous pouvez utiliser des options de tri, exporter les résultats et afficher certaines visualisations de données.</p>
+        <p class="sub">Cherchez votre nom pour voir vos publications et savoir où elles en sont dans HAL. <b>«&nbsp;À déposer&nbsp;»</b>&nbsp;: publication introuvable dans HAL. <b>«&nbsp;HAL, hors labo&nbsp;»</b>&nbsp;: elle y est, mais reste à rattacher au LAREQUOI. <b>«&nbsp;À vérifier&nbsp;»</b>&nbsp;: une notice HAL lui ressemble, à comparer.</p>
         <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques</a> · <a href="#foldRevues" data-open="foldRevues">revues et éditeurs</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
         <div class="page-rule"></div>
       </div>
@@ -764,7 +777,7 @@
             <option value="journalArticle">Articles</option>
             <option value="conferencePaper">Communications</option>
           </select>
-          <select id="filterNeeds" aria-label="Demandes HAL et communication">
+          <select id="filterNeeds" class="req" aria-label="Demandes HAL et communication">
             <option value="all">Toutes demandes</option>
             <option value="needsAction">À traiter</option>
             <option value="done">Traitées</option>
@@ -822,12 +835,13 @@
           </select>
         </div>
 
+        <p class="found"><span id="found">Chargement…</span><span id="goListWrap"> · <a href="#liste" id="goList">Voir la liste</a></span></p>
         <div class="statusline" id="msg"></div>
         <div class="load-error" id="loadError" role="alert" hidden><span id="loadErrorText"></span> <button type="button" class="ghost" id="retry">Réessayer</button></div>
         <div class="visually-hidden" id="liveStatus" role="status" aria-live="polite"></div>
       </div>
 
-      <div class="stats-grid">
+      <div class="stats-grid req">
         <button type="button" class="stat" data-needs="all" aria-pressed="false"><b id="sTotal">—</b><span>publications</span></button>
         <button type="button" class="stat" data-needs="needsAction" aria-pressed="false"><b id="sNeed">—</b><span>à traiter</span></button>
         <button type="button" class="stat" data-needs="done" aria-pressed="false"><b id="sDone">—</b><span>traitées</span></button>
@@ -855,7 +869,7 @@
     </div><!-- /controls-block -->
 
     <!-- TABLE -->
-    <div class="table-wrap">
+    <div class="table-wrap" id="liste" tabindex="-1" role="region" aria-label="Liste des publications">
       <h2 class="visually-hidden">Liste des publications</h2>
       <table role="table">
         <caption class="visually-hidden">Publications déclarées, présence dans HAL et état de traitement. Les colonnes Année, Titre, Auteurs et Rang FNEGE peuvent être triées.</caption>
@@ -866,10 +880,10 @@
             <th scope="col" role="columnheader" style="min-width:260px" data-sortcol="title" aria-sort="none"><button type="button" class="thsort" data-sort="title">Titre</button></th>
             <th scope="col" role="columnheader" style="width:170px" data-sortcol="authors" aria-sort="none"><button type="button" class="thsort" data-sort="authors">Auteur(s)</button></th>
             <th scope="col" role="columnheader" style="width:92px" data-sortcol="rank" aria-sort="none"><button type="button" class="thsort" data-sort="rank">Rang FNEGE</button></th>
-            <th scope="col" role="columnheader" style="width:104px">Demande HAL</th>
+            <th scope="col" role="columnheader" class="req" style="width:104px">Demande HAL</th>
             <th scope="col" role="columnheader" style="width:112px">Dans HAL ?</th>
-            <th scope="col" role="columnheader" style="width:116px">Communication</th>
-            <th scope="col" role="columnheader" style="width:104px">Traitement</th>
+            <th scope="col" role="columnheader" class="req" style="width:116px">Communication</th>
+            <th scope="col" role="columnheader" class="req" style="width:104px">Traitement</th>
           </tr>
         </thead>
         <tbody id="rows" role="rowgroup">
@@ -1153,6 +1167,11 @@
       const tag = `<span class="tag ${l.cls}">${l.txt}</span>`;
       return /^https:\/\//.test(h.url || '') ? `<a href="${escapeHtml(h.url)}" target="_blank" rel="noopener">${tag}</a>` : tag;
     }
+    function titleUrl(it){
+      const doi = CollabCore.doiUrl(it.doi), h = HAL.get(it.key);
+      if (doi) return doi;
+      return h && (h.s === 'coll' || h.s === 'hal') && /^https:\/\//.test(h.url || '') ? h.url : '';
+    }
     function requestTag(wanted, done){
       if (done === 'yes') return { txt:'Fait', cls:'ok' };
       if (wanted === 'yes') return { txt:'À faire', cls:'warn' };
@@ -1391,6 +1410,7 @@
       const fFn = $('filterFnege').value;
       const fDd = $('filterDdrs').value;
 
+      // filtres sans compteur (type, année, axe, recherche), puis un test par filtre qui a ses propres compteurs
       const base = ALL.filter(it => {
         if (fType !== 'all' && it.itemType !== fType) return false;
 
@@ -1412,42 +1432,41 @@
         return qWords.every(w => it.hay.includes(w));          // tous les mots, dans n'importe quel ordre (« Jean Dupont » = « Dupont Jean »)
       });
 
-      VIEW = base.filter(it => {
-        const flags = it.flags || {};
-        const st = statusFor(it);
+      const wanted = { needsAction:'À traiter', done:'Traité', none:'Non demandé' }[fNeeds];
+      const okNeeds = it => (!wanted || statusFor(it).txt === wanted)
+        && (fNeeds !== 'halYes' || it.flags?.hal_create === 'yes') && (fNeeds !== 'commsYes' || it.flags?.comms_publish === 'yes');
+      const okHal = it => fHal === 'all' || (HAL.get(it.key)?.s || '') === fHal;
+      const okFn = it => fFn === 'all' || (it.fnr ? it.fnr.code : '') === fFn;
+      const okDd = it => fDd === 'conf' ? it.dd.on && it.dd.manual : fDd === 'sugg' ? it.dd.on && !it.dd.manual : fDd === 'all' || it.dd.on === (fDd === 'yes');
+      // chaque rangée de compteurs suit tous les filtres sauf le sien : le nombre affiché est celui qu'on obtient en cliquant
+      const only = (...tests) => base.filter(it => tests.every(t => t(it)));
+      VIEW = only(okNeeds, okHal, okFn, okDd);
+      const forNeeds = only(okHal, okFn, okDd), forHal = only(okNeeds, okFn, okDd), forFn = only(okNeeds, okHal, okDd), forDd = only(okNeeds, okHal, okFn);
 
-        if (fHal !== 'all' && (HAL.get(it.key)?.s || '') !== fHal) return false;
-        if (fFn !== 'all' && (it.fnr ? it.fnr.code : '') !== fFn) return false;
-        if (fDd === 'conf' && !(it.dd.on && it.dd.manual)) return false;
-        if (fDd === 'sugg' && !(it.dd.on && !it.dd.manual)) return false;
-        if ((fDd === 'yes' || fDd === 'no') && (it.dd.on ? 'yes' : 'no') !== fDd) return false;
-        const wanted = { needsAction:'À traiter', done:'Traité', none:'Non demandé' }[fNeeds];
-        if (wanted && st.txt !== wanted) return false;
-        if (fNeeds === 'halYes' && flags.hal_create !== 'yes') return false;
-        if (fNeeds === 'commsYes' && flags.comms_publish !== 'yes') return false;
-        return true;
-      });
+      const n = VIEW.length, pubs = k => `${k} publication${k > 1 ? 's' : ''}`;
+      $('found').textContent = !n ? 'Aucune publication avec ces filtres' : n === ALL.length ? pubs(n) : `${pubs(n)} sur ${ALL.length}`;
+      $('goListWrap').hidden = !n;
 
-      const count = txt => base.filter(it => statusFor(it).txt === txt).length;
-      $('sTotal').textContent = base.length;
+      const count = txt => forNeeds.filter(it => statusFor(it).txt === txt).length;
+      $('sTotal').textContent = forNeeds.length;
       $('sNeed').textContent = count('À traiter');
       $('sDone').textContent = count('Traité');
       $('sNone').textContent = count('Non demandé');
       document.querySelectorAll('.stat[data-needs]').forEach(el => el.setAttribute('aria-pressed', el.dataset.needs === fNeeds));
 
-      // compteurs HAL : même base que les autres compteurs (filtres type, année, axe, recherche) ; « … » tant que HAL n'a pas répondu
+      // compteurs HAL ; « … » tant que HAL n'a pas répondu
       const hc = { coll:0, hal:0, prob:0, todo:0, err:0 };
       let pending = 0;
-      for (const it of base){ const h = HAL.get(it.key); if (!h) pending++; else if (hc[h.s] !== undefined) hc[h.s]++; }
+      for (const it of forHal){ const h = HAL.get(it.key); if (!h) pending++; else if (hc[h.s] !== undefined) hc[h.s]++; }
       const hv = n => pending && !n ? '…' : String(n);
       $('hColl').textContent = hv(hc.coll); $('hHal').textContent = hv(hc.hal);
       $('hProb').textContent = hv(hc.prob); $('hTodo').textContent = hv(hc.todo);
       $('hErr').textContent = String(hc.err);
       document.querySelectorAll('.hstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.hal === fHal));
 
-      // compteurs FNEGE : articles de la même base que les autres compteurs
+      // compteurs FNEGE : articles seulement
       const fc = { '1*':0, '1':0, '2':0, '3':0, '4':0, 'EM':0, 'NC':0, 'AMB':0 };
-      for (const it of base){ if (it.fnr && fc[it.fnr.code] !== undefined) fc[it.fnr.code]++; }
+      for (const it of forFn){ if (it.fnr && fc[it.fnr.code] !== undefined) fc[it.fnr.code]++; }
       const fv = n => FN ? String(n) : '…';
       $('fn1s').textContent = fv(fc['1*']); $('fn1').textContent = fv(fc['1']); $('fn2').textContent = fv(fc['2']);
       $('fn3').textContent = fv(fc['3']); $('fn4').textContent = fv(fc['4']); $('fnEM').textContent = fv(fc['EM']);
@@ -1455,9 +1474,9 @@
       $('fnegeEdLabel').textContent = fnegeMode() === 'year' ? 'édition en vigueur à la date de publication (2019, 2022 ou 2025)' : 'édition 2025';
       document.querySelectorAll('.fstat').forEach(el => el.setAttribute('aria-pressed', el.dataset.fn === fFn));
 
-      { const nd = base.filter(it => it.dd.on).length, nc = base.filter(it => it.dd.on && it.dd.manual).length, o = $('filterDdrs').options;
+      { const nd = forDd.filter(it => it.dd.on).length, nc = forDd.filter(it => it.dd.on && it.dd.manual).length, o = $('filterDdrs').options;
         o[1].textContent = `Avec thème DDRS (${nd})`; o[2].textContent = `Thème DDRS confirmé (${nc})`;
-        o[3].textContent = `Thème DDRS suggéré, à confirmer (${nd - nc})`; o[4].textContent = `Sans thème DDRS (${base.length - nd})`; }
+        o[3].textContent = `Thème DDRS suggéré, à confirmer (${nd - nc})`; o[4].textContent = `Sans thème DDRS (${forDd.length - nd})`; }
 
       drawChartsIfOpen();
       drawRevuesIfOpen();
@@ -1489,8 +1508,10 @@
         const comms = requestTag(it.flags?.comms_publish, it.flags?.comms_done);
 
         const title = it.title || '(sans titre)';
-        const titleHtml = it.zoteroUrl
-          ? `<a href="${escapeHtml(it.zoteroUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>`
+        // titre : vers la publication (DOI), sinon vers sa notice HAL ; Zotero n'est pas ouvert à tous (son lien reste dans l'export CSV)
+        const url = titleUrl(it);
+        const titleHtml = url
+          ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>`
           : escapeHtml(title);
 
         let extraMini = '';
@@ -1525,10 +1546,10 @@
           <td class="title" data-label="Titre">${titleHtml}${extraMini}${axesHtml}${ddrsHtml}</td>
           <td class="auth" data-label="Auteurs">${authorsHtml}</td>
           <td data-label="Rang FNEGE">${fnegeCell(it)}</td>
-          <td data-label="Demande HAL"><span class="tag ${hal.cls}">${hal.txt}</span></td>
+          <td class="req" data-label="Demande HAL"><span class="tag ${hal.cls}">${hal.txt}</span></td>
           <td data-label="Dans HAL ?">${halCell(it)}</td>
-          <td data-label="Communication"><span class="tag ${comms.cls}">${comms.txt}</span></td>
-          <td data-label="Traitement"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>
+          <td class="req" data-label="Communication"><span class="tag ${comms.cls}">${comms.txt}</span></td>
+          <td class="req" data-label="Traitement"><span class="tag ${st.cls}">${escapeHtml(st.txt)}</span></td>
         `;
         tr.querySelectorAll('td').forEach(td => td.setAttribute('role', 'cell'));
         tbody.appendChild(tr);
@@ -1556,17 +1577,17 @@
     let halRun = 0, halTimer = null;
     function startHal(fresh){
       const id = ++halRun;
-      HAL = new Map();
+      if (fresh) HAL = new Map();                               // sinon les statuts connus restent affichés pendant la vérification
       $('msg').textContent = 'Vérification HAL en cours…';
       const onPart = res => { if (id !== halRun) return; HAL = res; clearTimeout(halTimer); halTimer = setTimeout(() => render({ keepPage: true }), 150); };
       const progress = p => { if (id === halRun) $('msg').textContent = `Vérification HAL en cours… ${p.done}/${p.total} notices recherchées hors collection.`; };
-      HalStatus.run(ALL, onPart, { cache: true, fresh: !!fresh, progress }).then(res => {
+      HalStatus.run(ALL, onPart, { cache: true, fresh: !!fresh, progress, ahead: fresh ? null : window.HAL_AHEAD }).then(res => {
         if (id !== halRun) return;
         HAL = res; clearTimeout(halTimer); render({ keepPage: true });
         const bad = [...res.values()].filter(x => x.s === 'err').length;
         $('msg').textContent = bad
           ? `HAL n’a pas pu être interrogé pour ${bad} notice(s) : statut « Non vérifié ». Cliquez sur « Rafraîchir » pour réessayer.`
-          : 'Vérification HAL terminée.';
+          : '';
       });
     }
 
@@ -1603,6 +1624,9 @@
       });
       fillYears(ALL);
       fnegeApply();
+      const req = ALL.some(it => ['hal_create','hal_done','comms_publish','comms_done'].some(k => it.flags?.[k] === 'yes'));
+      document.body.classList.toggle('no-req', !req);
+      if (!req) $('filterNeeds').value = 'all';                 // un filtre masqué ne doit pas agir
     }
 
     // erreur de chargement : annoncée aux lecteurs d'écran, un seul message, avec un bouton pour réessayer
@@ -1610,6 +1634,7 @@
       $('loadErrorText').textContent = txt;
       $('loadError').hidden = false;
       $('lastUpdate').textContent = 'Données non chargées';
+      $('found').textContent = 'Aucune donnée'; $('goListWrap').hidden = true;
       $('rows').removeAttribute('aria-busy');
       $('rows').innerHTML = `<tr><td colspan="9" class="muted">Aucune donnée à afficher.</td></tr>`;
     }
@@ -1617,46 +1642,65 @@
     async function load(fresh){
       $('msg').textContent = '';
       $('loadError').hidden = true;
-      const saved = fresh ? null : readSaved();
-      if (saved) {
+      const ahead = fresh ? null : window.SUIVI_AHEAD; window.SUIVI_AHEAD = null;
+      let saved = fresh ? null : readSaved(), done = false, copy = null;
+      const showCopy = () => {
         ingest(saved);
         const ts0 = saved.fetchedAt ? new Date(saved.fetchedAt) : new Date(saved.saved);
         $('lastUpdate').textContent = `Données du ${ts0.toLocaleString('fr-FR')} — mise à jour en cours…`;
         render();
-      } else {
+        $('rows').removeAttribute('aria-busy');
+        startHal(false);
+      };
+      const takeCopy = d => { if (d && Array.isArray(d.items) && d.items.length && !saved && !done) { saved = Object.assign({ saved: Date.now() }, d); showCopy(); } };
+      if (saved) showCopy();
+      else {
         $('rows').setAttribute('aria-busy', 'true');
         $('rows').innerHTML = `<tr><td colspan="9"><span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Chargement des données…</span></td></tr>`;
+        if (!fresh) copy = (window.COPY_AHEAD || copieNetlify()).then(takeCopy);
       }
+      // panne : la copie, si elle existe, reste affichée avec sa date
+      const failed = async (why, txt) => {
+        if (copy) await copy;
+        if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', `mise à jour impossible (${why})`); return; }
+        showLoadError(txt);
+      };
 
       try{
-        const r = await fetch('/.netlify/functions/public-suivi', { cache: 'no-store' });
-        let data = null;
-        if (r.ok) data = await r.json();                // une page d'erreur HTML (502…) n'est plus prise pour un problème de connexion
+        const r = await (ahead || fetch('/.netlify/functions/public-suivi', { cache: 'no-store' }));
+        if (!r.ok) return await failed('erreur serveur', 'Les données n’ont pas pu être chargées : le serveur a renvoyé une erreur.');   // une page d'erreur HTML (502…) n'est plus prise pour un problème de connexion
+        const data = await r.json();
+        done = true;
 
-        if (!r.ok) {
-          if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (erreur serveur)'); startHal(false); return; }
-          showLoadError('Les données n’ont pas pu être chargées : le serveur a renvoyé une erreur.');
-          return;
-        }
-
-        ingest(data);
+        // rien n'a changé depuis la copie affichée : inutile de tout recalculer ni de relancer la vérification HAL
+        const same = !!saved && JSON.stringify(saved.items) === JSON.stringify(data.items);
         writeSaved(data);
-
         const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
         $('lastUpdate').textContent = `Données à jour au ${ts.toLocaleDateString('fr-FR')} à ${ts.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
-
+        if (same) return;
+        ingest(data);
         render({ keepPage: !!saved });
         startHal(fresh);
       } catch(err){
         console.error(err);
-        if (saved) { $('lastUpdate').textContent = $('lastUpdate').textContent.replace('mise à jour en cours…', 'mise à jour impossible (réseau)'); startHal(false); return; }
-        showLoadError('Les données n’ont pas pu être chargées : vérifiez votre connexion.');
+        await failed('réseau', 'Les données n’ont pas pu être chargées : vérifiez votre connexion.');
       }
     }
 
+    // aller à la liste : depuis « Voir la liste » et après un changement de page
+    function toList(){
+      const l = $('liste');
+      l.scrollIntoView({ block: 'start' }); l.focus({ preventScroll: true });
+    }
+    function turnPage(d){
+      setPage(PAGE + d); toList();
+      $('liveStatus').textContent = `Page ${PAGE} sur ${Math.max(1, Math.ceil(VIEW.length / PAGE_SIZE))}.`;
+    }
+    $('goList').addEventListener('click', e => { e.preventDefault(); toList(); });
+
     let timer;
     $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 200); });
-    document.querySelectorAll('.stat').forEach(el => el.addEventListener('click', () => {
+    document.querySelectorAll('.stat[data-needs]').forEach(el => el.addEventListener('click', () => {
       $('filterNeeds').value = el.dataset.needs;
       render();
     }));
@@ -1805,8 +1849,8 @@
     });
 
     $('refresh').addEventListener('click', () => load(true));
-    $('prev').addEventListener('click', () => setPage(PAGE - 1));
-    $('next').addEventListener('click', () => setPage(PAGE + 1));
+    $('prev').addEventListener('click', () => turnPage(-1));
+    $('next').addEventListener('click', () => turnPage(1));
     $('pageSize').addEventListener('change', () => {
       const v = parseInt($('pageSize').value, 10);
       if (Number.isFinite(v) && v > 0 && v <= 500) {

@@ -62,7 +62,7 @@ exports.handler = async (event) => {
       count: mapped.length,
       items: mapped,
       fetchedAt: new Date().toISOString()
-    }, qs.fields === "collab");
+    }, qs.fields === "collab" ? 30 : qs.copie === "1" ? 3600 : 0);
   } catch (err) {
     return json(500, { error: String(err && err.message ? err.message : err) });
   }
@@ -75,9 +75,10 @@ function json(statusCode, body, keep) {
   if (statusCode === 200) {
     // navigateur : 60 s ; cache du CDN Netlify : 30 s (évite de relire toute la bibliothèque Zotero à chaque visite)
     headers["Cache-Control"] = "public, max-age=60";
-    // page Collaborations (keep) : Netlify garde la réponse 24 h de plus, la sert aussitôt et la renouvelle en arrière-plan.
-    // Le Suivi et les autres pages n'en profitent pas : une déclaration doit s'y voir tout de suite.
-    headers["Netlify-CDN-Cache-Control"] = keep ? "public, durable, s-maxage=30, stale-while-revalidate=86400" : "public, s-maxage=30";
+    // keep (secondes de fraîcheur) : Netlify garde ensuite la réponse 24 h de plus, la sert aussitôt et la renouvelle en arrière-plan.
+    // Page Collaborations (?fields=collab), et copie d'attente du Suivi (?copie=1), datée puis remplacée par la demande normale.
+    // La demande normale n'en profite pas : une déclaration doit se voir tout de suite dans le Suivi.
+    headers["Netlify-CDN-Cache-Control"] = keep ? `public, durable, s-maxage=${keep}, stale-while-revalidate=86400` : "public, s-maxage=30";
   } else {
     headers["Cache-Control"] = "no-store";
   }

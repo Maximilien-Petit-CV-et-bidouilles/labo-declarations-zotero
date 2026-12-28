@@ -33,6 +33,7 @@ const run=async(o,qs)=>{delete require.cache[require.resolve((ROOT+'/netlify/fun
  x=await run({n:200}); ck('200 notices tout juste', x.b.count===200 && x.m.calls().length===2);
  x=await run({n:40},{fields:'collab'}); ck('mode allégé : champs réduits', Object.keys(x.b.items[0]).sort().join()==='creators,date,itemType,key,title', JSON.stringify(x.b.items[0]));
  ck('Collaborations : réponse gardée 24 h et renouvelée en arrière-plan', x.r.headers['Netlify-CDN-Cache-Control']==='public, durable, s-maxage=30, stale-while-revalidate=86400' && !!x.b.fetchedAt);
+ x=await run({n:40},{copie:'1'}); ck('copie d’attente du Suivi : complète, gardée par Netlify', x.b.count===40 && 'flags' in x.b.items[0] && x.r.headers['Netlify-CDN-Cache-Control']==='public, durable, s-maxage=3600, stale-while-revalidate=86400');
  x=await run({n:0}); ck('bibliothèque vide', x.b.count===0);
  x=await run({n:500},{start:'100',limit:'100'}); ck('mode page conservé', x.b.mode==='page' && x.b.count===100);
  global.fetch=async()=>({ok:false,status:403,headers:{get:()=>null},text:async()=>'forbidden'});

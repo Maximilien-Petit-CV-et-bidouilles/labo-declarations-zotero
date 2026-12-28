@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.fill('#q','sans frontieres'); pg.wait_for_timeout(300); chk('recherche organisation sans accent', pg.locator('#rows tr').count()==1)
     pg.fill('#q','Chomienne Inconnu'); pg.wait_for_timeout(300); chk('tous les mots exigés', pg.locator('#rows tr').count()==0 or 'Aucun' in pg.inner_text('#rows'))
     pg.fill('#q','10.1234/a'); pg.wait_for_timeout(300); chk('recherche par DOI', pg.locator('#rows tr').count()==1)
-    chk('DOI nettoyé + encodé', pg.locator('#rows a[href="https://doi.org/10.1234/a%23b"]').count()==1, pg.inner_html('#rows')[-400:])
+    chk('DOI nettoyé + encodé (titre et ligne DOI)', pg.locator('#rows a[href="https://doi.org/10.1234/a%23b"]').count()==2, pg.inner_html('#rows')[-400:])
     chk('pas d’erreur JS', errs==[], errs)
     pe,e2=page('suivi.html',status=502)
     chk('502 HTML : message serveur, pas « connexion »', 'serveur a renvoyé une erreur' in pe.inner_text('body'), pe.inner_text('body')[:200])
