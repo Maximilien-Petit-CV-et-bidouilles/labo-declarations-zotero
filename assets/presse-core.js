@@ -4,10 +4,10 @@
 (function (root) {
   const SITE = 'https://www.larequoi.uvsq.fr/';
   const S = { MCF: ['Maître de conférences', 'Maîtresse de conférences'], PR: ['Professeur des universités', 'Professeure des universités'], EC: ['Enseignant chercheur', 'Enseignante chercheuse'], CH: ['Chercheur', 'Chercheuse'], ATER: ['ATER', 'ATER'] };
-  // Ce que chacun accepte ou refuse, d'après sa propre réponse. Pas de réponse → ne rien écrire : le format s'affiche « à confirmer ».
-  // Exemple : 'm-prenom-nom': { oui: ['presse', 'radio'], non: ['tv'] },
+  // Politique du laboratoire (décision du responsable, 28/12/2026) : chacun accepte les six formats par défaut.
+  // On n'écrit donc ici que les refus, signalés au contact presse. Exemple : 'm-prenom-nom': ['tv', 'video'],
   const FORMATS = { presse: 'Interview presse écrite', radio: 'Radio, podcast', tv: 'Plateau TV', video: 'Vidéo en ligne', article: 'Article, tribune', conference: 'Conférence ou débat grand public' };
-  const REPONSES = {
+  const REFUS = {
   };
   const FICHES = [
     ['M', 'Philippe', 'Accard', 'MCF', 'm-philippe-accard', ['Auto-organisation', 'Changement', 'Complexité']],
@@ -41,7 +41,7 @@
     ['M', 'Benjamin', 'Vedel', 'MCF', 'm-benjamin-vedel', ['Processus d’incubation', 'Effectuation / bricolage', 'Résilience entrepreneuriale']],
     ['M', 'Michaël', 'Viegas-Pires', 'MCF', 'm-michael-viegas-pires', ['Management international et interculturel', 'Discours et stratégie']],
     ['F', 'Sara', 'Zirari', 'EC', 'mme-sara-zirari', ['Management des organisations', 'Économie sociale et solidaire', 'Justice sociale', 'Handicap et autodétermination', 'Participation']],
-  ].map(([civ, first, last, st, url, themes, alias]) => ({ nom: first + ' ' + last, last, statut: S[st][civ === 'F' ? 1 : 0], url: SITE + url, themes, alias: alias || '', medias: REPONSES[url] || null }));
+  ].map(([civ, first, last, st, url, themes, alias]) => ({ nom: first + ' ' + last, last, statut: S[st][civ === 'F' ? 1 : 0], url: SITE + url, themes, alias: alias || '', refus: REFUS[url] || [] }));
 
   const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   // Mots équivalents : ils aident à trouver, ils ne sont jamais affichés.
@@ -65,18 +65,12 @@
     if (!parts.length) return [];
     return list.filter(c => { const t = norm([c.nom, c.alias, ...c.themes].join(' ')); return parts.every(w => hit(t, w)); });
   }
-  // Libellés acceptés, à confirmer (sans réponse) et refusés, toujours dans l'ordre de FORMATS.
+  // Libellés acceptés et refusés, toujours dans l'ordre de FORMATS.
   function medias(c) {
-    const pick = k => Object.keys(FORMATS).filter(f => ((c.medias || {})[k] || []).includes(f)).map(f => FORMATS[f]);
-    const oui = pick('oui'), non = pick('non');
-    return { oui, attente: Object.values(FORMATS).filter(x => !oui.includes(x) && !non.includes(x)), non };
+    const pick = no => Object.keys(FORMATS).filter(f => c.refus.includes(f) === no).map(f => FORMATS[f]);
+    return { oui: pick(false), non: pick(true) };
   }
-  // Filtre par format : on écarte les refus, et ceux qui ont dit oui passent devant.
-  function byFormat(list, f) {
-    if (!FORMATS[f]) return list.slice();
-    const yes = c => medias(c).oui.includes(FORMATS[f]), no = c => medias(c).non.includes(FORMATS[f]);
-    return [...list.filter(yes), ...list.filter(c => !yes(c) && !no(c))];
-  }
-  const api = { FICHES, FORMATS, REPONSES, medias, byFormat, find, norm };
+  const byFormat = (list, f) => list.filter(c => !c.refus.includes(f));
+  const api = { FICHES, FORMATS, REFUS, medias, byFormat, find, norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PresseCore = api;
 })(this);

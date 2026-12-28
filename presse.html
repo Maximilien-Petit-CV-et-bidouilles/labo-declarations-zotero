@@ -33,7 +33,6 @@
     .med li { border: 1px solid; border-radius: 99px; padding: 1px 10px; }
     .oui li { color: #1f5c35; background: #edf6ef; }
     .non li { color: var(--accent); background: var(--page); }
-    .attente li { color: var(--muted); background: var(--page); border-style: dashed; }
     .themes { margin: 12px 0 0 18px; }
     .themes li { padding-left: 2px; margin-bottom: 3px; }
     .more { margin-top: auto; padding-top: 14px; font-size: .9rem; }
@@ -105,15 +104,14 @@
     const row = (k, label, sign, list) => list.length ? `<div class="med-row ${k}"><span>${label}\u00a0:</span><ul role="list">${list.map(x => `<li><span aria-hidden="true">${sign}\u00a0</span>${esc(x)}</li>`).join('')}</ul></div>` : '';
     function medias(c){
       const m = P.medias(c);
-      return `<div class="med">${row('oui', 'Accepte', '✓', m.oui)}${row('attente', 'À confirmer', '?', m.attente)}${row('non', 'Refuse', '✗', m.non)}</div>`;
+      return `<div class="med">${row('oui', 'Accepte', '✓', m.oui)}${row('non', 'Refuse', '✗', m.non)}</div>`;
     }
     let format = '';
     $('formats').innerHTML = Object.entries(P.FORMATS).map(([k, x]) => `<button type="button" class="ghost" data-f="${k}" aria-pressed="false">${esc(x)}</button>`).join('');
     const FILTERS = [...document.querySelectorAll('#formats button')];
     function show(){
       const q = $('q').value.trim(), rows = P.byFormat(P.find(P.FICHES, q), format), label = P.FORMATS[format];
-      const wait = format ? rows.filter(c => P.medias(c).attente.includes(label)).length : 0;
-      $('count').textContent = !rows.length ? 'Aucun chercheur trouvé. Essayez un autre mot ou un autre format, ou contactez Maximilien Petit.' : rows.length + (rows.length > 1 ? ' chercheurs' : ' chercheur') + (q ? ' pour «\u00a0' + q + '\u00a0»' : '') + (format ? ' · ' + label + '\u00a0: ' + (rows.length - wait) + ' d’accord, ' + wait + ' à confirmer' : '');
+      $('count').textContent = !rows.length ? 'Aucun chercheur trouvé. Essayez un autre mot ou un autre format, ou contactez Maximilien Petit.' : rows.length + (rows.length > 1 ? ' chercheurs' : ' chercheur') + (q ? ' pour «\u00a0' + q + '\u00a0»' : '') + (format ? ' · ' + label : '');
       $('list').innerHTML = rows.map(c => `<li><h3>${esc(c.nom)}</h3><p class="st">${esc(c.statut)}</p>${medias(c)}`
         + (c.themes.length ? `<ul class="themes">${c.themes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '')
         + `<p class="more"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="Fiche officielle de ${esc(c.nom)}">Fiche officielle</a></p></li>`).join('');

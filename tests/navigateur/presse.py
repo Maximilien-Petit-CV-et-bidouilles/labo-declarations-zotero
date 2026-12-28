@@ -19,12 +19,12 @@ try:
         for bt in pg.locator('.ideas button').all():
             bt.click(); n=cards(); chk(f'{w} exemple {bt.inner_text()} ({n})',2*(bt.inner_text()!='Intelligence artificielle')<=n<31 and n>0 and bt.get_attribute('aria-pressed')=='true')
         v=ax(); chk(f'{w} axe exemple choisi',v==[],v); pg.screenshot(path=OUT+f'presse{w}b.png'); pg.locator('.ideas button').last.click(); chk(f'{w} second appui : tout',cards()==31)
-        chk(f'{w} sans réponse : six formats à confirmer, aucun accord affiché',pg.evaluate("PresseCore.FICHES.every((c,i)=>{const l=document.querySelectorAll('#list > li')[i];return c.medias||(l.querySelectorAll('.attente li').length===6&&!l.querySelector('.oui'))})"))
-        pg.evaluate("PresseCore.FICHES[0].nom='Camille Exemple';PresseCore.FICHES[1].nom='Dominique Exemple';PresseCore.FICHES[0].medias={oui:['conference','presse','radio','article'],non:['tv','video']};PresseCore.FICHES[1].medias={oui:[],non:['tv']};show()")
+        chk(f'{w} accepte par défaut, sauf refus notés',pg.evaluate("PresseCore.FICHES.every((c,i)=>{const l=document.querySelectorAll('#list > li')[i];return l.querySelectorAll('.oui li').length===6-c.refus.length&&l.querySelectorAll('.non li').length===c.refus.length})"))
+        pg.evaluate("PresseCore.FICHES[0].nom='Camille Exemple';PresseCore.FICHES[1].nom='Dominique Exemple';PresseCore.FICHES[0].refus=['video','tv'];PresseCore.FICHES[1].refus=Object.keys(PresseCore.FORMATS);show()")
         c=pg.locator('#list > li').first; chk(f'{w} accepte puis refuse',c.locator('.oui li').count()==4 and c.locator('.non li').count()==2 and 'Accepte' in c.inner_text() and 'Refuse' in c.inner_text(),c.inner_text())
-        d=pg.locator('#list > li').nth(1); chk(f'{w} refus seul',d.locator('.oui').count()==0 and d.locator('.non li').count()==1 and d.locator('.attente li').count()==5)
-        pg.click('[data-f=tv]'); t=pg.inner_text('#list'); chk(f'{w} filtre TV : refus écartés',cards()==29 and 'Exemple' not in t and 'à confirmer' in pg.inner_text('#count'),pg.inner_text('#count'))
-        pg.click('[data-f=radio]'); chk(f'{w} filtre radio : accord devant',cards()==31 and 'Camille' in pg.locator('#list > li').first.inner_text() and '1 d’accord, 30 à confirmer' in pg.inner_text('#count') and pg.locator('#formats [aria-pressed=true]').count()==1,pg.inner_text('#count'))
+        d=pg.locator('#list > li').nth(1); chk(f'{w} tout refusé',d.locator('.oui').count()==0 and d.locator('.non li').count()==6)
+        pg.click('[data-f=tv]'); t=pg.inner_text('#list'); chk(f'{w} filtre TV : refus écartés',cards()==29 and 'Exemple' not in t and 'Plateau TV' in pg.inner_text('#count'),pg.inner_text('#count'))
+        pg.click('[data-f=radio]'); chk(f'{w} filtre radio',cards()==30 and 'Camille' in pg.locator('#list > li').first.inner_text() and '30 chercheurs · Radio' in pg.inner_text('#count') and pg.locator('#formats [aria-pressed=true]').count()==1,pg.inner_text('#count'))
         pg.click('.ideas button >> nth=0'); chk(f'{w} sujet et format',cards()==4); v=ax(); chk(f'{w} axe filtres',v==[],v); pg.screenshot(path=OUT+f'presse{w}f.png'); pg.click('.ideas button >> nth=0'); pg.click('[data-f=radio]'); chk(f'{w} filtre retiré',cards()==31)
         c=pg.locator('#list > li').first
         v=ax(); chk(f'{w} axe pastilles',v==[],v); chk(f'{w} pastilles ne débordent pas',pg.evaluate('document.documentElement.scrollWidth<=innerWidth')); c.scroll_into_view_if_needed(); pg.screenshot(path=OUT+f'presse{w}m.png'); c.screenshot(path=OUT+f'presse{w}c.png')

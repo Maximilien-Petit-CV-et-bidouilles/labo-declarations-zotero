@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { FICHES, FORMATS, REPONSES, medias, byFormat, find } = require('../assets/presse-core.js');
+const { FICHES, FORMATS, REFUS, medias, byFormat, find } = require('../assets/presse-core.js');
 const names = q => find(FICHES, q).map(c => c.nom.split(' ').slice(1).join(' '));
 
 test('presse : 31 fiches, adresses officielles uniques, aucune coordonnée personnelle', () => {
@@ -26,17 +26,15 @@ test('presse : recherche par sujet', () => {
   assert.deepEqual(names('football'), []);
   assert.deepEqual(names('de la'), []);
 });
-test('presse : préférences médias, sans rien supposer', () => {
-  assert.deepEqual(medias({ medias: null }), { oui: [], attente: Object.values(FORMATS), non: [] });
-  assert.deepEqual(medias({ medias: { oui: ['radio', 'presse'], non: ['tv'] } }), { oui: ['Interview presse écrite', 'Radio, podcast'], attente: ['Vidéo en ligne', 'Article, tribune', 'Conférence ou débat grand public'], non: ['Plateau TV'] });
-  const L = [{ medias: null }, { medias: { non: ['tv'] } }, { medias: { oui: ['tv'] } }];
-  assert.deepEqual(byFormat(L, 'tv'), [L[2], L[0]]);
-  assert.equal(byFormat(L, '').length, 3);
+test('presse : six formats acceptés par défaut, sauf refus notés', () => {
+  assert.deepEqual(medias({ refus: [] }), { oui: Object.values(FORMATS), non: [] });
+  assert.deepEqual(medias({ refus: ['video', 'tv'] }).non, ['Plateau TV', 'Vidéo en ligne']);
+  const L = [{ refus: [] }, { refus: ['tv'] }];
+  assert.deepEqual(byFormat(L, 'tv'), [L[0]]);
+  assert.equal(byFormat(L, '').length, 2);
   const slugs = FICHES.map(c => c.url.split('/').pop());
-  for (const [slug, r] of Object.entries(REPONSES)) {
+  for (const [slug, r] of Object.entries(REFUS)) {
     assert.ok(slugs.includes(slug), slug);
-    const all = [...(r.oui || []), ...(r.non || [])];
-    assert.ok(all.length && all.every(f => FORMATS[f]), slug + ' : format inconnu');
-    assert.equal(new Set(all).size, all.length, slug + ' : accepté et refusé à la fois');
+    assert.ok(r.length && r.every(f => FORMATS[f]) && new Set(r).size === r.length, slug + ' : format inconnu ou en double');
   }
 });
