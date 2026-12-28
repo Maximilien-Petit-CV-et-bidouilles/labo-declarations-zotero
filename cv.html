@@ -599,14 +599,16 @@
     .pub-sel { list-style: none; border: 1px solid var(--rule); background: var(--page); max-height: 460px; overflow: auto; margin-top: 8px; }
     .pub-sel[hidden] { display: none; }
     .pub-sel li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border-bottom: 1px solid var(--rule); font-size: .88rem; }
+    .pub-sel li.grp { font-weight: 700; background: var(--field-bg, #faf9f7); padding: 8px 14px; }
     .pub-sel li:last-child { border-bottom: none; }
-    .pub-sel li.off { opacity: .5; }
+    .pub-sel li.off label, .pub-sel li.off a { color: var(--muted); } .pub-sel li.off b { font-weight: 400; }
     .pub-sel input[type=checkbox] { margin-top: 3px; }
     .role-tag { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
     .cv-sheet { background: var(--page); border: 1px solid var(--rule); box-shadow: var(--shadow); padding: 28px 32px; }
     .cv-sheet h2.cv-name { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 1.7rem; margin-bottom: 2px; }
     .cv-sheet .cv-contact, .cv-sheet .cv-ids { color: var(--muted); font-size: .86rem; margin-bottom: 4px; }
     .cv-sheet h3 { font-family: 'Playfair Display', serif; font-weight: 600; font-size: 1.1rem; color: var(--accent); border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin: 22px 0 10px; }
+    .cv-sheet h4 { font-size: .98rem; font-weight: 700; margin: 14px 0 6px; }
     .cv-sheet p { margin-bottom: 8px; }
     .cv-sheet ul, .cv-sheet ol { margin: 0 0 8px 20px; }
     .cv-sheet li { margin-bottom: 6px; }
@@ -619,8 +621,8 @@
       .institution-bar, .topnav, .no-print, .page-head { display: none !important; }
       .wrapper { max-width: none; padding: 0; margin: 0; }
       .cv-sheet { border: none; box-shadow: none; padding: 0; }
-      .cv-sheet li, .cv-sheet h3 { break-inside: avoid; }
-      .cv-sheet h3 { break-after: avoid; }
+      .cv-sheet li, .cv-sheet h3, .cv-sheet h4 { break-inside: avoid; }
+      .cv-sheet h3, .cv-sheet h4 { break-after: avoid; }
       .cv-sheet a { color: inherit; text-decoration: none; }
     }
 </style>
@@ -672,13 +674,21 @@
           <label><span>Nom affiché sur le CV</span><input id="cvName" autocomplete="off"></label>
           <label><span>Contact (email, affiliation, site)</span><input id="cvContact" autocomplete="off" placeholder="prenom.nom@uvsq.fr · LAREQUOI · site web"></label>
         </div>
+        <div class="row2">
+          <label><span>Langue du CV</span>
+            <select id="lang"><option value="fr">Français</option><option value="en">Anglais</option></select>
+          </label>
+        </div>
         <div class="checks"><label><input type="checkbox" id="showIds" checked> Afficher les identifiants (ORCID, IdRef, HAL…)</label></div>
+        <div class="checks"><label><input type="checkbox" id="oneName" checked> Écrire son nom toujours de la même façon dans les publications</label></div>
+        <p class="hint" id="name-hint" hidden></p>
       </div>
     </section>
 
     <section class="card no-print" aria-labelledby="h-txt">
       <div class="f-section">
         <div class="f-section-head"><span class="f-section-num">II.</span><span class="f-section-title" id="h-txt">Textes</span></div>
+        <p class="hint" id="lang-hint" hidden>CV en anglais : ces textes sont ceux de la version anglaise. Ils ne sont pas traduits automatiquement ; une rubrique vide n’apparaît pas. Vos textes français sont gardés.</p>
         <p class="hint">Un paragraphe par bloc de lignes ; une ligne qui commence par « - » devient une puce.</p>
         <label><span>Présentation</span><textarea class="txt" id="t-presentation" data-key="presentation" placeholder="Je suis…"></textarea></label>
         <label><span>Titres et fonctions</span><textarea class="txt" id="t-titles" data-key="titles" placeholder="- Maître de conférences en sciences de gestion"></textarea></label>
@@ -705,6 +715,11 @@
           <label><span>Tri</span>
             <select id="sortMode"><option value="date_desc">Date décroissante</option><option value="date_asc">Date croissante</option><option value="title_asc">Titre A→Z</option></select>
           </label>
+          <label><span>Classement</span>
+            <select id="group"><option value="type">Par type de publication</option><option value="none">Une seule liste</option></select>
+          </label>
+        </div>
+        <div class="row2">
           <label><span>Liste d’auteurs</span>
             <select id="authorLimit"><option value="0">Tous les auteurs</option><option value="6">6 premiers, puis « et al. »</option><option value="10">10 premiers, puis « et al. »</option><option value="20">20 premiers, puis « et al. »</option></select>
           </label>
@@ -724,6 +739,12 @@
         </div>
         <p id="pub-status" class="status" role="status" aria-live="polite"></p>
         <ul class="pub-sel" id="pubSel" hidden></ul>
+        <div id="thBox" hidden>
+          <div class="checks" style="margin-top:18px"><label><input type="checkbox" id="withTheses" checked> Ajouter les thèses dirigées ou codirigées (theses.fr)</label></div>
+          <p id="th-status" class="status" role="status" aria-live="polite"></p>
+          <ul class="pub-sel" id="thSel" hidden></ul>
+          <p class="hint">Les années de début et de fin s’appliquent aussi aux thèses soutenues. Décochez une thèse en cours qui a été abandonnée.</p>
+        </div>
       </div>
     </section>
 
@@ -757,6 +778,7 @@
 
   <script src="/chercheurs.js"></script>
   <script src="/assets/collab-core.js"></script>
+  <script src="/assets/theses-core.js"></script>
   <script src="/assets/cv.js"></script>
   <script src="/assets/site.js" defer></script>
 </body>

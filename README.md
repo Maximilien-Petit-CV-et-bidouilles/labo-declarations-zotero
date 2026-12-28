@@ -36,7 +36,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `publication.html` | Déclarer une publication (livre, chapitre, article), avec DOI Crossref, détection de doublons, aide au dépôt (politique de l'éditeur) | libre |
 | `conference.html` | Déclarer une communication (champs X2HAL), estimation carbone du déplacement | libre |
 | `import.html` | Import par lot : liste de publications collée d'un CV, CSV, BibTeX, identifiants HAL | libre |
-| `cv.html` | Générer le CV d'un chercheur (export Word) | libre |
+| `cv.html` | Générer le CV d'un chercheur, en français ou en anglais : publications classées par type, thèses dirigées (theses.fr), nom écrit d'une seule façon ; PDF et Word | libre |
 | `suivi.html`, `chercheur.html` | Suivi HAL et Communication, classement FNEGE, carte des communications, fiche par chercheur | libre (données publiques) |
 | `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
 | `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |

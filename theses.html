@@ -225,18 +225,9 @@
     $('list').addEventListener('click', e => { if (e.target.id === 'more') { OPEN = !OPEN; renderList(); $('more').focus(); } });
 
     const day = at => at ? new Date(at).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }) : '';
-    // Liste gardée par le site si elle est récente ; sinon theses.fr, interrogé par ce navigateur ; à défaut, la dernière liste gardée
-    async function read(){
-      let kept = null, live = null;
-      try { const r = await fetch('/.netlify/functions/theses'); if (r.ok) { const k = await r.json(); if (Array.isArray(k.theses)) kept = k; } } catch (e) { /* liste gardée illisible : theses.fr */ }
-      if (kept && !kept.stale) return kept;
-      try { live = await T.collect(CHERCHEURS, [12000, 12000]); } catch (e) { console.error('theses.fr :', e && e.message); }
-      if (live && (live.theses.length || !kept) && (live.complete || !kept)) return { ...live, live: true, known: live.ppns.length, total: CHERCHEURS.length };
-      return kept;
-    }
     async function load(){
       $('status').textContent = 'Chargement des thèses…';
-      const d = await read();
+      const d = await T.read(CHERCHEURS);
       if (!d) {
         $('status').innerHTML = 'theses.fr ne répond pas pour le moment. <button type="button" class="ghost" id="retry">Réessayer</button>';
         $('retry').addEventListener('click', load); return;

@@ -68,6 +68,16 @@
     return { at: new Date().toISOString(), ppns, theses: [...by.values()], complete: !partial && got.every((g) => g.full) };
   }
 
+  // Navigateur : liste gardée par le site si elle est récente ; sinon theses.fr, interrogé par ce navigateur ; à défaut, la dernière liste gardée. null si rien ne répond.
+  async function read(list) {
+    let kept = null, live = null;
+    try { const r = await fetch('/.netlify/functions/theses'); if (r.ok) { const k = await r.json(); if (Array.isArray(k.theses)) kept = k; } } catch (e) { /* liste gardée illisible : theses.fr */ }
+    if (kept && !kept.stale) return kept;
+    try { live = await collect(list, [12000, 12000]); } catch (e) { console.error('theses.fr :', e && e.message); }
+    if (live && (live.theses.length || !kept) && (live.complete || !kept)) return { ...live, live: true, known: live.ppns.length, total: list.length };
+    return kept;
+  }
+
   // ── Rapprochement, filtres et chiffres ──
   const label = (p) => [p.prenom, p.nom].filter(Boolean).join(' ');
   // année de soutenance, ou d'inscription pour une thèse en cours
@@ -106,7 +116,7 @@
     if (ys.length) for (let y = Math.min(...ys); y <= Math.max(...ys); y++) perYear.push([y, n.get(y) || 0]);      // années vides comprises
     return { done: done.length, open: theses.length - done.length, joint: theses.filter((t) => members(t).length > 1).length, perYear };
   }
-  const api = { ppnOf, ppnsOf, compact, collect, label, yearOf, attach, members, filter, stats };
+  const api = { ppnOf, ppnsOf, compact, collect, read, label, yearOf, attach, members, filter, stats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.ThesesCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

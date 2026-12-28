@@ -11,13 +11,30 @@
   const isHttps = (u) => /^https:\/\//i.test(String(u || ''));
   const LS = 'cv.v4';
   const OLD_MD = 'cv.mdblocks.v3', OLD_INLINE = 'cv.inline.v3';
-  const SECTIONS = [['presentation', 'Présentation'], ['titles', 'Titres et fonctions'], ['degrees', 'Principaux diplômes'], ['publications', 'Productions principales en recherche'], ['teaching', 'Investissement pédagogique et diffusion de la connaissance']];
-  const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  // Mots du CV dans les deux langues. L'ordre des rubriques est celui de SECTIONS.
+  const SECTIONS = ['presentation', 'titles', 'degrees', 'publications', 'theses', 'teaching'];
+  const GROUPS = ['journalArticle', 'book', 'edited', 'bookSection', 'conferencePaper'];
+  const WORDS = {
+    fr: {
+      presentation: 'Présentation', titles: 'Titres et fonctions', degrees: 'Principaux diplômes', publications: 'Productions principales en recherche', theses: 'Direction de thèses', teaching: 'Investissement pédagogique et diffusion de la connaissance',
+      journalArticle: 'Articles', book: 'Ouvrages', edited: 'Directions d’ouvrages', bookSection: 'Chapitres d’ouvrages', conferencePaper: 'Communications',
+      done: 'Thèses soutenues', open: 'Thèses en cours', with: 'Codirection avec ', and: ' et ', since: 'depuis ', dir: ['(dir.)', '(dir.)'], in: 'Dans : ', issue: 'n° ', colon: ' : ',
+      months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+    },
+    en: {
+      presentation: 'Profile', titles: 'Positions', degrees: 'Education', publications: 'Main research outputs', theses: 'PhD supervision', teaching: 'Teaching and outreach',
+      journalArticle: 'Journal articles', book: 'Books', edited: 'Edited books', bookSection: 'Book chapters', conferencePaper: 'Conference papers',
+      done: 'Completed theses', open: 'Ongoing theses', with: 'Co-supervised with ', and: ' and ', since: 'since ', dir: ['(Ed.)', '(Eds.)'], in: 'In ', issue: 'no. ', colon: ': ',
+      months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    },
+  };
+  const W = () => WORDS[state.lang] || WORDS.fr;
 
   // ───────────── état et enregistrement automatique ─────────────
-  const state = { nameManual: false, who: '', whoOther: '', name: '', contact: '', showIds: true, yearMin: '', yearMax: '', sort: 'date_desc', types: ['journalArticle', 'book', 'bookSection', 'conferencePaper'], authorLimit: 0, withEditor: false, texts: {}, excluded: {} };
+  const state = { nameManual: false, who: '', whoOther: '', name: '', contact: '', showIds: true, yearMin: '', yearMax: '', sort: 'date_desc', types: ['journalArticle', 'book', 'bookSection', 'conferencePaper'], authorLimit: 0, withEditor: false, lang: 'fr', group: 'type', oneName: true, withTheses: true, texts: {}, textsEn: {}, excluded: {} };
   const TEXT_KEYS = ['presentation', 'titles', 'degrees', 'teaching'];
-  let ITEMS = null, loadError = '';
+  const texts = () => (state.lang === 'en' ? state.textsEn : state.texts);
+  let ITEMS = null, loadError = '', THESES = null, thesesState = '';      // thesesState : '' | 'loading' | 'ko'
 
   function loadState() {
     try {
@@ -51,8 +68,29 @@
 
   // ───────────── données de publications ─────────────
   const year = (it) => { const m = String(it.date || '').match(/\b(19|20)\d\d\b/); return m ? +m[0] : 0; };
-  const fullDate = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}` : ''; };
+  const fullDate = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m && W().months[+m[2] - 1] ? `${+m[3]} ${W().months[+m[2] - 1]} ${m[1]}` : ''; };
   const creatorName = (c) => [c.lastName, c.firstName].map((x) => String(x || '').trim()).filter(Boolean).join(' ') || String(c.name || '').trim();
+
+  // Une seule écriture du nom : la signature la plus fréquente dans Zotero (à égalité, la plus complète), de préférence celle qui correspond au nom de la liste.
+  // Une particule restée au bout du prénom rejoint le nom : « Fictif, Jean Aït » → « Aït Fictif Jean ».
+  const PARTICLE = /^(.+?)\s+((?:aït|ait|ben|bel|el|al|de|du|des|la|le|von|van|der|den|di|da|dos|philip)(?:\s+(?:de|la|le|der|den|du))*)$/i;
+  function whole(c) {
+    let first = String(c.firstName || '').trim(), last = String(c.lastName || '').trim(), m;
+    while (last && (m = first.match(PARTICLE))) { first = m[1]; last = m[2] + ' ' + last; }
+    // nom composé coupé en deux dans Zotero (« Fictif, Zoé Morel » pour « Zoé Morel-Fictif ») : la liste du laboratoire fait foi
+    const t = currentName().split(/\s+/), tail = t.pop() || '';
+    if (t.length && norm(tail).endsWith(' ' + norm(last)) && norm(first + ' ' + last) === norm(currentName())) return { firstName: t.join(' '), lastName: tail };
+    return { firstName: first, lastName: last };
+  }
+  let formFor = null, form = null;
+  function myForm() {
+    const name = currentName(); if (!ITEMS || !name) return null;
+    if (formFor && formFor[0] === name && formFor[1] === ITEMS) return form;
+    const isMe = matcher(name), n = new Map(), marks = (t) => (t.normalize('NFD').match(/[\u0300-\u036f]/g) || []).length;
+    ITEMS.forEach((it) => (it.creators || []).forEach((c) => { if (!c.lastName || !c.firstName || !isMe(c)) return; const w = whole(c), k = creatorName(w), e = n.get(k) || { w, k, n: 0, full: norm(w.firstName + ' ' + w.lastName) === norm(name) }; e.n++; n.set(k, e); }));
+    const best = [...n.values()].sort((a, b) => (b.full - a.full) || (b.n - a.n) || (marks(b.k) - marks(a.k)) || (b.k.length - a.k.length))[0];
+    formFor = [name, ITEMS]; form = best ? { label: best.k, others: [...n.values()].filter((e) => e !== best).map((e) => e.k) } : null; return form;
+  }
 
   function myPublications() {
     if (!ITEMS) return [];
@@ -64,7 +102,7 @@
       if (!state.types.includes(it.itemType)) return;
       const cs = Array.isArray(it.creators) ? it.creators : [];
       const asAuthor = cs.some((c) => ['author', 'presenter'].includes(c.creatorType) && isMe(c));
-      const asEditor = !asAuthor && state.withEditor && cs.some((c) => c.creatorType === 'editor' && isMe(c));
+      const asEditor = !asAuthor && state.withEditor && it.itemType === 'book' && cs.some((c) => c.creatorType === 'editor' && isMe(c));
       if (!asAuthor && !asEditor) return;
       const y = year(it);
       if (y && ((Number.isFinite(minY) && y < minY) || (Number.isFinite(maxY) && y > maxY))) return;
@@ -89,9 +127,10 @@
       cut = true; shown = cs.slice(0, lim);
       if (!shown.some(p.isMe)) { const me = cs.find(p.isMe); if (me) shown = cs.slice(0, lim - 1).concat([me]); }
     }
-    shown.forEach((c, k) => { add((k ? ', ' : '') + creatorName(c), p.isMe(c) ? { b: true } : null); });
+    const mine = state.oneName && myForm();
+    shown.forEach((c, k) => { const me = p.isMe(c); if (k) add(', '); add(me && mine ? mine.label : creatorName(c), me ? { b: true } : null); });
     if (cut) add(' et al.');
-    if (p.role === 'editor') add(' (dir.)');
+    if (p.role === 'editor') add(' ' + W().dir[cs.length > 1 ? 1 : 0]);
     const y = year(it); add(y ? ` (${y}). ` : '. ');
     const T = String(it.title || '').trim();
     const sep = (s) => (/[.?!]$/.test(s) ? ' ' : '. ');
@@ -99,12 +138,12 @@
     const bits = (arr) => arr.filter(Boolean).join(', ');
     const tex = it.tex || {};
     if (it.itemType === 'journalArticle') {
-      const s = bits([null, it.volume && 'vol. ' + it.volume, it.issue && 'n° ' + it.issue, it.pages && 'pp. ' + it.pages]);
+      const s = bits([null, it.volume && 'vol. ' + it.volume, it.issue && W().issue + it.issue, it.pages && 'pp. ' + it.pages]);
       if (it.publicationTitle) { add(it.publicationTitle, { i: true }); add(s ? ', ' + s + '. ' : '. '); } else if (s) add(s + '. ');
     } else if (it.itemType === 'book') {
       const s = bits([it.place, it.publisher, it.isbn && 'ISBN ' + it.isbn]); if (s) add(s + '. ');
     } else if (it.itemType === 'bookSection') {
-      if (it.bookTitle) { add('Dans : '); add(it.bookTitle, { i: true }); add(', '); }
+      if (it.bookTitle) { add(W().in); add(it.bookTitle, { i: true }); add(', '); }
       const s = bits([it.place, it.publisher, it.pages && 'pp. ' + it.pages]); if (s) add(s + '. '); else if (it.bookTitle) { R[R.length - 1].t = '. '; }
     } else if (it.itemType === 'conferencePaper') {
       const when = fullDate(tex['x-conferencestartdate']) || fullDate(it.date);
@@ -112,11 +151,34 @@
       const s = bits([it.place, when, it.pages && 'pp. ' + it.pages]); if (s) add(s + '. ');
       else if (it.conferenceName) R[R.length - 1].t = '. ';
     }
-    if (CollabCore.doiClean(it.doi)) { add('DOI : '); add(CollabCore.doiClean(it.doi), { href: CollabCore.doiUrl(it.doi) }); add('. '); }
-    if (it.halId) { add('HAL : '); add(it.halId, { href: 'https://hal.science/' + it.halId }); add('.'); }
+    if (CollabCore.doiClean(it.doi)) { add('DOI' + W().colon); add(CollabCore.doiClean(it.doi), { href: CollabCore.doiUrl(it.doi) }); add('. '); }
+    if (it.halId) { add('HAL' + W().colon); add(it.halId, { href: 'https://hal.science/' + it.halId }); add('.'); }
     if (R.length) R[R.length - 1].t = R[R.length - 1].t.replace(/\s+$/, '');
     return R;
   }
+  // ───────────── thèses dirigées ─────────────
+  const thKey = (t) => 't:' + t.id;
+  function myTheses() {
+    const rec = currentRecord(); if (!THESES || !rec || !state.withTheses) return [];
+    const i = CHERCHEURS.indexOf(rec), min = parseInt(state.yearMin, 10), max = parseInt(state.yearMax, 10);
+    return THESES.filter((t) => ThesesCore.members(t).includes(i) && (t.status !== 'soutenue' || !t.year || !((Number.isFinite(min) && t.year < min) || (Number.isFinite(max) && t.year > max))))
+      .sort((a, b) => (state.sort === 'date_asc' ? -1 : 1) * (ThesesCore.yearOf(b) - ThesesCore.yearOf(a)) || a.author.nom.localeCompare(b.author.nom, 'fr')).map((t) => ({ t, i }));
+  }
+  function thesisLine({ t, i }) {
+    const y = ThesesCore.yearOf(t), when = y ? ` (${t.status === 'soutenue' ? '' : W().since}${y}). ` : '. ', T = t.title || '', others = t.directors.filter((d) => d.who !== i).map((d) => ThesesCore.label(d));
+    const R = [{ t: [t.author.nom, t.author.prenom].filter(Boolean).join(' ') + when }, { t: T, i: true, href: 'https://theses.fr/' + t.id }, { t: /[.?!]$/.test(T) ? ' ' : '. ' }];
+    if (t.etab) R.push({ t: t.etab[0].toUpperCase() + t.etab.slice(1) + '. ' });
+    if (others.length) R.push({ t: W().with + (others.length > 1 ? others.slice(0, -1).join(', ') + W().and : '') + others[others.length - 1] + '.' });
+    R[R.length - 1].t = R[R.length - 1].t.replace(/\s+$/, ''); return R;
+  }
+  let thesesRun = null;
+  function loadTheses() {
+    if (THESES || thesesRun || thesesState === 'ko' || !currentRecord() || !state.withTheses) return thesesRun;
+    thesesState = 'loading';
+    thesesRun = ThesesCore.read(CHERCHEURS).then((d) => { THESES = d ? ThesesCore.attach(d.theses || [], CHERCHEURS) : null; thesesState = d ? '' : 'ko'; }).catch((e) => { console.error(e); thesesState = 'ko'; }).then(() => { thesesRun = null; refresh(); });
+    return thesesRun;
+  }
+
   const runsHtml = (R) => R.map((r) => {
     let h = esc(r.t);
     if (r.href && isHttps(r.href)) h = `<a href="${esc(r.href)}" target="_blank" rel="noopener">${h}</a>`;
@@ -133,11 +195,6 @@
     });
     flush(); return out;
   }
-  function blocksHtml(bl) {
-    let h = '', inList = false;
-    bl.forEach((b) => { if (b.k === 'li') { if (!inList) { h += '<ul>'; inList = true; } h += `<li>${esc(b.t)}</li>`; } else { if (inList) { h += '</ul>'; inList = false; } h += `<p>${esc(b.t)}</p>`; } });
-    return h + (inList ? '</ul>' : '');
-  }
 
   // ───────────── identifiants ─────────────
   function idLinks() {
@@ -145,26 +202,53 @@
     return [['IdRef', 'idref'], ['ORCID', 'orcid'], ['IdHAL', 'idhal'], ['HAL', 'hal'], ['Google Scholar', 'scholar'], ['Cairn', 'cairn']].filter(([, k]) => isHttps(rec[k])).map(([l, k]) => ({ label: l, url: rec[k] }));
   }
 
-  // ───────────── affichage ─────────────
-  function selected() { const ex = new Set(state.excluded[currentName()] || []); return myPublications().filter((p) => !ex.has(p.it.key)); }
+  // ───────────── contenu, commun à l'aperçu et au fichier Word ─────────────
+  const dropped = () => new Set(state.excluded[currentName()] || []);
+  const groupOf = (p) => (p.role === 'editor' ? 'edited' : p.it.itemType);
+  // [[titre ou '', publications]] dans l'ordre des rubriques
+  function grouped(pubs) {
+    if (state.group === 'none') return pubs.length ? [['', pubs]] : [];
+    return GROUPS.map((g) => [W()[g], pubs.filter((p) => groupOf(p) === g)]).filter((g) => g[1].length);
+  }
+  // [{ key, title, blocks:[{ k:'h'|'p'|'li'|'n', runs }] }] ; « n » : élément numéroté dans l'aperçu
+  function content() {
+    const ex = dropped(), out = [], h = (t) => ({ k: 'h', runs: [{ t }] });
+    SECTIONS.forEach((key) => {
+      let blocks;
+      if (key === 'publications') blocks = grouped(myPublications().filter((p) => !ex.has(p.it.key))).flatMap(([t, l]) => (t ? [h(t)] : []).concat(l.map((p) => ({ k: 'n', runs: citation(p) }))));
+      else if (key === 'theses') { const l = myTheses().filter((x) => !ex.has(thKey(x.t))); blocks = [['done', 'soutenue'], ['open', 'enCours']].flatMap(([w, s]) => { const m = l.filter((x) => x.t.status === s); return m.length ? [h(W()[w])].concat(m.map((x) => ({ k: 'n', runs: thesisLine(x) }))) : []; }); }
+      else blocks = textBlocks(texts()[key]).map((b) => ({ k: b.k, runs: [{ t: b.t }] }));
+      if (blocks.length || key === 'publications') out.push({ key, title: W()[key], blocks });
+    });
+    return out;
+  }
 
+  // ───────────── affichage ─────────────
+  function blocksHtml(bl) {
+    let h = '', list = '';
+    const to = (t) => { if (list !== t) { h += (list ? `</${list}>` : '') + (t ? `<${t}>` : ''); list = t; } };
+    bl.forEach((b) => { if (b.k === 'h') { to(''); h += `<h4>${runsHtml(b.runs)}</h4>`; } else if (b.k === 'p') { to(''); h += `<p>${runsHtml(b.runs)}</p>`; } else { to(b.k === 'n' ? 'ol' : 'ul'); h += `<li>${runsHtml(b.runs)}</li>`; } });
+    to(''); return h;
+  }
   function renderCv() {
-    const name = (state.name || currentName()).trim();
-    const ids = idLinks();
+    const name = (state.name || currentName()).trim(), ids = idLinks();
     let h = `<h2 class="cv-name">${esc(name || 'Nom Prénom')}</h2>`;
     if (state.contact.trim()) h += `<p class="cv-contact">${esc(state.contact.trim())}</p>`;
     if (ids.length) h += '<p class="cv-ids">' + ids.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join(' · ') + '</p>';
-    SECTIONS.forEach(([key, title]) => {
-      if (key === 'publications') {
-        const sel = selected();
-        h += `<h3>${esc(title)}</h3>`;
-        h += sel.length ? '<ol>' + sel.map((p) => `<li>${runsHtml(citation(p))}</li>`).join('') + '</ol>' : `<p class="empty">${currentName() ? 'Aucune publication sélectionnée.' : 'Choisissez un chercheur pour charger ses publications.'}</p>`;
-      } else {
-        const bl = textBlocks(state.texts[key]);
-        if (bl.length) h += `<h3>${esc(title)}</h3>` + blocksHtml(bl);
-      }
-    });
-    $('cv').innerHTML = h;
+    content().forEach((s) => { h += `<h3>${esc(s.title)}</h3>` + (s.blocks.length ? blocksHtml(s.blocks) : `<p class="empty" lang="fr">${currentName() ? 'Aucune publication sélectionnée.' : 'Choisissez un chercheur pour charger ses publications.'}</p>`); });
+    $('cv').innerHTML = h; $('cv').lang = state.lang;
+    const f = myForm(); $('name-hint').hidden = !f || !state.oneName; if (f) $('name-hint').textContent = `Nom utilisé : « ${f.label} »` + (f.others.length ? `. Autres écritures dans Zotero : ${f.others.map((x) => `« ${x} »`).join(', ')}.` : '.');
+  }
+
+  const pick = (id, key, off, runs) => `<li class="${off ? 'off' : ''}"><input type="checkbox" id="${id}" data-key="${esc(key)}" ${off ? '' : 'checked'}><label for="${id}" style="margin:0;font-weight:400">${runsHtml(runs)}</label></li>`;
+  function renderTheses() {
+    const rec = currentRecord(), l = myTheses(), ex = dropped(), st = $('th-status'); $('thBox').hidden = !rec;
+    st.className = 'status' + (thesesState === 'ko' ? ' err' : '');
+    if (!state.withTheses || !rec) st.textContent = '';
+    else if (thesesState === 'loading') st.textContent = 'Chargement des thèses…';
+    else if (thesesState === 'ko') st.innerHTML = 'theses.fr ne répond pas pour le moment : le CV est affiché sans les thèses. <button type="button" class="btn-secondary" id="th-retry">Réessayer</button>';
+    else st.textContent = !THESES ? '' : l.length ? `${l.filter((x) => !ex.has(thKey(x.t))).length} thèse(s) sur ${l.length} retenue(s) dans le CV.` : ThesesCore.ppnOf(rec) ? 'Aucune thèse trouvée pour ce nom avec ces années.' : 'Aucune thèse trouvée : ce chercheur n’a pas d’IdRef dans la liste du laboratoire.';
+    $('thSel').hidden = !l.length; $('thSel').innerHTML = l.map((x, i) => pick('t' + i, thKey(x.t), ex.has(thKey(x.t)), thesisLine(x))).join('');
   }
 
   function renderPubs() {
@@ -178,9 +262,9 @@
     st.className = 'status ' + (mine.length ? 'ok' : '');
     st.textContent = mine.length ? `${on} publication(s) sur ${mine.length} retenue(s) dans le CV.` : 'Aucune publication trouvée pour ce nom avec ces filtres.';
     ul.hidden = !mine.length;
-    ul.innerHTML = mine.map((p, i) => `<li class="${ex.has(p.it.key) ? 'off' : ''}"><input type="checkbox" id="p${i}" data-key="${esc(p.it.key)}" ${ex.has(p.it.key) ? '' : 'checked'}><label for="p${i}" style="margin:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:.88rem;cursor:pointer">${p.role === 'editor' ? '<span class="role-tag">Direction d’ouvrage</span> ' : ''}${runsHtml(citation(p))}</label></li>`).join('');
+let n = 0; ul.innerHTML = grouped(mine).map(([t, l]) => (t ? `<li class="grp">${esc(t)} (${l.length})</li>` : '') + l.map((p) => pick('p' + n++, p.it.key, ex.has(p.it.key), citation(p))).join('')).join('');
   }
-  function refresh() { renderPubs(); renderCv(); }
+  function refresh() { loadTheses(); renderPubs(); renderTheses(); renderCv(); }
 
   // ───────────── chargement Zotero ─────────────
   async function loadItems() {
@@ -203,7 +287,8 @@
     $('whoOther').value = state.whoOther; $('cvName').value = state.name; $('cvContact').value = state.contact; $('showIds').checked = !!state.showIds;
     $('yearMin').value = state.yearMin; $('yearMax').value = state.yearMax; $('sortMode').value = state.sort; $('authorLimit').value = String(state.authorLimit || 0); $('withEditor').checked = !!state.withEditor;
     document.querySelectorAll('input[name=type]').forEach((i) => { i.checked = state.types.includes(i.value); });
-    TEXT_KEYS.forEach((k) => { $('t-' + k).value = state.texts[k] || ''; });
+    TEXT_KEYS.forEach((k) => { $('t-' + k).value = texts()[k] || ''; });
+    $('lang').value = state.lang === 'en' ? 'en' : 'fr'; $('lang-hint').hidden = state.lang !== 'en'; $('group').value = state.group; $('oneName').checked = !!state.oneName; $('withTheses').checked = !!state.withTheses;
   }
 
   whoSel.addEventListener('change', () => {
@@ -218,25 +303,32 @@
   ['yearMin', 'yearMax'].forEach((id) => $(id).addEventListener('input', () => { state[id] = $(id).value.trim(); save(); refresh(); }));
   $('sortMode').addEventListener('change', () => { state.sort = $('sortMode').value; save(); refresh(); });
   $('authorLimit').addEventListener('change', () => { state.authorLimit = +$('authorLimit').value || 0; save(); refresh(); });
+  $('lang').addEventListener('change', () => { state.lang = $('lang').value; save(); toForm(); refresh(); });
+  $('group').addEventListener('change', () => { state.group = $('group').value; save(); refresh(); });
+  $('oneName').addEventListener('change', () => { state.oneName = $('oneName').checked; save(); refresh(); });
+  $('withTheses').addEventListener('change', () => { state.withTheses = $('withTheses').checked; save(); refresh(); });
+  $('th-status').addEventListener('click', (e) => { if (e.target.id === 'th-retry') { thesesState = ''; refresh(); } });
   $('withEditor').addEventListener('change', () => { state.withEditor = $('withEditor').checked; save(); refresh(); });
   document.querySelectorAll('input[name=type]').forEach((i) => i.addEventListener('change', () => { state.types = [...document.querySelectorAll('input[name=type]:checked')].map((x) => x.value); save(); refresh(); }));
-  TEXT_KEYS.forEach((k) => $('t-' + k).addEventListener('input', () => { state.texts[k] = $('t-' + k).value; save(); renderCv(); }));
+  TEXT_KEYS.forEach((k) => $('t-' + k).addEventListener('input', () => { texts()[k] = $('t-' + k).value; save(); renderCv(); }));
   $('pub-reload').addEventListener('click', loadItems);
 
-  $('pubSel').addEventListener('change', (e) => {
+  const toggle = (e) => {
     const key = e.target.dataset && e.target.dataset.key; if (!key) return;
     const n = currentName(), set = new Set(state.excluded[n] || []);
     if (e.target.checked) set.delete(key); else set.add(key);
     state.excluded[n] = [...set]; save(); refresh();
-  });
-  $('pub-all').addEventListener('click', () => { state.excluded[currentName()] = []; save(); refresh(); });
-  $('pub-none').addEventListener('click', () => { state.excluded[currentName()] = myPublications().map((p) => p.it.key); save(); refresh(); });
+  };
+  $('pubSel').addEventListener('change', toggle); $('thSel').addEventListener('change', toggle);
+  const keptTheses = () => [...dropped()].filter((k) => k.startsWith('t:'));      // ces deux boutons ne touchent pas aux thèses
+  $('pub-all').addEventListener('click', () => { state.excluded[currentName()] = keptTheses(); save(); refresh(); });
+  $('pub-none').addEventListener('click', () => { state.excluded[currentName()] = keptTheses().concat(myPublications().map((p) => p.it.key)); save(); refresh(); });
 
   // ───────────── fichier de textes ─────────────
   function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   const fileBase = () => (norm(state.name || currentName()).replace(/ /g, '-') || 'cv');
   $('txt-save').addEventListener('click', () => {
-    download('textes-cv-' + fileBase() + '.json', new Blob([JSON.stringify({ cv: 'larequoi', texts: state.texts, name: state.name, contact: state.contact }, null, 2)], { type: 'application/json' }));
+    download('textes-cv-' + fileBase() + '.json', new Blob([JSON.stringify({ cv: 'larequoi', texts: state.texts, textsEn: state.textsEn, name: state.name, contact: state.contact }, null, 2)], { type: 'application/json' }));
     $('txt-status').className = 'status ok'; $('txt-status').textContent = 'Fichier enregistré.';
   });
   $('txt-load').addEventListener('click', () => $('txt-file').click());
@@ -245,7 +337,7 @@
     try {
       const d = JSON.parse(await f.text());
       if (!d || d.cv !== 'larequoi' || typeof d.texts !== 'object') throw new Error('fichier non reconnu');
-      TEXT_KEYS.forEach((k) => { state.texts[k] = typeof d.texts[k] === 'string' ? d.texts[k] : ''; });
+      TEXT_KEYS.forEach((k) => { state.texts[k] = typeof d.texts[k] === 'string' ? d.texts[k] : ''; const en = d.textsEn && d.textsEn[k]; if (typeof en === 'string') state.textsEn[k] = en; });
       if (typeof d.name === 'string' && d.name) state.name = d.name;
       if (typeof d.contact === 'string') state.contact = d.contact;
       save(); toForm(); renderCv();
@@ -268,6 +360,7 @@
   $('export-docx').addEventListener('click', async () => {
     const st = $('exp-status'); st.className = 'status'; st.textContent = 'Préparation du fichier Word…';
     try {
+      if (thesesRun) await thesesRun;
       await loadDocx();
       const { Document, Packer, Paragraph, TextRun, HeadingLevel, ExternalHyperlink } = window.docx;
       const kids = [], name = (state.name || currentName() || 'CV').trim();
@@ -278,19 +371,13 @@
       if (state.contact.trim()) kids.push(new Paragraph({ children: [new TextRun({ text: state.contact.trim() })] }));
       const ids = idLinks();
       if (ids.length) { const ch = []; ids.forEach((x, k) => { if (k) ch.push(new TextRun({ text: ' · ' })); ch.push(new ExternalHyperlink({ link: x.url, children: [new TextRun({ text: x.label, color: '1F4E9A', underline: {} })] })); }); kids.push(new Paragraph({ children: ch, spacing: { after: 120 } })); }
-      SECTIONS.forEach(([key, title]) => {
-        if (key === 'publications') {
-          const sel = selected(); if (!sel.length) return;
-          kids.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: title })], spacing: { before: 240, after: 120 } }));
-          sel.forEach((p) => kids.push(new Paragraph({ children: toRuns(citation(p)), bullet: { level: 0 }, spacing: { after: 100 } })));
-        } else {
-          const bl = textBlocks(state.texts[key]); if (!bl.length) return;
-          kids.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: title })], spacing: { before: 240, after: 120 } }));
-          bl.forEach((b) => kids.push(new Paragraph({ children: [new TextRun({ text: b.t })], bullet: b.k === 'li' ? { level: 0 } : undefined, spacing: { after: 100 } })));
-        }
+      content().filter((x) => x.blocks.length).forEach((x) => {
+        kids.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: x.title })], spacing: { before: 240, after: 120 } }));
+        x.blocks.forEach((b) => kids.push(b.k === 'h' ? new Paragraph({ heading: HeadingLevel.HEADING_3, children: toRuns(b.runs), spacing: { before: 160, after: 80 }, keepNext: true })
+          : new Paragraph({ children: toRuns(b.runs), bullet: b.k === 'p' ? undefined : { level: 0 }, spacing: { after: 100 } })));
       });
-      const blob = await Packer.toBlob(new Document({ title: 'CV ' + name, sections: [{ children: kids }] }));
-      download('cv-' + fileBase() + '.docx', blob);
+      const blob = await Packer.toBlob(new Document({ title: 'CV ' + name, styles: { default: { document: { run: { language: { value: state.lang === 'en' ? 'en-GB' : 'fr-FR' } } } } }, sections: [{ children: kids }] }));
+      download('cv-' + fileBase() + (state.lang === 'en' ? '-en' : '') + '.docx', blob);
       st.className = 'status ok'; st.textContent = 'Fichier Word généré.';
     } catch (e) { st.className = 'status err'; st.textContent = 'Export Word impossible : ' + (e && e.message ? e.message : e); }
   });
