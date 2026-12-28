@@ -9,6 +9,11 @@ const { requireUser } = require("./lib/auth");
 
 const API = "https://api.openalex.org/works";
 const MAILTO = String(process.env.OPENALEX_MAILTO || "").trim();   // adresse de contact facultative (« polite pool » d'OpenAlex), à définir dans Netlify
+// Clé facultative (quota plus large), à définir dans Netlify. Envoyée en en-tête, jamais dans l'adresse : elle n'apparaît ni dans les journaux ni dans les réponses.
+const apiKey = () => String(process.env.OPENALEX_API_KEY || "").trim();
+function ask(url, key) {
+  return fetch(url, { headers: { Accept: "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) }, signal: AbortSignal.timeout(12000) });
+}
 const tooMany = limiter(60 * 1000, 60);
 const ORCID_RE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
 const MAX = 200;
@@ -68,10 +73,17 @@ exports.handler = async (event, context) => {
     if (MAILTO) params.set("mailto", MAILTO);
     // pagination : jusqu'à PAGES pages de MAX résultats ; au-delà, la réponse est marquée « tronquée »
     const PAGES = 3, seen = new Set(), docs = [];
-    let total = 0;
+    let total = 0, key = apiKey();
     for (let page = 1; page <= PAGES; page++) {
       params.set("page", String(page));
-      const r = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const url = API + "?" + params.toString();
+      let r = await ask(url, key);
+      // clé refusée (mal copiée, remplacée) : on continue sans elle plutôt que de bloquer la page
+      if (key && (r.status === 401 || r.status === 403)) {
+        console.error("admin-openalex-author : clé OPENALEX_API_KEY refusée (" + r.status + "), recherche faite sans clé");
+        key = "";
+        r = await ask(url, key);
+      }
       if (!r.ok) throw new Error("OpenAlex " + r.status);
       const j = await r.json();
       const res = (j && j.results) || [];

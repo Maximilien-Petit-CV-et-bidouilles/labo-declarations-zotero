@@ -147,6 +147,7 @@ Dans ce mode de fonctions, une écriture peut mettre jusqu'à environ une minute
 | `OPF_API_KEY` | clé Open Policy Finder (ex-Sherpa Romeo) ; l'ancien nom `SHERPA_API_KEY` est accepté |
 | `ADMIN_EMAILS` | **obligatoire** : adresses autorisées sur le back-office, séparées par des virgules. Sans elle, le back-office est fermé à tout le monde |
 | `OPF_API_URL` | facultative : autre adresse de l'API Open Policy Finder (tests) |
+| `OPENALEX_API_KEY` | facultative : clé OpenAlex (quota plus large) pour la recherche par ORCID de l'Admin ; si elle est absente ou refusée, la recherche se fait sans clé |
 | `OPENALEX_MAILTO` | facultative : adresse de contact transmise à OpenAlex (accès « poli ») |
 
 `URL` et `DEPLOY_PRIME_URL`, lues par `lib/auth.js`, sont fournies par Netlify.
