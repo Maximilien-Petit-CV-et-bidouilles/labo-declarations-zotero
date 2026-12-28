@@ -38,6 +38,7 @@ with sync_playwright() as p:
     pg=page()
     chk('compteurs HAL de départ',[n(pg,x) for x in ('hColl','hHal','hTodo')]==['20','10','30'],[n(pg,x) for x in ('hColl','hHal','hTodo')])
     chk('total affiché sous la recherche',n(pg,'found')=='60 publications',n(pg,'found'))
+    chk('bulle d’aide sur chaque compteur HAL',pg.evaluate("[...document.querySelectorAll('.hstat')].every(e=>e.title.length>10)"))
     pg.select_option('#filterDdrs','yes'); pg.wait_for_timeout(200)
     chk('filtre DDRS : « 20 publications sur 60 »',n(pg,'found')=='20 publications sur 60',n(pg,'found'))
     c=int(n(pg,'hTodo')); pg.click('[data-hal=todo]'); pg.wait_for_timeout(200)

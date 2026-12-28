@@ -746,7 +746,7 @@
       <div class="page-head-left">
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — <em>Tableau de bord</em></h1>
-        <p class="sub">Cherchez votre nom pour voir vos publications et savoir où elles en sont dans HAL. <b>«&nbsp;À déposer&nbsp;»</b>&nbsp;: publication introuvable dans HAL. <b>«&nbsp;HAL, hors labo&nbsp;»</b>&nbsp;: elle y est, mais reste à rattacher au LAREQUOI. <b>«&nbsp;À vérifier&nbsp;»</b>&nbsp;: une notice HAL lui ressemble, à comparer.</p>
+        <p class="sub">Cette page présente un tableau de bord des notices de la «&nbsp;moulinette&nbsp;» du LAREQUOI. Vous pouvez utiliser des options de tri, exporter les résultats et afficher certaines visualisations de données.</p>
         <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques</a> · <a href="#foldRevues" data-open="foldRevues">revues et éditeurs</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
         <div class="page-rule"></div>
       </div>
@@ -848,11 +848,11 @@
         <button type="button" class="stat" data-needs="none" aria-pressed="false"><b id="sNone">—</b><span>sans demande</span></button>
       </div>
       <div class="stats-grid hal-stats" role="group" aria-label="Présence sur HAL">
-        <button type="button" class="stat hstat" data-hal="coll" aria-pressed="false"><b id="hColl">—</b><span>sur HAL (labo)</span></button>
-        <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false"><b id="hHal">—</b><span>HAL, hors labo</span></button>
-        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false"><b id="hProb">—</b><span>HAL : à vérifier</span></button>
-        <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false"><b id="hTodo">—</b><span>à déposer</span></button>
-        <button type="button" class="stat hstat" data-hal="err" aria-pressed="false"><b id="hErr">—</b><span>non vérifiées</span></button>
+        <button type="button" class="stat hstat" data-hal="coll" aria-pressed="false" title="Trouvée dans la collection HAL du LAREQUOI."><b id="hColl">—</b><span>sur HAL (labo)</span></button>
+        <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false" title="Présente dans HAL, mais pas rattachée au LAREQUOI."><b id="hHal">—</b><span>HAL, hors labo</span></button>
+        <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false" title="Une notice HAL lui ressemble : à comparer."><b id="hProb">—</b><span>HAL : à vérifier</span></button>
+        <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false" title="Introuvable dans HAL."><b id="hTodo">—</b><span>à déposer</span></button>
+        <button type="button" class="stat hstat" data-hal="err" aria-pressed="false" title="HAL n’a pas répondu pour ces publications. « Rafraîchir » relance la vérification."><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
       <div class="stats-grid fnege-stats" role="group" aria-label="Rang FNEGE de la revue des articles">
         <p class="fnege-cap" id="fnegeCap">Rang FNEGE des revues (articles sélectionnés) · <span id="fnegeEdLabel">édition 2025</span> <strong id="fnegeErr" role="status"></strong></p>
