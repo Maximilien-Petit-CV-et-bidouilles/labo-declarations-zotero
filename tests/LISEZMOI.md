@@ -28,6 +28,7 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 | Corrections proposées | `corrections_proposees` |
 | Suivi | `suivi_*` (dont `suivi_filtres` : compteurs, fenêtre X2HAL, copie d’attente), `revues_mirabel` |
 | Thèses | `theses` |
+| Presse | `presse` |
 | Admin | `admin*` (dont `admin_attente`, la salle d’attente, `admin_sources`, HAL + OpenAlex + IdRef, `admin_selection`, l’import groupé, et `admin_restaurer`, la récupération depuis une sauvegarde), `alerte_sauvegarde`, `liste_sauvegardes` |
 | Contrôle, Collaborations, fiche chercheur, CV | `controle`, `collaborations*`, `homonymes`, `cv_page` |
 | Communication (formulaire) | `conference_carbone` |

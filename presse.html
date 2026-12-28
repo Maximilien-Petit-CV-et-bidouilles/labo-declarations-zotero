@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex">
+  <title>LAREQUOI — Presse</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <style>
+    :root { --bg: #f7f5f1; --page: #fff; --rule: #d9d2c8; --rule-dark: #7d7364; --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --ink: #2c2620; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 16px; line-height: 1.5; }
+    .contact { background: var(--page); border: 1px solid var(--rule); border-left: 4px solid var(--accent); padding: 16px 20px; margin-bottom: 28px; }
+    .ideas [aria-pressed=true] { background: var(--accent) !important; color: #fff !important; }
+    .contact h2 { font-size: 1.05rem; }
+    .contact p { margin-top: 2px; overflow-wrap: anywhere; }
+    .contact a { display: inline-block; padding: 4px 0; }
+    .search label { display: block; font-weight: 600; margin-bottom: 6px; }
+    body.tool .search input { width: 100%; max-width: 640px; font-size: 1.05rem; padding: 12px 14px; background: var(--page); }
+    .ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    #count { color: var(--muted); margin: 22px 0 10px; }
+    #list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+    #list > li { background: var(--page); border: 1px solid var(--rule); padding: 18px 20px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+    #list h3 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.3rem; line-height: 1.25; color: var(--ink); }
+    .st { color: var(--muted); font-size: .9rem; }
+    .themes { margin: 12px 0 0 18px; }
+    .themes li { padding-left: 2px; margin-bottom: 3px; }
+    .more { margin-top: auto; padding-top: 14px; font-size: .9rem; }
+    .src { color: var(--muted); font-size: .9rem; margin-top: 28px; max-width: 70ch; }
+    @media print { .search, #count { display: none; } #list > li { break-inside: avoid; } }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="https://www.larequoi.uvsq.fr/"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+  </header>
+
+  <main id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Presse</span></p>
+      <h1>Trouver un chercheur <em>par sujet</em></h1>
+      <p class="sh-desc">Les thèmes de recherche des membres du LAREQUOI, laboratoire de recherche en management de l’UVSQ.</p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <section class="contact" aria-labelledby="h-c">
+      <h2 id="h-c">Contact presse : Maximilien Petit</h2>
+      <p><a href="mailto:maximilien.petit@uvsq.fr?subject=Demande%20presse">maximilien.petit@uvsq.fr</a></p>
+      <p><a href="tel:+33139255052">01 39 25 50 52</a></p>
+    </section>
+
+    <form class="search" role="search" id="form">
+      <label for="q">Quel est votre sujet ?</label>
+      <input type="search" id="q" autocomplete="off">
+      <div class="ideas" role="group" aria-label="Exemples de sujets">
+        <button type="button" class="ghost">Santé</button>
+        <button type="button" class="ghost">Management public</button>
+        <button type="button" class="ghost">Ressources humaines</button>
+        <button type="button" class="ghost">Intelligence artificielle</button>
+        <button type="button" class="ghost">Entrepreneuriat</button>
+        <button type="button" class="ghost">RSE</button>
+        <button type="button" class="ghost">International</button>
+      </div>
+    </form>
+
+    <h2 class="visually-hidden">Chercheurs</h2>
+    <p id="count" role="status" aria-live="polite"></p>
+    <ul id="list"></ul>
+    <noscript><p>La liste des chercheurs est aussi sur <a href="https://www.larequoi.uvsq.fr/chercheurs">le site du LAREQUOI</a>.</p></noscript>
+    <p class="src">Source : <a href="https://www.larequoi.uvsq.fr/chercheurs" target="_blank" rel="noopener noreferrer">fiches des chercheurs sur le site du LAREQUOI</a>, relevées le 28 décembre 2026. Vous êtes chercheur au LAREQUOI et souhaitez modifier votre fiche ? Écrivez à <a href="mailto:maximilien.petit@uvsq.fr?subject=Page%20presse%20%3A%20modifier%20ma%20fiche">maximilien.petit@uvsq.fr</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/assets/presse-core.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const P = PresseCore, IDEAS = [...document.querySelectorAll('.ideas button')];
+    function show(){
+      const q = $('q').value.trim(), rows = P.find(P.FICHES, q);
+      $('count').textContent = !rows.length ? 'Aucun chercheur trouvé pour ce sujet. Essayez un autre mot, ou contactez Maximilien Petit.' : rows.length + (rows.length > 1 ? ' chercheurs' : ' chercheur') + (q ? ' pour «\u00a0' + q + '\u00a0»' : '');
+      $('list').innerHTML = rows.map(c => `<li><h3>${esc(c.nom)}</h3><p class="st">${esc(c.statut)}</p>`
+        + (c.themes.length ? `<ul class="themes">${c.themes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '')
+        + `<p class="more"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="Fiche officielle de ${esc(c.nom)}">Fiche officielle</a></p></li>`).join('');
+      IDEAS.forEach(b => b.setAttribute('aria-pressed', String(P.norm(b.textContent) === P.norm(q))));
+    }
+    $('q').addEventListener('input', show);
+    $('form').addEventListener('submit', e => { e.preventDefault(); show(); });
+    IDEAS.forEach(b => b.addEventListener('click', () => { $('q').value = b.getAttribute('aria-pressed') === 'true' ? '' : b.textContent; show(); }));
+    show();
+  </script>
+</body>
+</html>
