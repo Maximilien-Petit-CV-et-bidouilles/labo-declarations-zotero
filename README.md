@@ -103,6 +103,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
+| `admin-idref` | connexion | Test de la liaison avec IdRef (références d’un chercheur, `assets/idref-core.js`) |
 | `admin-chercheurs` | connexion | Gestion de la liste des chercheurs |
 | `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
 | `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai, interrupteur |
