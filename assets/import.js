@@ -746,14 +746,25 @@
   // lecture d'un fichier : UTF-8 si valide, sinon Windows-1252 (export Excel français) ; l'utilisateur est prévenu
   const WORD_ERR = { navigateur: 'Votre navigateur est trop ancien pour lire un fichier Word. Ouvrez-le, copiez tout son texte et collez-le ci-dessus.', taille: 'Ce fichier Word est trop volumineux. Copiez la partie « publications » et collez-la ci-dessus.' };
   const NOT_READ = { doc: 'Ancien format Word (.doc) ou fichier protégé par un mot de passe. Enregistrez-le au format .docx, sans mot de passe, ou copiez son texte et collez-le ci-dessus.',
-    pdf: 'Les PDF ne sont pas encore lus. Ouvrez-le, sélectionnez tout, copiez, puis collez ci-dessus.', zip: 'Ce fichier n’est pas un document Word. Formats lus : Word (.docx), CSV et BibTeX.' };
+    zip: 'Ce fichier n’est pas un document Word. Formats lus : Word (.docx), PDF, CSV et BibTeX.' };
+  const COPY = ' Ouvrez-le, sélectionnez tout, copiez, puis collez ci-dessus.';
+  const PDF_ERR = { image: 'Ce PDF ne contient que des images (document numérisé) : aucun texte à lire. Utilisez la version Word du CV, ou un PDF enregistré depuis Word.', police: 'Le texte de ce PDF est illisible pour le site. Utilisez la version Word du CV.',
+    protege: 'Ce PDF est protégé par un mot de passe. Enregistrez-le sans mot de passe, ou copiez son texte et collez-le ci-dessus.', taille: 'Ce PDF est trop long (80 pages au plus). Copiez la partie « publications » et collez-la ci-dessus.',
+    module: 'Le lecteur de PDF n’a pas pu se charger : connexion coupée, ou navigateur trop ancien.' + COPY };
+  // une ligne vide sépare deux paragraphes, qui ne sont donc jamais recollés
+  const cvText = (l) => CvParse.addLinks(l.map((x) => (x ? x.text : '')).join('\n'), l.filter(Boolean)).text;
   async function readFile(f) {
     if (f.size > 25e6) return { error: 'Fichier trop volumineux (25 Mo au plus). Copiez la partie « publications » et collez-la ci-dessus.' };
     const buf = await f.arrayBuffer(), kind = DocxRead.kind(new Uint8Array(buf));
     if (NOT_READ[kind]) return { error: NOT_READ[kind] };
+    // Word et PDF : le texte est lu ici, dans le navigateur ; le fichier n'est pas envoyé
+    if (kind === 'pdf') {
+      say('load-status', 'Lecture du PDF…');
+      try { return { text: cvText(await PdfRead.read(buf, CvParse.hooks)), force: 'cv', warn: ' Lecture d’un PDF : comparez ce nombre avec celui de votre CV. Une ligne oubliée se rattrape dans les lignes écartées.' }; }
+      catch (e) { console.error(e); return { error: PDF_ERR[e && e.code] || 'Ce PDF n’a pas pu être lu : il est peut-être abîmé.' + COPY }; }
+    }
     if (kind === 'docx') {
-      // le texte est lu ici, dans le navigateur ; une ligne vide sépare deux paragraphes, qui ne sont donc jamais recollés
-      try { const l = await DocxRead.read(buf), marked = l.filter(Boolean); return { text: CvParse.addLinks(l.map((x) => (x ? x.text : '')).join('\n'), marked).text, force: 'cv', warn: '' }; }
+      try { return { text: cvText(await DocxRead.read(buf)), force: 'cv', warn: '' }; }
       catch (e) { console.error(e); return { error: WORD_ERR[e && e.code] || 'Ce fichier Word n’a pas pu être lu : il est peut-être abîmé. Copiez son texte et collez-le ci-dessus.' }; }
     }
     try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), warn: '' }; }
@@ -763,10 +774,11 @@
   }
   async function loadFile(f) {
     if (busy) return;
-    const r = await readFile(f);
+    let r; busy = true; $('analyse').disabled = true;
+    try { r = await readFile(f); } finally { busy = false; $('analyse').disabled = false; }
     if (r.error) { say('load-status', r.error, 'err'); $('file').value = ''; return; }
     await analyse(r.text, f.name, r.force);
-    if (r.warn) { const el = $('load-status'); el.textContent += r.warn; el.className = 'status warn'; }
+    if (r.warn && (r.force !== 'cv' || rows.length)) { const el = $('load-status'); el.textContent += r.warn; el.className = 'status warn'; }
   }
   $('template').addEventListener('click', () => download('modele-import-larequoi.csv', P.templateCSV()));
   $('analyse').addEventListener('click', async () => {

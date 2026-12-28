@@ -70,7 +70,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 |---|---|
 | `*.html` | Les pages (style et script propres à chaque page, plus les fichiers communs ci-dessous) |
 | `assets/site.css`, `assets/page.css`, `assets/site.js` | Style et comportements communs (bandeau, menu, pied de page) |
-| `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js et docx hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
+| `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js, docx et PDF.js hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
 | `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS dans les titres), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
 | `assets/chart-alt.js` | Alternative textuelle des graphiques (nom accessible et tableau des valeurs) |
 | `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js`, `cv-parse.js` | Scripts des formulaires et pages |
@@ -164,7 +164,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `docx` et `pdf` (lecture des fichiers), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -189,6 +189,8 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 `assets/cv-parse.js` découpe le texte dans le navigateur : une ligne est une publication si elle commence par des auteurs, suivis d'une année et d'un titre ; le reste (menus, mandats, prix, thèses) est écarté et montré. Chaque publication est ensuite cherchée dans HAL (`hal-check`), puis dans Crossref (une requête par seconde). Seules celles qui sont reconnues, ou relues par la personne, sont cochées ; le texte du CV garde la priorité, la notice trouvée ne remplit que les champs vides et les prénoms abrégés. L'aperçu, les doublons et l'envoi sont ceux de l'import habituel. Les rubriques du CV (« Chapitres », « Communications »…) aident à trouver le type ; les liens DOI ou HAL cachés dans un collage Word ou web sont ajoutés au texte. La relecture en cours est gardée 30 jours dans le navigateur (`larequoi.import.cv`), jamais sur le serveur.
 
 Un CV Word (.docx) peut être chargé ou glissé sur la page : `assets/docx-read.js` le lit dans le navigateur, sans bibliothèque et sans envoi (liens, titres de rubrique, tableaux à colonne « année », suivi des modifications ignoré).
+
+Un CV PDF est lu de la même façon par `assets/pdf-read.js`, avec PDF.js (`assets/vendor/`, chargé seulement pour un PDF, environ 450 Ko). Un PDF n’étant que du texte posé sur une page, les colonnes, lignes et paragraphes sont reconstitués d’après leur position, et les en-têtes et numéros de page retirés. C’est moins sûr que Word : la page invite à comparer le nombre de publications avec le CV. Un document numérisé (images) est refusé.
 
 Quand HAL et Crossref ne trouvent rien, les articles et chapitres sont cherchés dans OpenAlex (sans clé : petit quota par jour et par adresse IP) et les livres dans les catalogues de la BnF et du Sudoc. Une notice presque identique est proposée : « Est-ce celle-ci ? ». Pour une publication déjà dans Zotero, les champs vides que le CV sait remplir partent dans « Corrections proposées » : rien n'est écrit avant la validation d'un administrateur. Le bilan compte les publications déjà présentes, ajoutées ou absentes de HAL, prépare un fichier BibTeX pour X2HAL, et liste ce que Zotero contient au nom du chercheur mais pas son CV. Les renseignements d'un colloque (ville, pays, dates, public, comité, actes) sont repris d'une communication à l'autre. « Mal lue ? » envoie la ligne et sa correction (magasin `lectures`, 200 lignes au plus), à lire en bas de la page Journal.
 
@@ -257,7 +259,7 @@ Points connus, mis de côté volontairement : limiteur de débit réparti entre 
 - Données bibliographiques : API Zotero, HAL, OpenAlex, Crossref, Open Policy Finder (Jisc).
 - Thèses : [theses.fr](https://theses.fr/) (Abes), Licence Ouverte 2.0.
 - Revues : [Mir@bel](https://reseau-mirabel.info/), Licence Ouverte.
-- Bibliothèques hébergées dans `assets/vendor/` : Chart.js 4.4.1, docx 8.5.0 ; polices Source Sans 3 et Playfair Display (licence OFL).
+- Bibliothèques hébergées dans `assets/vendor/` : Chart.js 4.4.1, docx 8.5.0, PDF.js 5.4.624 (Mozilla, licence Apache 2.0) ; polices Source Sans 3 et Playfair Display (licence OFL).
 - Logo : LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ.
 
 Tests : `npm test`.

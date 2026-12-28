@@ -37,3 +37,26 @@ def word(source, forme):
         else:
             p.add_run(ligne[:len(ligne) // 2]); p.add_run(ligne[len(ligne) // 2:]).italic = True
     f = os.path.join(OUT, f'{source}_{forme}.docx'); d.save(f); return f
+
+
+FORMES_PDF = {
+    'simple': 'p{margin:0 0 7px}',
+    'serre': 'p{margin:0;text-align:justify;hyphens:auto}',                                  # rien ne sépare deux références
+    'retrait': 'p{margin:0;padding-left:24px;text-indent:-24px;text-align:justify}',
+    'deux_colonnes': 'body{columns:2;column-gap:28px;font-size:9pt}p{margin:0 0 5px;text-align:justify;hyphens:auto}',
+}
+
+
+def en_pdf(navigateur, source, forme):
+    """Fabrique un CV PDF à partir de donnees/<source>.txt, avec en-tête et numéros de page. → chemin du fichier"""
+    import html
+    corps = ''
+    for ligne in open(os.path.join(ICI, 'donnees', source + '.txt'), encoding='utf-8').read().split('\n'):
+        ligne = ligne.strip()
+        if not ligne: continue
+        m = re.search(r'(https?://\S+?)\.?$', ligne)          # l'adresse est cachée derrière « [lien] »
+        corps += '<p>' + (html.escape(ligne[:m.start()]) + f'<a href="{m[1]}">[lien]</a>' if m else html.escape(ligne)) + '</p>'
+    pg = navigateur.new_page(); pg.set_content(f'<html lang="fr"><style>body{{font:11pt/1.3 serif}}{FORMES_PDF[forme]}</style>{corps}')
+    f = os.path.join(OUT, f'{source}_{forme}.pdf'); t = '<div style="font-size:8px;width:100%;text-align:center">'
+    pg.pdf(path=f, format='A4', margin=dict(top='22mm', bottom='22mm', left='20mm', right='20mm'), display_header_footer=True, header_template=t + 'CV de Jean Exemple</div>', footer_template=t + 'Page <span class="pageNumber"></span> / <span class="totalPages"></span></div>')
+    pg.close(); return f

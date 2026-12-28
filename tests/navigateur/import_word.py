@@ -14,7 +14,7 @@ try:
     # un collage ensuite l'emporte sur le fichier
     pg.fill('#paste','Durand, M. (2020). Un article collé ensuite. Revue A, 1(1), 2-9.'); chk('fichier oublié',pg.evaluate("document.getElementById('file').files.length")==0); pg.click('#analyse'); done(pg); chk('collage analysé',pg.locator('#rows tr').count()==1)
     # refus expliqués
-    for name,data,msg in [('vieux.doc',b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'+b'0'*600,'Ancien format Word'),('cv.pdf',b'%PDF-1.7 abc','PDF ne sont pas encore'),('t.xlsx',b'PK\x03\x04'+b'0'*100,'pas un document Word'),('casse.docx',open(word('cv-page-web','simple'),'rb').read()[:9000],'pas un document Word')]:
+    for name,data,msg in [('vieux.doc',b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'+b'0'*600,'Ancien format Word'),('cv.pdf',b'%PDF-1.7 abc','PDF n’a pas pu être lu'),('t.xlsx',b'PK\x03\x04'+b'0'*100,'pas un document Word'),('casse.docx',open(word('cv-page-web','simple'),'rb').read()[:9000],'pas un document Word')]:
         pg.set_input_files('#file',{'name':name,'mimeType':'application/octet-stream','buffer':data}); pg.wait_for_timeout(200); t=pg.inner_text('#load-status'); chk('refus '+name,msg in t and pg.evaluate("document.getElementById('file').files.length")==0,t)
     v=ax(pg); chk('axe refus',v==[],v)
     # CSV et BibTeX comme avant

@@ -275,7 +275,10 @@
     return { text: out.join('\n'), added: n };
   }
 
-  const api = { parse, parseLine, readAuthors, lines, heading, linkId, addLinks };
+  // repères pour pdf-read.js : le texte commence par des auteurs ; c'est un titre de rubrique
+  const hooks = { starts: (t) => readAuthors(t.replace(BULLET, '')).authors.length > 0, heading: (t) => heading(t) !== null };
+
+  const api = { hooks, parse, parseLine, readAuthors, lines, heading, linkId, addLinks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CvParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);
