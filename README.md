@@ -40,7 +40,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `suivi.html`, `chercheur.html` | Suivi HAL et Communication, classement FNEGE, carte des communications, fiche par chercheur | libre (données publiques) |
 | `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
 | `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |
-| `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, à mettre à jour à la main), contact presse unique. Hors menu et non référencée | libre, par son adresse |
+| `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, à mettre à jour à la main), formats acceptés ou refusés selon la réponse de chacun (`REPONSES`, même fichier), contact presse unique. Hors menu et non référencée | libre, par son adresse |
 | `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |

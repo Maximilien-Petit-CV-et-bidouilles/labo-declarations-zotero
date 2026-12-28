@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { FICHES, find } = require('../assets/presse-core.js');
+const { FICHES, FORMATS, REPONSES, medias, find } = require('../assets/presse-core.js');
 const names = q => find(FICHES, q).map(c => c.nom.split(' ').slice(1).join(' '));
 
 test('presse : 31 fiches, adresses officielles uniques, aucune coordonnée personnelle', () => {
@@ -25,4 +25,15 @@ test('presse : recherche par sujet', () => {
   assert.equal(names('').length, 31);
   assert.deepEqual(names('football'), []);
   assert.deepEqual(names('de la'), []);
+});
+test('presse : préférences médias, sans rien supposer', () => {
+  assert.deepEqual(medias({ medias: null }), { oui: [], non: [] });
+  assert.deepEqual(medias({ medias: { oui: ['radio', 'presse'], non: ['tv'] } }), { oui: ['Interview presse écrite', 'Radio, podcast'], non: ['Plateau TV'] });
+  const slugs = FICHES.map(c => c.url.split('/').pop());
+  for (const [slug, r] of Object.entries(REPONSES)) {
+    assert.ok(slugs.includes(slug), slug);
+    const all = [...(r.oui || []), ...(r.non || [])];
+    assert.ok(all.length && all.every(f => FORMATS[f]), slug + ' : format inconnu');
+    assert.equal(new Set(all).size, all.length, slug + ' : accepté et refusé à la fois');
+  }
 });

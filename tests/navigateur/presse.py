@@ -19,6 +19,11 @@ try:
         for bt in pg.locator('.ideas button').all():
             bt.click(); n=cards(); chk(f'{w} exemple {bt.inner_text()} ({n})',2*(bt.inner_text()!='Intelligence artificielle')<=n<31 and n>0 and bt.get_attribute('aria-pressed')=='true')
         v=ax(); chk(f'{w} axe exemple choisi',v==[],v); pg.screenshot(path=OUT+f'presse{w}b.png'); pg.locator('.ideas button').last.click(); chk(f'{w} second appui : tout',cards()==31)
+        chk(f'{w} non renseigné partout sauf réponses',pg.locator('.med.vide').count()==pg.evaluate("PresseCore.FICHES.filter(c=>!c.medias).length"))
+        pg.evaluate("PresseCore.FICHES[0].nom='Camille Exemple';PresseCore.FICHES[1].nom='Dominique Exemple';PresseCore.FICHES[0].medias={oui:['conference','presse','radio','article'],non:['tv','video']};PresseCore.FICHES[1].medias={oui:[],non:['tv']};show()")
+        c=pg.locator('#list > li').first; chk(f'{w} accepte puis refuse',c.locator('.oui li').count()==4 and c.locator('.non li').count()==2 and 'Accepte' in c.inner_text() and 'Refuse' in c.inner_text(),c.inner_text())
+        d=pg.locator('#list > li').nth(1); chk(f'{w} refus seul',d.locator('.oui').count()==0 and d.locator('.non li').count()==1)
+        v=ax(); chk(f'{w} axe pastilles',v==[],v); chk(f'{w} pastilles ne débordent pas',pg.evaluate('document.documentElement.scrollWidth<=innerWidth')); c.scroll_into_view_if_needed(); pg.screenshot(path=OUT+f'presse{w}m.png'); c.screenshot(path=OUT+f'presse{w}c.png')
         pg.fill('#q','<img src=x onerror=1>zzz'); chk(f'{w} aucun','Aucun chercheur' in pg.inner_text('#count') and cards()==0)
         pg.fill('#q','handicap'); pg.keyboard.press('Enter'); chk(f'{w} handicap',cards()==1 and 'Zirari' in pg.inner_text('#list') and pg.url.endswith('/presse.html'))
         chk(f'{w} contact',pg.locator('a[href="tel:+33139255052"]').count()==1 and pg.locator('.contact a[href^="mailto:maximilien.petit@uvsq.fr"]').count()==1)

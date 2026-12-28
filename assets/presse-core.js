@@ -4,6 +4,11 @@
 (function (root) {
   const SITE = 'https://www.larequoi.uvsq.fr/';
   const S = { MCF: ['Maître de conférences', 'Maîtresse de conférences'], PR: ['Professeur des universités', 'Professeure des universités'], EC: ['Enseignant chercheur', 'Enseignante chercheuse'], CH: ['Chercheur', 'Chercheuse'], ATER: ['ATER', 'ATER'] };
+  // Ce que chacun accepte ou refuse, d'après sa propre réponse. Pas de réponse → ne rien écrire : on ne suppose ni oui ni non.
+  // Exemple : 'm-prenom-nom': { oui: ['presse', 'radio'], non: ['tv'] },
+  const FORMATS = { presse: 'Interview presse écrite', radio: 'Radio, podcast', tv: 'Plateau TV', video: 'Vidéo en ligne', article: 'Article, tribune', conference: 'Conférence ou débat grand public' };
+  const REPONSES = {
+  };
   const FICHES = [
     ['M', 'Philippe', 'Accard', 'MCF', 'm-philippe-accard', ['Auto-organisation', 'Changement', 'Complexité']],
     ['M', 'Khalil', 'Ait Said', 'MCF', 'm-khalil-ait-said', ['Gestion des ressources humaines', 'Comportements organisationnels', 'RSE', 'Leadership']],
@@ -36,7 +41,7 @@
     ['M', 'Benjamin', 'Vedel', 'MCF', 'm-benjamin-vedel', ['Processus d’incubation', 'Effectuation / bricolage', 'Résilience entrepreneuriale']],
     ['M', 'Michaël', 'Viegas-Pires', 'MCF', 'm-michael-viegas-pires', ['Management international et interculturel', 'Discours et stratégie']],
     ['F', 'Sara', 'Zirari', 'EC', 'mme-sara-zirari', ['Management des organisations', 'Économie sociale et solidaire', 'Justice sociale', 'Handicap et autodétermination', 'Participation']],
-  ].map(([civ, first, last, st, url, themes, alias]) => ({ nom: first + ' ' + last, last, statut: S[st][civ === 'F' ? 1 : 0], url: SITE + url, themes, alias: alias || '' }));
+  ].map(([civ, first, last, st, url, themes, alias]) => ({ nom: first + ' ' + last, last, statut: S[st][civ === 'F' ? 1 : 0], url: SITE + url, themes, alias: alias || '', medias: REPONSES[url] || null }));
 
   const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   // Mots équivalents : ils aident à trouver, ils ne sont jamais affichés.
@@ -60,6 +65,11 @@
     if (!parts.length) return [];
     return list.filter(c => { const t = norm([c.nom, c.alias, ...c.themes].join(' ')); return parts.every(w => hit(t, w)); });
   }
-  const api = { FICHES, find, norm };
+  // Libellés acceptés et refusés, toujours dans l'ordre de FORMATS.
+  function medias(c) {
+    const pick = k => Object.keys(FORMATS).filter(f => ((c.medias || {})[k] || []).includes(f)).map(f => FORMATS[f]);
+    return { oui: pick('oui'), non: pick('non') };
+  }
+  const api = { FICHES, FORMATS, REPONSES, medias, find, norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PresseCore = api;
 })(this);

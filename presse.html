@@ -24,6 +24,15 @@
     #list > li { background: var(--page); border: 1px solid var(--rule); padding: 18px 20px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
     #list h3 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.3rem; line-height: 1.25; color: var(--ink); }
     .st { color: var(--muted); font-size: .9rem; }
+    .med { margin-top: 10px; font-size: .9rem; }
+    .med-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+    .med-row + .med-row { margin-top: 6px; }
+    .med-row > span { font-weight: 600; }
+    .med ul { list-style: none; display: contents; }
+    .med li { border: 1px solid; border-radius: 99px; padding: 1px 10px; }
+    .oui li { color: #1f5c35; background: #edf6ef; }
+    .non li { color: var(--accent); background: var(--page); }
+    .med.vide { color: var(--muted); }
     .themes { margin: 12px 0 0 18px; }
     .themes li { padding-left: 2px; margin-bottom: 3px; }
     .more { margin-top: auto; padding-top: 14px; font-size: .9rem; }
@@ -90,10 +99,15 @@
     const $ = id => document.getElementById(id);
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const P = PresseCore, IDEAS = [...document.querySelectorAll('.ideas button')];
+    const row = (k, label, sign, list) => list.length ? `<div class="med-row ${k}"><span>${label}\u00a0:</span><ul role="list">${list.map(x => `<li><span aria-hidden="true">${sign}\u00a0</span>${esc(x)}</li>`).join('')}</ul></div>` : '';
+    function medias(c){
+      const m = P.medias(c);
+      return m.oui.length + m.non.length ? `<div class="med">${row('oui', 'Accepte', '✓', m.oui)}${row('non', 'Refuse', '✗', m.non)}</div>` : '<p class="med vide">Préférences médias non renseignées</p>';
+    }
     function show(){
       const q = $('q').value.trim(), rows = P.find(P.FICHES, q);
       $('count').textContent = !rows.length ? 'Aucun chercheur trouvé pour ce sujet. Essayez un autre mot, ou contactez Maximilien Petit.' : rows.length + (rows.length > 1 ? ' chercheurs' : ' chercheur') + (q ? ' pour «\u00a0' + q + '\u00a0»' : '');
-      $('list').innerHTML = rows.map(c => `<li><h3>${esc(c.nom)}</h3><p class="st">${esc(c.statut)}</p>`
+      $('list').innerHTML = rows.map(c => `<li><h3>${esc(c.nom)}</h3><p class="st">${esc(c.statut)}</p>${medias(c)}`
         + (c.themes.length ? `<ul class="themes">${c.themes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '')
         + `<p class="more"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="Fiche officielle de ${esc(c.nom)}">Fiche officielle</a></p></li>`).join('');
       IDEAS.forEach(b => b.setAttribute('aria-pressed', String(P.norm(b.textContent) === P.norm(q))));
