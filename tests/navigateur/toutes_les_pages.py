@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 srv=subprocess.Popen(['python3','-m','http.server','8806','--directory',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
 STUB="""window.netlifyIdentity=(function(){const h={};let u={email:'a@b.fr',jwt:async()=>'t'};return {on:(e,f)=>{h[e]=f},init:()=>{setTimeout(()=>h.init&&h.init(u),10)},currentUser:()=>u,open:()=>{},close:()=>{},logout:()=>{}}})();"""
 axe=AXE
-pages=['index','publication','conference','import','cv','suivi','collaborations','theses','controle','chercheur','admin']
+pages=['index','publication','conference','import','cv','suivi','collaborations','theses','controle','chercheur','aide','admin']
 ext=set(); BK=b'{"count":1,"items":[]}'
 with sync_playwright() as p:
     b=p.chromium.launch()

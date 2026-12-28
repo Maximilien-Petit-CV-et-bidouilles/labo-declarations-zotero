@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAREQUOI — Aide</title>
+  <meta name="description" content="Aide du site de déclaration des publications de LAREQUOI">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/assets/page.css">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+  <style>
+    .steps { scroll-margin-top: 16px; }
+    main.prose ol { padding-left: 24px; margin-bottom: 10px; }
+    main.prose ol li::marker { color: var(--accent); font-weight: 600; }
+    .faq { border-top: 1px solid var(--rule); }
+    .faq details { border-bottom: 1px solid var(--rule); }
+    .faq summary { padding: 12px 4px; cursor: pointer; font-weight: 600; color: var(--ink); }
+    .faq summary:hover { color: var(--accent); }
+    .faq details[open] { padding-bottom: 6px; }
+    .faq details > p, .faq details > ul { margin-left: 20px; }
+  </style>
+</head>
+<body class="layout-narrow">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+  </header>
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/theses.html"><span class="icon" aria-hidden="true">🎓</span> Thèses</a>
+    <a href="/presse.html"><span class="icon" aria-hidden="true">📰</span> Presse</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+  <main class="prose" id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Aide</span></p>
+      <h1>Aide</h1>
+      <p class="sh-desc">Comment déclarer vos publications, importer votre CV et retrouver vos données. Aucun compte n’est nécessaire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
+      <div class="sh-rule"></div>
+    </div>
+    <h2>Pas à pas</h2>
+    <section class="steps" id="article">
+      <h3>Déclarer un article avec son DOI</h3>
+      <ol>
+        <li>Ouvrez la page « <a href="/publication.html">Publication</a> » et choisissez « Article de revue ».</li>
+        <li>Collez le DOI, puis cliquez sur « Préremplir ». Le titre, les auteurs, la revue et la date sont récupérés.</li>
+        <li>Relisez les champs et complétez ceux qui manquent. Les champs marqués d’un <b>*</b> sont obligatoires.</li>
+        <li>Choisissez votre nom dans la liste, puis répondez aux deux questions : création d’une notice sur HAL, et communication (newsletter et réseaux sociaux).</li>
+        <li>Envoyez. La page vérifie d’abord que la publication n’est pas déjà déclarée ou déposée sur HAL.</li>
+      </ol>
+      <p>Pour un livre ou un chapitre, choisissez le type et saisissez les champs à la main : le préremplissage ne fonctionne que pour les articles.</p>
+    </section>
+    <section class="steps" id="communication">
+      <h3>Déclarer une communication</h3>
+      <ol>
+        <li>Ouvrez la page « <a href="/conference.html">Conférence</a> ». Gardez le programme sous la main : le titre, le nom de la manifestation, la ville, le pays et les dates sont demandés.</li>
+        <li>Ajoutez les auteurs, dans l’ordre de la communication. Vous pouvez choisir les membres du laboratoire dans une liste, ou coller tous les noms d’un coup.</li>
+        <li>Répondez aux questions sur le public, le comité de lecture, l’invitation et les actes. HAL les exige pour le dépôt.</li>
+        <li>Choisissez votre nom, répondez aux questions sur HAL et la communication, puis envoyez.</li>
+      </ol>
+      <p>L’estimation carbone du déplacement est facultative.</p>
+    </section>
+    <section class="steps" id="import">
+      <h3>Importer les publications de votre CV</h3>
+      <ol>
+        <li>Ouvrez la page « <a href="/import.html">Import</a> ». Chargez votre CV en Word ou en PDF, ou collez votre liste de publications. Si vous avez les deux formats, préférez Word.</li>
+        <li>Cliquez sur « Analyser » si vous avez collé du texte. Chaque publication est cherchée dans HAL, Crossref et d’autres catalogues : cela peut prendre quelques minutes.</li>
+        <li>Relisez les lignes marquées « À relire ». Les doublons sont signalés.</li>
+        <li>Renseignez les réglages communs. Ils s’appliquent à toutes les notices du lot.</li>
+        <li>Vérifiez les cases cochées, puis importez. Rien n’est envoyé au laboratoire avant cette étape.</li>
+      </ol>
+      <p>Vous pouvez vous arrêter et reprendre plus tard : la relecture est gardée 30 jours dans votre navigateur.</p>
+    </section>
+    <section class="steps" id="cv">
+      <h3>Générer votre CV</h3>
+      <ol>
+        <li>Ouvrez la page « <a href="/cv.html">CV</a> » et choisissez votre nom. Vos publications sont reprises de la base du laboratoire.</li>
+        <li>Choisissez la langue, le style des références et les années.</li>
+        <li>Complétez les textes : présentation, fonctions, diplômes. Une rubrique vide n’apparaît pas.</li>
+        <li>Décochez les publications que vous ne voulez pas garder.</li>
+        <li>Imprimez en PDF ou exportez en Word.</li>
+      </ol>
+      <p>Vos textes restent dans votre navigateur. Pour les retrouver sur un autre ordinateur, enregistrez-les dans un fichier.</p>
+    </section>
+    <h2 id="questions">Questions fréquentes</h2>
+    <div class="faq">
+      <details>
+        <summary>Faut-il un compte ?</summary>
+        <p>Non. La connexion est réservée aux administrateurs du site.</p>
+      </details>
+      <details>
+        <summary>Ma publication n’a pas de DOI. Puis-je la déclarer ?</summary>
+        <p>Oui, le DOI est facultatif. Saisissez les champs à la main.</p>
+      </details>
+      <details>
+        <summary>Ma publication est déjà dans HAL. Faut-il la déclarer ?</summary>
+        <p>Oui. Le suivi du laboratoire s’appuie sur sa base Zotero, pas sur HAL. Collez l’identifiant ou le lien HAL dans le champ prévu et répondez « Non » à la création d’une notice.</p>
+        <p>Si vous en avez plusieurs, collez leurs identifiants HAL dans la page « <a href="/import.html">Import</a> », un par ligne : les informations sont récupérées auprès de HAL.</p>
+      </details>
+      <details>
+        <summary>Le site signale un doublon. Que faire ?</summary>
+        <p>Ouvrez la notice proposée et comparez. Si c’est la même publication, n’envoyez rien. Si c’est une autre publication, par exemple une communication devenue article, choisissez « Envoyer quand même ».</p>
+      </details>
+      <details>
+        <summary>Que devient ma déclaration après l’envoi ?</summary>
+        <p>Elle est ajoutée à la base Zotero du laboratoire, parfois après une relecture. Le message affiché après l’envoi vous le précise. Elle apparaît ensuite dans le <a href="/suivi.html">Suivi</a>. Si vous avez demandé une notice HAL ou une communication, le laboratoire s’en charge.</p>
+      </details>
+      <details>
+        <summary>J’ai fait une erreur. Comment la corriger ?</summary>
+        <p>Écrivez à <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a> en indiquant le titre et la correction à faire. Ne déclarez pas la publication une seconde fois.</p>
+      </details>
+      <details>
+        <summary>Puis-je déposer le texte intégral dans HAL ?</summary>
+        <p>Souvent, oui, pour un article. Envoyez votre manuscrit accepté à <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a> dès que l’article est accepté. C’est la version après relecture, avant la mise en page de l’éditeur. Le laboratoire vérifie les conditions de dépôt et la date de diffusion.</p>
+        <p>Pour un livre ou un chapitre, tout dépend du contrat d’édition.</p>
+      </details>
+      <details>
+        <summary>Mon CV est mal lu. Que faire ?</summary>
+        <p>Chaque référence doit tenir dans un paragraphe et commencer par les auteurs, suivis de l’année et du titre. Avec un PDF, essayez la version Word ou collez le texte. Un document numérisé ne peut pas être lu.</p>
+        <p>Pour corriger une ligne, ouvrez-la dans l’aperçu. Le lien « Mal lue ? » permet de la signaler.</p>
+      </details>
+      <details>
+        <summary>Une publication manque dans mon CV ou dans le Suivi. Pourquoi ?</summary>
+        <ul>
+          <li>Elle n’a pas été déclarée, ou elle attend sa relecture.</li>
+          <li>Un filtre la masque : années, type de publication.</li>
+          <li>Votre nom y est écrit autrement, ou seulement avec une initiale que partage un autre membre du laboratoire.</li>
+        </ul>
+        <p>Si elle manque toujours, écrivez à <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a>.</p>
+      </details>
+      <details>
+        <summary>Comment modifier ma fiche sur la page Presse ?</summary>
+        <p>Écrivez à <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a>. Vous pouvez changer vos thèmes, refuser un format ou demander le retrait de votre fiche.</p>
+      </details>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/aide.html">Aide</a>
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

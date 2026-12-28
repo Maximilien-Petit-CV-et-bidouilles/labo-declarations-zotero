@@ -41,6 +41,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `collaborations.html` | Réseau des collaborations internes et liste des collaborateurs externes | libre |
 | `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |
 | `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, relevé du 28/12/2026), six formats acceptés par défaut (politique du laboratoire). Les changements faits dans `admin-presse.html` s'y ajoutent, contact presse unique. Non référencée par les moteurs de recherche | libre |
+| `aide.html` | Aide pour les chercheurs : quatre pas à pas et questions fréquentes. Pas d’onglet dans le menu : liens sur l’accueil, dans les formulaires (vers le pas à pas voulu) et au bas de chaque page. À relire quand un formulaire change | libre |
 | `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |

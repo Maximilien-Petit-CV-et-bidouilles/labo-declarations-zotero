@@ -25,6 +25,15 @@ test("pages : les fichiers et pages appelés existent", () => {
   }));
 });
 
+test("aide : lien au bas de chaque page, et vers le bon pas à pas depuis les formulaires", () => {
+  const aide = read("aide.html");
+  pages.forEach((f) => assert.ok(read(f).includes('<a href="/aide.html">Aide</a>'), f));
+  ["publication", "conference", "import", "cv"].forEach((f) => {
+    const m = read(f + ".html").match(/href="\/aide\.html#([a-z]+)"/);
+    assert.ok(m && aide.includes(`id="${m[1]}"`), f);
+  });
+});
+
 test("chercheurs : les deux listes de secours sont identiques", () => {
   const box = {}; vm.createContext(box); vm.runInContext(read("chercheurs.js") + "\n;this.L = CHERCHEURS;", box);
   const seed = JSON.parse(read("netlify/functions/lib/chercheurs-seed.json"));
