@@ -341,8 +341,9 @@
   function renderDup(d, blocking) {
     const parts = [];
     if (d.zotero.length) {
-      parts.push('<p class="dup-title">' + (d.zotero.some((c) => c.strength === 'sure') ? 'Cette communication semble déjà déclarée dans Zotero' : 'Une notice proche existe peut-être déjà dans Zotero') + '</p><ul>' +
-        d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}</li>`).join('') + '</ul>');
+      const all = d.zotero.every((c) => c.waiting);      // déjà envoyée, pas encore validée
+      parts.push('<p class="dup-title">' + (all ? 'Une notice semblable a déjà été envoyée et attend la validation du laboratoire' : d.zotero.some((c) => c.strength === 'sure') ? 'Cette communication semble déjà déclarée dans Zotero' : 'Une notice proche existe peut-être déjà dans Zotero') + '</p><ul>' +
+        d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}${c.waiting ? ' : en attente de validation' : ''}</li>`).join('') + '</ul>');
     }
     if (d.hal) {
       // La recherche HAL ne distingue pas le type de document : simple mention, jamais bloquante
@@ -416,6 +417,7 @@
 
   function showDone(payload, res) {
     $('done-title').textContent = payload.title;
+    $('done-note').textContent = res && res.waiting ? 'Elle sera relue par le laboratoire avant d’être ajoutée à Zotero et d’apparaître dans le Suivi.' : 'Elle est enregistrée dans la base Zotero du laboratoire.';
     const link = $('done-link');
     if (res && /^https:\/\//.test(res.url || '')) { link.href = res.url; link.hidden = false; } else link.hidden = true;
     form.hidden = true;
@@ -449,6 +451,9 @@
   $('done-new').addEventListener('click', () => resetForm(false));
   $('done-same').addEventListener('click', () => resetForm(true));
 
+  const label = () => { submitBtn.textContent = LabSession.waits() ? 'Envoyer au laboratoire' : 'Soumettre vers Zotero'; };
+  LabSession.onchange = label; label();
+
   let sending = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -468,8 +473,9 @@
       const payload = buildPayload();
       let r, body = '';
       try {
-        r = await fetch('/.netlify/functions/zotero-create-item', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        body = await r.text();
+        const out = await LabSession.send('/.netlify/functions/zotero-create-item', payload, { box: $('session-ask'), wait: () => setStatus('') });      // direct ou salle d'attente : le serveur décide
+        if (out.stopped) { setStatus('Envoi arrêté. Votre saisie est conservée.', 'err'); return; }
+        ({ r, body } = out);
       } catch (_) {
         setStatus('❌ Connexion impossible. Votre saisie est conservée : réessayez dans un instant.', 'err');
         return;

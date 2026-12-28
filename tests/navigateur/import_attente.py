@@ -7,7 +7,7 @@ STUB="""window.netlifyIdentity=(function(){const h={};const mk=()=>({email:'admi
 CSV='type;titre;auteurs;annee;revue\n'+'\n'.join(f'article;Notice {i} consacrée au sujet numéro {i*7};Durand, Marie;2020;Revue A' for i in range(25))
 res=[]
 def chk(n,c,i=''): res.append(bool(c)); print('OK  ' if c else 'FAIL',n,'' if c else i)
-def page(b,on=False,admin=False,w=1280,init='',refuse=None,widget=True):
+def page(b,on=False,admin=False,w=1280,init='',refuse=None,widget=True,queued=False):
     c=b.new_context(viewport={'width':w,'height':900}); pg=c.new_page(); pg.errs=[]; pg.sent=[]; pg.ext=[]; pg.refuse=refuse; pg.on('pageerror',lambda e:pg.errs.append(str(e)))
     if admin: pg.add_init_script("localStorage.setItem('gotrue.user','{}')")
     if init: pg.add_init_script(init)
@@ -16,6 +16,7 @@ def page(b,on=False,admin=False,w=1280,init='',refuse=None,widget=True):
         if 'identity.netlify.com' in u: pg.ext.append(u); return r.fulfill(body=STUB,content_type='application/javascript') if widget else r.abort()
         if f'localhost:{P}' not in u: pg.ext.append(u); return r.abort()
         if 'attente-etat' in u: return r.fulfill(json={'on':on})
+        if 'check-doublon' in u: d=json.loads(r.request.post_data)['items']; pg.asked=d; return r.fulfill(json={'waiting':[x['title'].startswith('Notice 3 ') for x in d]} if queued else {'waiting':[False]*len(d)})
         if 'public-suivi' in u: return r.fulfill(json={'items':[]})
         if 'zotero-import-items' in u:
             d=json.loads(r.request.post_data); a=r.request.headers.get('authorization',''); pg.sent.append((a,d))
@@ -46,6 +47,8 @@ try:
     # 5. connexion oubliée ou module bloqué : la page marche, et le dit
     pg=page(b,on=True,admin=True,init='window.__nouser=true'); chk('session perdue','n’a pas pu être vérifiée' in T(pg,'#session-bar') and pg.text_content('#go')=='Envoyer 25 notices',T(pg,'#session-bar')); pg.click('#session-bar button'); pg.wait_for_timeout(300); chk('reconnexion depuis le bandeau','Connecté' in T(pg,'#session-bar') and pg.text_content('#go')=='Importer 25 notices')
     pg=page(b,on=True,admin=True,widget=False); chk('module bloqué','n’a pas pu être vérifiée' in T(pg,'#session-bar')); go(pg); chk('module bloqué : en attente','Envoyées pour validation 25' in T(pg,'#rep-chips'))
+    # 6. déjà en salle d'attente
+    pg=page(b,on=True,queued=True); r=pg.locator('#rows tr',has_text='Notice 3 '); chk('déjà en attente : non cochée','en attente de validation' in r.inner_text() and not r.locator('input').is_checked() and pg.text_content('#go')=='Envoyer 24 notices' and len(pg.asked)==25,r.inner_text())
     for w in (375,320):
         pg=page(b,on=True,admin=True,w=w,refuse=401); pg.click('#go'); pg.wait_for_selector('#session-ask:not([hidden])'); pg.wait_for_timeout(500); chk(f'{w}',pg.evaluate('document.documentElement.scrollWidth<=innerWidth')); v=ax(pg); chk(f'axe {w}',v==[],v); pg.screenshot(path=OUT+f'ia{w}.png')
     b.close()

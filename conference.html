@@ -580,6 +580,7 @@
       <h1>Déclarer une <em>communication</em></h1>
       <p class="page-desc">Colloque, congrès, journée d’étude, séminaire : renseignez votre communication. Les informations demandées sont celles qu’exige le dépôt dans HAL ; elles sont transmises automatiquement à la base Zotero du laboratoire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
+      <div id="session-bar" class="session-bar" role="status" hidden></div>
     </div>
 
     <p class="hint">Les champs marqués d’un <b>*</b> sont obligatoires. Pour un article de revue, un chapitre ou un livre, utilisez la page « Publication ».</p>
@@ -588,7 +589,7 @@
     <section id="done" class="done" hidden aria-live="polite">
       <h2>✅ Communication déclarée</h2>
       <p id="done-title" class="done-title"></p>
-      <p class="small-muted" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
+      <p class="small-muted" id="done-note" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
       <p><a id="done-link" href="#" target="_blank" rel="noopener" hidden>Voir la notice dans Zotero</a></p>
       <div class="done-actions">
         <button type="button" class="btn-secondary strong" id="done-new">Déclarer une autre communication</button>
@@ -856,6 +857,7 @@
 
       <!-- SUBMIT -->
       <div class="submit-section">
+        <div id="session-ask" class="session-ask" role="group" aria-label="Connexion à vérifier" hidden></div>
         <button type="submit">Soumettre vers Zotero</button>
         <p id="pub-status" class="status" role="status" aria-live="polite"></p>
       </div>
@@ -880,6 +882,7 @@
   <script src="/hal-status.js"></script>
   <script src="/assets/carbon-core.js"></script>
   <script src="/assets/pays.js"></script>
+  <script src="/assets/session.js"></script>
   <script src="/assets/conference.js"></script>
 
   <script src="/assets/site.js" defer></script>

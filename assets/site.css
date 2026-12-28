@@ -116,3 +116,10 @@ body.tool .ghost, body.tool .bar > button, body.tool .toolbar > button, body.too
 main .check input[type=checkbox], main .axbox input[type=checkbox] { width: 18px; height: 18px; flex: none; }
 main .axbox { padding: 3px 0; }
 main td.sel input[type=checkbox] { width: 24px; height: 24px; }
+
+/* Envoi direct ou salle d'attente (assets/session.js) */
+.session-bar { border: 1px solid var(--rule); border-left: 4px solid var(--accent); background: #fff; padding: 12px 16px; margin: 0 0 18px; }
+.session-bar.is-in { border-left-color: #1a6b3c; }
+.session-ask { border: 1px solid var(--accent); background: #fff; padding: 14px 16px; margin: 14px 0; }
+.session-ask .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.session-ask .btn-secondary.strong { background: var(--accent); border-color: var(--accent); color: #fff; }

@@ -8,18 +8,21 @@
 //  - validation stricte du type, des longueurs et des champs obligatoires ;
 //  - jeton d'écriture Zotero : un renvoi accidentel ne crée pas de doublon.
 //
+// Administrateur connecté : ajout direct. Sans connexion : salle d'attente si elle est allumée (réponse {ok:true, waiting:true}), ajout direct sinon.
+//
 // Réponse : 200 + JSON {ok:true, key, url} si Zotero a réellement créé la notice ;
 // sinon un code d'erreur et un message en français (texte simple, lu tel quel par les pages).
 const crypto = require("crypto");
 const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
 const { s, TYPES, buildItem } = require("./lib/zotero-item");
 const { spend } = require("./lib/budget");
+const attente = require("./lib/attente");
 
 const MAX_BODY = 60 * 1024;
 const tooMany = limiter(10 * 60 * 1000, 30); // tout un labo derrière la même IP universitaire doit pouvoir déclarer
 const MAX_PER_HOUR = 100; // disjoncteur global : au plus 100 notices créées par heure, toutes adresses confondues
 
-exports.handler = async (event) => {
+exports.handler = async (event, context) => {
   try {
     if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
     if (!sameSite(event, true)) return text(403, "Requête refusée (origine inconnue).");
@@ -43,12 +46,20 @@ exports.handler = async (event) => {
 
     if (!TYPES.includes(p.pubType)) return text(400, "Type de publication inconnu.");
 
+    const way = await attente.gate(event, context); if (way.error) return way.error;
+
     // même construction que l'import (lib/zotero-item.js) : longueurs, dates, auteurs et champ Extra y sont contrôlés
     const built = buildItem(p);
     if (!built.ok) return text(400, built.error);
     const item = built.item;
 
     if (!(await spend(event, "create", 1, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel de déclarations en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
+
+    if (way.wait) {
+      try { await attente.put(event, { from: p.pubType === "conferencePaper" ? "Conférence" : "Publication", lot: p.lot, start: p.start }, [item]); }
+      catch (e) { console.error("attente :", e && e.message ? e.message : e); return text(503, "Votre déclaration n’a pas pu être enregistrée pour le moment. Réessayez dans un instant."); }
+      return json(200, { ok: true, waiting: true });
+    }
 
     const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
       method: "POST",

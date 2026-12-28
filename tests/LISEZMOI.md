@@ -31,4 +31,5 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 | Admin | `admin*` (dont `admin_attente`, la salle d’attente), `alerte_sauvegarde`, `liste_sauvegardes` |
 | Contrôle, Collaborations, fiche chercheur, CV | `controle`, `collaborations*`, `homonymes` |
 | Communication (formulaire) | `conference_carbone` |
+| Formulaires et salle d’attente | `formulaires_attente` |
 | Tout le site | `toutes_les_pages`, `accessibilite_generale` |

@@ -45,7 +45,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
 | `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion |
 | `admin-corrections.html` | Corrections proposées : compléter ISSN, langue, DOI, volume, numéro, pages, prénoms abrégés, et les communications (lieu, réponses HAL), avec validation et annulation | connexion |
-| `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser, et interrupteur. Branchée à la page Import, pas encore aux formulaires | connexion |
+| `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser, et interrupteur | connexion |
 | `admin-journal.html` | Journal des actions du back-office, export CSV | connexion |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales ; la page Confidentialité reste à faire valider par le DPO | libre |
 | `auth.html`, `404.html` | Activation d'un compte invité (Netlify Identity), page d'erreur | libre |
@@ -88,9 +88,9 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 
 | Fonction | Accès | Rôle |
 |---|---|---|
-| `zotero-create-item` | libre, garde-fous | Crée une notice (publication ou communication) |
+| `zotero-create-item` | libre, garde-fous | Crée une notice (publication ou communication) : directe pour un administrateur connecté, en salle d’attente pour les autres si elle est allumée |
 | `zotero-import-items` | libre, garde-fous | Import par lot (20 notices au plus) : direct pour un administrateur connecté, en salle d’attente pour les autres si elle est allumée |
-| `check-doublon` | libre | Cherche des notices ressemblantes avant création |
+| `check-doublon` | libre | Cherche des notices ressemblantes avant création, dans Zotero et dans la salle d’attente |
 | `public-suivi` | libre | Notices en JSON pour Suivi, Collaborations, CV, Contrôle (sans exposer la clé Zotero) |
 | `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, accès), gardées 7 jours |
 | `hal-check`, `hal-notices` | libre | Lecture de l'API publique de HAL (déjà déposé ? aperçu pour l'import) |
@@ -204,7 +204,7 @@ Les propositions sont calculées dans le navigateur (`assets/revues-core.js` pou
 
 ### Salle d’attente
 
-Construite en trois étapes : (1) la page Admin et le stockage, **faite** ; (2) la page Import, avec l’envoi direct pour un administrateur connecté et un interrupteur, **faite** ; (3) les formulaires Publication et Conférence, et la recherche de doublons parmi les notices en attente. `netlify/functions/lib/attente.js` garde chaque notice telle qu’elle partirait dans Zotero. À l’acceptation, un jeton d’écriture propre à chaque notice empêche Zotero de la créer deux fois, même si le stockage montre encore une notice déjà traitée. Les doublons (`assets/attente-core.js`) sont signalés et jamais cochés d’avance. L’envoi d’essai n’est jamais écrit dans Zotero.
+Elle s’applique à la page Import et aux formulaires Publication et Conférence, quand l’interrupteur de `admin-attente.html` est allumé. `netlify/functions/lib/attente.js` garde chaque notice telle qu’elle partirait dans Zotero. À l’acceptation, un jeton d’écriture propre à chaque notice empêche Zotero de la créer deux fois, même si le stockage montre encore une notice déjà traitée. Dans l’Admin, les doublons (`assets/attente-core.js`) sont signalés et jamais cochés d’avance ; les formulaires et l’import préviennent aussi quand une notice semblable attend déjà, sans donner le nom du déclarant. L’envoi d’essai n’est jamais écrit dans Zotero.
 
 Le serveur seul décide (`gate` dans `lib/attente.js`) : jeton d’administrateur valable → Zotero ; jeton refusé → erreur, et la page demande quoi faire ; pas de jeton → salle d’attente si elle est allumée, Zotero sinon. Interrupteur illisible : salle d’attente. Dans le navigateur, `assets/session.js` reconnaît une connexion faite dans l’Admin et ne charge le module Netlify Identity que dans ce cas : un visiteur n’appelle aucun service de connexion.
 

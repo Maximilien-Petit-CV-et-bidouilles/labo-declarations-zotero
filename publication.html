@@ -569,6 +569,7 @@
       <h1>Déclarer une <em>publication</em></h1>
       <p class="page-desc">Renseignez les informations bibliographiques de votre publication. Les données sont transmises automatiquement à la base Zotero du laboratoire. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
+      <div id="session-bar" class="session-bar" role="status" hidden></div>
     </div>
 
     <p class="hint">Sélectionnez le type de publication, puis complétez les champs. Les champs marqués d’un <b>*</b> sont obligatoires.</p>
@@ -577,7 +578,7 @@
     <section id="done" class="done" hidden aria-live="polite">
       <h2>✅ Publication déclarée</h2>
       <p id="done-title" class="done-title"></p>
-      <p class="small-muted" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
+      <p class="small-muted" id="done-note" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
       <p><a id="done-link" href="#" target="_blank" rel="noopener" hidden>Voir la notice dans Zotero</a></p>
       <div class="done-actions">
         <button type="button" class="btn-secondary strong" id="done-new">Déclarer une autre publication</button>
@@ -817,6 +818,7 @@
 
       <!-- SUBMIT -->
       <div class="submit-section">
+        <div id="session-ask" class="session-ask" role="group" aria-label="Connexion à vérifier" hidden></div>
         <button type="submit">Soumettre vers Zotero</button>
         <p id="pub-status" class="status" role="status" aria-live="polite"></p>
       </div>
@@ -839,6 +841,7 @@
 
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
+  <script src="/assets/session.js"></script>
   <script src="/assets/app.js"></script>
   <script>
     // Les liens d'invitation / de récupération Netlify Identity arrivent sur cette page : on les envoie vers auth.html

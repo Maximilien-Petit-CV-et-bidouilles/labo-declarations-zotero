@@ -1,6 +1,6 @@
 // netlify/functions/lib/attente.js
 // Salle d'attente : notices envoyées sans connexion, gardées ici jusqu'à la décision d'un administrateur. Zotero n'est jamais touché par ce fichier.
-// Magasin Blobs « attente », un enregistrement par notice (jamais « lire puis réécrire » un fichier commun, voir blobstore.js) :
+// Magasin Blobs « attente », un enregistrement par notice (jamais « lire puis réécrire » un fichier commun, voir blobstore.js) :
 //   p/<id>          notice en attente   { at, from, by, essai, item }      id = <heure, 13 chiffres>-<envoi, 8 hexa>-<rang, 3 chiffres>
 //   r/<heure>-<id>  notice refusée      { …, refusedAt, refusedBy, reason }  effacée après 30 jours
 //   a/<heure>-<id>  trace d'acceptation { key }                              évite d'ajouter deux fois la même notice ; effacée après 30 jours
@@ -15,7 +15,7 @@ const open = (event) => openStore(event, "attente");
 const keysOf = async (st) => ((await st.list()).blobs || []).map((b) => b.key);
 const readAll = async (st, keys) => { const out = []; for (let i = 0; i < keys.length; i += 50) out.push(...await Promise.all(keys.slice(i, i + 50).map((k) => st.get(k, { type: "json" }).catch(() => null)))); return out; };
 
-// Interrupteur (clé « etat ») → { on, at, by }. Jamais allumé : arrêté. Illisible : on met en attente, jamais d'écriture dans Zotero par erreur.
+// Interrupteur (clé « etat ») → { on, at, by }. Jamais allumé : arrêté. Illisible : on met en attente, jamais d'écriture dans Zotero par erreur.
 async function state(event) {
   try { const v = await open(event).get("etat", { type: "json" }); return { on: !!(v && v.on), at: (v && v.at) || "", by: (v && v.by) || "" }; }
   catch (e) { console.error("attente (interrupteur illisible) :", e && e.message ? e.message : e); return { on: true, at: "", by: "" }; }
@@ -30,7 +30,7 @@ async function gate(event, context) {
 }
 const declarant = (item) => ((String(item.extra || "").match(/^Declarant: (.+)$/m) || [])[1] || "").trim();
 
-// info.lot (« <heure>-<8 hexa> ») et info.start viennent de la page : un paquet renvoyé après une coupure réécrit les mêmes enregistrements, sans doublon
+// info.lot (« <heure>-<8 hexa> ») et info.start viennent de la page : un paquet renvoyé après une coupure réécrit les mêmes enregistrements, sans doublon
 // items : notices déjà construites par buildItem (lib/zotero-item.js) → enregistrements, avec leur identifiant
 async function put(event, info, items) {
   const st = open(event), at = new Date(), given = /^(\d{13})-([0-9a-f]{8})$/.exec(String(info.lot || "")), ok = given && Math.abs(+given[1] - at) < 864e5 && Number.isInteger(info.start) && info.start >= 0 && info.start + items.length <= 1000;
@@ -76,6 +76,21 @@ async function purge(event, now) {
   await Promise.all(old.map((k) => st.delete(k))); return old.length;
 }
 
+// Notices en attente qui ressemblent à celles qu'on prépare (même DOI, ou titres presque identiques) → [[{ title, doi, year, type }]…], une liste par demande
+const STOP = new Set(["the", "and", "les", "des", "une", "dans", "pour", "avec", "sur", "par", "that", "for", "from", "with", "aux", "est", "son", "ses"]);
+const words = (t) => new Set(String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)));
+let seen = { at: 0, list: [] };      // relu au plus toutes les 20 secondes par instance
+async function similar(event, asked) {
+  if (Date.now() - seen.at > 20000) {
+    const st = open(event), ids = sort(await keysOf(st)).waiting.slice(-500), got = await readAll(st, ids.map((id) => "p/" + id));
+    seen = { at: Date.now(), list: got.filter((v) => v && v.item && !v.essai).map(({ item }) => ({ title: item.title, doi: String(item.DOI || "").toLowerCase(), year: (String(item.date || "").match(/(19|20)\d\d/) || [""])[0], type: item.itemType, w: words(item.title) })) };
+  }
+  return asked.map((a) => {
+    const w = words(a.title), doi = String(a.doi || "").toLowerCase();
+    return seen.list.filter((x) => (!a.type || x.type === a.type) && ((doi && x.doi === doi) || (w.size && x.w.size && [...w].filter((k) => x.w.has(k)).length / Math.max(w.size, x.w.size) >= 0.75))).slice(0, 5).map(({ w: _, ...x }) => x);
+  });
+}
+
 // Correction faite par l'administrateur avant d'accepter → { item } ou { error }. Seuls des champs que la notice possède déjà sont acceptés.
 const EDIT = { title: 500, date: 40, publicationTitle: 300, bookTitle: 500, conferenceName: 300, publisher: 200, place: 200, volume: 40, issue: 40, pages: 60, DOI: 200, ISSN: 20, ISBN: 40 };
 function edit(item, change) {
@@ -92,10 +107,13 @@ function edit(item, change) {
     out[f] = s(v, EDIT[f]);
   }
   if (!out.title) return { error: "Le titre est obligatoire." };
-  if (impossibleDate(out.date)) return { error: `Date impossible : « ${s(out.date, 40)} ».` };
+  if (impossibleDate(out.date)) return { error: `Date impossible : « ${s(out.date, 40)} ».` };
+  // champs recopiés ailleurs dans la notice d'une communication (formulaire Conférence) : ils suivent la correction
+  if (item.proceedingsTitle && item.proceedingsTitle === item.conferenceName) out.proceedingsTitle = out.conferenceName;
+  if (item.date && out.date !== item.date && item.extra) out.extra = item.extra.replace(`tex.x-conferencestartdate: ${item.date}`, /^\d{4}-\d{2}-\d{2}$/.test(out.date) ? `tex.x-conferencestartdate: ${out.date}` : `tex.x-conferencestartdate: ${item.date}`);
   return { item: out };
 }
 // même notice, même jeton : Zotero refuse de la créer deux fois
 const token = (id) => crypto.createHash("sha256").update("attente:" + id).digest("hex").slice(0, 32);
 
-module.exports = { ID_RE, DAYS, state, setState, gate, put, count, list, take, accepted, refuse, restore, purge, edit, token };
+module.exports = { ID_RE, DAYS, state, setState, gate, put, count, list, take, accepted, refuse, restore, purge, similar, forget: () => { seen = { at: 0, list: [] }; }, edit, token };

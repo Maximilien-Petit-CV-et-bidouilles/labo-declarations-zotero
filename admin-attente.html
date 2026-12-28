@@ -199,7 +199,7 @@
     <div id="app" hidden>
       <div class="banner" id="switch-box">
         <p><strong id="switch-title">Salle d’attente</strong><span id="switch-text"></span></p>
-        <p class="mini">Seule la page Import est concernée pour l’instant : les formulaires Publication et Conférence écrivent toujours directement dans Zotero. Vos propres imports sont directs quand vous êtes connecté.</p>
+        <p class="mini">Elle s’applique aux formulaires Publication et Conférence et à la page Import. Vos propres envois sont directs quand vous êtes connecté.</p>
         <button type="button" class="ghost" id="switch" disabled>…</button>
       </div>
       <div class="actions">
@@ -293,7 +293,7 @@
     function twinNote(x){
       const t = TWINS.get(x.id); if (!t) return '';
       const where = t.z.waiting ? 'une autre notice en attente' : 'Zotero', link = /^https:\/\//.test(t.z.url || '') ? ` <a href="${escapeHtml(t.z.url)}" target="_blank" rel="noopener">Voir<span class="sr"> la notice de Zotero (nouvel onglet)</span></a>` : '';
-      return `<p class="note"><span class="tag warn">${t.sure ? 'Doublon' : 'Ressemblance'}</span> ${t.sure ? (t.z.waiting ? 'Identique à ' + where : 'Déjà dans ' + where) : 'Proche d’une notice ' + (t.z.waiting ? 'en attente' : 'de Zotero')} : «\u00a0${escapeHtml(String(t.z.title).slice(0, 120))}\u00a0»${link}</p>`;
+      return `<p class="note"><span class="tag warn">${t.sure ? 'Doublon' : 'Ressemblance'}</span> ${t.sure ? (t.z.waiting ? 'Identique à ' + where : 'Déjà dans ' + where) : 'Proche d’une notice ' + (t.z.waiting ? 'en attente' : 'de Zotero')} : «\u00a0${escapeHtml(String(t.z.title).slice(0, 120))}\u00a0»${link}</p>`;
     }
     const extraNote = (d) => { const e = String(d.extra || ''), l = [/hal_create: yes/.test(e) && 'dépôt HAL demandé', /comms_publish: yes/.test(e) && 'communication demandée', (e.match(/^axes: (?!none)(.+)$/m) || [])[1]].filter(Boolean); return l.length ? `<p class="mini">${escapeHtml(l.join(' · '))}</p>` : ''; };
     function row(x){
@@ -316,14 +316,14 @@
     function renderSwitch(){
       if (!STATE) return; const by = STATE.at ? ` (${[STATE.by, 'le ' + fmtDate(STATE.at)].filter(Boolean).join(', ')})` : '';
       $('switch-box').classList.toggle('on', STATE.on); $('switch-title').textContent = STATE.on ? 'Salle d’attente allumée' : 'Salle d’attente arrêtée';
-      $('switch-text').textContent = by + (STATE.on ? '\u00a0: les imports faits sans connexion attendent votre accord.' : '\u00a0: tous les imports sont ajoutés directement à Zotero.');
+      $('switch-text').textContent = by + (STATE.on ? '\u00a0: les envois faits sans connexion attendent votre accord.' : '\u00a0: tous les envois sont ajoutés directement à Zotero.');
       $('switch').textContent = STATE.on ? 'Arrêter la salle d’attente' : 'Allumer la salle d’attente'; $('switch').disabled = BUSY;
     }
     function render(){
       renderSwitch();
       const L = AttenteCore.lots(ITEMS);
       $('lots').innerHTML = L.length ? L.map(l => `<section class="lot" aria-labelledby="h-${l.lot}">
-        <div class="lot-head"><h2 id="h-${l.lot}">${escapeHtml(l.by || 'Nom inconnu')}</h2><span class="muted">${escapeHtml([l.from, fmtDate(l.at), many(l.items.length, 'notice', 'notices')].filter(Boolean).join(' · '))}</span>${l.essai ? '<span class="tag warn">Essai : jamais ajouté à Zotero</span>' : ''}
+        <div class="lot-head"><h2 id="h-${l.lot}">${escapeHtml(l.by || 'Nom inconnu')}</h2><span class="muted">${escapeHtml([l.from, fmtDate(l.at), many(l.items.length, 'notice', 'notices')].filter(Boolean).join(' · '))}</span>${l.essai ? '<span class="tag warn">Essai : jamais ajouté à Zotero</span>' : ''}
           ${l.items.length > 1 ? `<button type="button" class="ghost rowbtn" data-all="${l.lot}">${picked(l).length === l.items.length ? 'Tout décocher' : 'Tout cocher'}<span class="sr"> : envoi de ${escapeHtml(l.by || 'nom inconnu')}</span></button>` : ''}</div>
         <ul>${l.items.map(row).join('')}</ul><div class="lot-foot" id="f-${l.lot}">${footer(l)}</div></section>`).join('') : '<p class="panel empty">Aucun envoi en attente.</p>';
       $('info').textContent = (ITEMS.length ? many(TOTAL, 'notice', 'notices') + ' en attente' : 'Rien à valider') + (TOTAL > ITEMS.length ? `, les ${ITEMS.length} plus anciennes sont affichées` : '') + (LIB ? '.' : '. Zotero n’a pas pu être lu : les doublons ne sont pas vérifiés.');
@@ -355,7 +355,7 @@
           drop(d.results.filter(r => r.ok).map(r => r.id));
         }
         const done = [added && many(added, 'notice ajoutée', 'notices ajoutées') + ' à Zotero', trial && many(trial, 'notice d’essai acceptée', 'notices d’essai acceptées') + ', sans rien écrire dans Zotero'].filter(Boolean).join(' ; ');
-        setMsg([done && done + '.', bad && many(bad, 'notice reste', 'notices restent') + ' en attente : le motif est indiqué sous chacune.'].filter(Boolean).join(' '), bad ? 'error' : 'ok');
+        setMsg([done && done + '.', bad && many(bad, 'notice reste', 'notices restent') + ' en attente : le motif est indiqué sous chacune.'].filter(Boolean).join(' '), bad ? 'error' : 'ok');
       } catch (e) { problem(e); }
       finally { setBusy(false); render(); }
     }
@@ -376,7 +376,7 @@
       if (BUSY) return; setBusy(true);
       try {
         const items = (await api(API, body)).items || []; items.forEach(x => RECENT.set(x.id, { ...x, since: Date.now() })); ITEMS = ITEMS.concat(items); TOTAL += items.length; judge(items.map(x => x.id));
-        if (after) after(); if (items.length) setMsg(ok, 'ok'); else setMsg('Cette notice n’a pas été retrouvée : touchez « Rafraîchir ».', 'error');
+        if (after) after(); if (items.length) setMsg(ok, 'ok'); else setMsg('Cette notice n’a pas été retrouvée : touchez « Rafraîchir ».', 'error');
       } catch (e) { problem(e); }
       finally { setBusy(false); render(); }
     }
@@ -410,7 +410,7 @@
     });
     $('switch').addEventListener('click', async () => {
       if (BUSY || !STATE) return; setBusy(true); const on = !STATE.on;
-      try { STATE = (await api(API, { action:'switch', on })).state; setMsg(on ? 'Salle d’attente allumée. Comptez une minute pour qu’elle s’applique partout.' : `Salle d’attente arrêtée : les imports vont directement dans Zotero, d’ici une minute.${ITEMS.length ? ' Les notices déjà en attente restent à valider.' : ''}`, 'ok'); }
+      try { STATE = (await api(API, { action:'switch', on })).state; setMsg(on ? 'Salle d’attente allumée. Comptez une minute pour qu’elle s’applique partout.' : `Salle d’attente arrêtée : les envois vont directement dans Zotero, d’ici une minute.${ITEMS.length ? ' Les notices déjà en attente restent à valider.' : ''}`, 'ok'); }
       catch (e) { problem(e); }
       finally { setBusy(false); render(); $('switch').focus(); }
     });
@@ -420,7 +420,7 @@
     $('loginBtn').addEventListener('click', openLogin);
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) load(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); });
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); ITEMS = []; REFUSED = []; [EDITS, CHECKED, ERR, REASON].forEach(m => m.clear()); $('lots').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();

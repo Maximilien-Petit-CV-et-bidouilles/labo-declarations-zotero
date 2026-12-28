@@ -54,7 +54,7 @@ test("correction avant d'accepter : champs de la notice seulement, valeurs contr
 
 test("Zotero en panne ou refus de Zotero : la notice reste en attente", async () => {
   reset(); const [a] = await send(["Un titre exemplaire"]), go = async () => (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0];
-  answer = (res) => res(503, {}); assert.match((await go()).error, /reste en attente/); answer = () => { throw new Error("réseau"); }; assert.equal((await go()).ok, false); answer = (res) => res(200, { successful: {}, failed: { 0: { message: "champ" } } }); assert.match((await go()).error, /Refusée par Zotero : champ/);
+  answer = (res) => res(503, {}); assert.match((await go()).error, /reste en attente/); answer = () => { throw new Error("réseau"); }; assert.equal((await go()).ok, false); answer = (res) => res(200, { successful: {}, failed: { 0: { message: "champ" } } }); assert.match((await go()).error, /Refusée par Zotero\s: champ/);
   answer = (res) => res(200, { successful: {}, unchanged: {}, failed: {} }); assert.equal((await go()).ok, false);
   assert.equal(await A.count(null), 1); assert.equal(journal().length, 0);
 });
@@ -116,4 +116,40 @@ test("import en plusieurs paquets : un seul envoi ; un paquet renvoyé ne crée 
   await importer({ lot, start: 0, items: [raw("Titre un exemplaire"), raw("Titre deux exemplaire")] }); await importer({ lot, start: 20, items: [raw("Titre trois exemplaire")] }); await importer({ lot, start: 20, items: [raw("Titre trois exemplaire")] });
   const l = (await call("GET")).d.items; assert.equal(l.length, 3); assert.equal(C.lots(l).length, 1); assert.equal(l[2].id, lot + "-020");
   for (const x of [{ lot: "../etat" }, { lot: "1000000000000-0a1b2c3d" }, { lot, start: -5 }, { lot, start: 5000 }]) await importer({ ...x, items: [raw("Titre quatre")] }); const all = (await A.list(null)).items; assert.ok(all.every((x) => A.ID_RE.test(x.id))); assert.equal(all.length, 7);
+});
+
+// ── Étape 3 : les formulaires, et les doublons parmi les notices en attente ──
+async function declarer(body, o = {}) {
+  const r = await require(F("zotero-create-item.js")).handler({ httpMethod: "POST", headers: { host: "x.fr", origin: "https://x.fr", ...(o.email ? { authorization: "Bearer t" } : {}), "x-nf-client-connection-ip": "6.6.6." + ip++ }, body: JSON.stringify({ token: require("crypto").randomBytes(16).toString("hex"), hp: "", ...body }) }, o.email ? { clientContext: { user: { email: o.email } } } : {});
+  let d; try { d = JSON.parse(r.body); } catch (_) { d = r.body; } return { st: r.statusCode, d };
+}
+const talk = { pubType: "conferencePaper", title: "Mesurer l'enthousiasme des jardiniers", authors: [{ firstName: "Marie", lastName: "Durand" }], date: "2023-06-14", conferenceName: "Colloque inventé", proceedingsTitle: "Colloque inventé", place: "Lyon, France", extra: "Declarant: Marie Durand\n\n[DLAB]\nhal_create: yes\ncomms_publish: no\naxes: OCSO\n[/DLAB]\n\ntex.x-conferencestartdate: 2023-06-14\ntex.x-country: FR" };
+
+test("formulaires : direct, en attente, administrateur, connexion refusée", async () => {
+  reset(); let r = await declarer(raw("Formulaire, salle arrêtée")); assert.equal(r.d.ok, true); assert.match(r.d.url, /zotero\.org/); assert.equal(posts.length, 1);
+  await allume(true); r = await declarer(raw("Formulaire, salle allumée")); assert.deepEqual(r.d, { ok: true, waiting: true }); await declarer(talk); assert.equal(posts.length, 1);
+  assert.deepEqual((await call("GET")).d.items.map((x) => [x.from, x.by]).sort(), [["Conférence", "Marie Durand"], ["Publication", "Marie Durand"]]);
+  r = await declarer(raw("Formulaire, administrateur"), { email: "a@b.fr" }); assert.equal(posts.length, 2); assert.equal((await declarer(raw("Autre compte"), { email: "autre@b.fr" })).st, 403); assert.equal(await A.count(null), 2); assert.equal((await declarer({ pubType: "book", title: "" })).st, 400);
+});
+
+test("formulaire renvoyé après une coupure : une seule notice en attente", async () => {
+  reset(); await allume(true); const lot = Date.now() + "-0f0f0f0f"; await declarer({ ...raw("Titre envoyé deux fois"), lot, start: 0 }); await declarer({ ...raw("Titre envoyé deux fois, corrigé"), lot, start: 0 });
+  const l = (await call("GET")).d.items; assert.equal(l.length, 1); assert.equal(l[0].item.title, "Titre envoyé deux fois, corrigé");
+});
+
+test("communication acceptée telle quelle ; une correction suit dans les champs recopiés pour X2HAL", async () => {
+  reset(); await allume(true); await declarer(talk); const id = (await call("GET")).d.items[0].id, r = (await call("POST", { action: "accept", items: [{ id, edit: { conferenceName: "Colloque corrigé", date: "2023-06-15" } }] })).d.results[0];
+  assert.equal(r.ok, true); assert.equal(posts[0].proceedingsTitle, "Colloque corrigé"); assert.match(posts[0].extra, /tex\.x-conferencestartdate: 2023-06-15/); assert.match(posts[0].extra, /tex\.x-country: FR/); assert.match(posts[0].extra, /axes: OCSO/);
+});
+
+test("doublons : les notices en attente sont trouvées, sans nom de déclarant ; Zotero muet ou stockage muet, l'autre répond", async () => {
+  reset(); A.forget(); await allume(true); await declarer({ ...raw("Planifier le potager collectif en temps de crise"), doi: "10.1000/ABC" }); const real = global.fetch;
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => [] });
+  const check = async (q) => JSON.parse((await require(F("check-doublon.js")).handler({ httpMethod: "GET", headers: { "x-nf-client-connection-ip": "7.7.7." + ip++ }, queryStringParameters: q })).body);
+  const many = async (items) => { const r = await require(F("check-doublon.js")).handler({ httpMethod: "POST", headers: { host: "x.fr", origin: "https://x.fr", "x-nf-client-connection-ip": "7.7.7." + ip++ }, body: JSON.stringify({ items }) }); return { st: r.statusCode, d: JSON.parse(r.body) }; };
+  try {
+    let d = await check({ doi: "", title: "Planifier le potager collectif en temps de crise" }); assert.deepEqual(d.items, [{ key: "", url: "", waiting: true, title: "Planifier le potager collectif en temps de crise", doi: "10.1000/abc", year: "2020", type: "journalArticle" }]);
+    assert.equal((await check({ doi: "10.1000/abc", title: "Tout autre titre sans rapport" })).items.length, 1); assert.equal((await check({ doi: "", title: "Le potager" })).items.length, 0); assert.equal((await check({ doi: "", title: "Planifier le potager collectif en temps de crise", type: "conferencePaper" })).items.length, 0);
+    assert.deepEqual((await many([{ title: "Planifier le potager collectif en temps de crise" }, { title: "Rien à voir" }])).d.waiting, [true, false]); assert.equal((await many([])).st, 400); assert.equal((await many(Array(501).fill({ title: "x" }))).st, 400);
+  } finally { global.fetch = real; A.forget(); }
 });

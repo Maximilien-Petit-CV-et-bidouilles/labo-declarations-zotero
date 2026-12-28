@@ -15,6 +15,7 @@
   let sourceLabel = '';
   let busy = false;
   let dupFailed = false;
+  let QUEUED = new Set();      // titres déjà envoyés, en attente de validation
   let LIB = [];         // notices de Zotero, pour les doublons
   let skipped = [];     // lignes d'un CV qui ne sont pas des publications
   let skipSearch = false;
@@ -466,11 +467,17 @@
       if (!Array.isArray(items)) throw new Error('réponse inattendue');
     } catch (_) { items = []; dupFailed = true; }
     LIB = items; judgeRows();
+    // déjà dans la salle d'attente ? sans réponse, on continue : l'administrateur verra le doublon
+    const l = rows.filter((x) => x.ok && x.item && x.item.title); QUEUED = new Set(); if (!l.length) return;
+    try {
+      const r = await fetch('/.netlify/functions/check-doublon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: l.map((x) => ({ title: x.item.title, doi: x.item.doi || '' })) }) });
+      if (r.ok) { const w = (await r.json()).waiting || []; l.forEach((x, i) => { if (w[i] === true) QUEUED.add(norm(x.item.title)); }); if (QUEUED.size) judgeRows(); }
+    } catch (e) { console.error(e); }
   }
   const MORE = { volume: 'volume', issue: 'numéro', pages: 'pages', publisher: 'éditeur' };      // DOI, ISSN, ISBN : tels quels
   function judgeRows() {
     const items = LIB;
-    rows.forEach((x) => { x.dup = null; x.more = null; x.twin = false; x.zkey = ''; if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
+    rows.forEach((x) => { x.dup = null; x.queued = false; x.more = null; x.twin = false; x.zkey = ''; if (x.ok && x.item) { x.selected = false; x.dupLink = ''; } });
     const byDoi = new Map(), byHal = new Map(), inv = new Map();
     items.forEach((z, i) => {
       if (z.doi) byDoi.set(String(z.doi).toLowerCase(), z);
@@ -505,6 +512,7 @@
       const key = doi || it.halId || norm(it.title) + '|' + (String(it.date).slice(0, 4));
       if (!dup && seen.has(key)) { x.status = 'dup'; x.twin = true; x.detail = `Même notice que la ligne ${seen.get(key)} de ce fichier.`; return; }
       if (!seen.has(key)) seen.set(key, x.n);
+      if (!(dup && sure) && QUEUED.has(norm(it.title))) { x.status = 'dup'; x.queued = true; x.detail = 'Déjà envoyée au laboratoire, en attente de validation.'; return; }
       if (dup) {
         x.status = sure ? 'dup' : 'prob'; x.dupLink = dup.zoteroUrl || '';
         x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
@@ -613,7 +621,7 @@
     const l = rows.filter((x) => x.item && !x.twin && x.status !== 'skip'), n = (f) => l.filter(f).length, read = n((x) => x.status === 'read'), wait = n((x) => !x.imported && x.status !== 'dup'), gone = absent();
     const unread = n((x) => x.status === 'read' && inHal(x) === 'no'), mute = n((x) => inHal(x) === '');
     const word = (k, one, more) => [k, k > 1 ? more : one];
-    $('bilan').innerHTML = [word(l.length, 'publication dans ce CV', 'publications dans ce CV'), [n((x) => !x.imported && x.status === 'dup'), 'déjà dans Zotero'], word(n((x) => x.imported && !x.waiting), 'ajoutée à l’instant', 'ajoutées à l’instant'), ...(n((x) => x.waiting) ? [word(n((x) => x.waiting), 'envoyée pour validation', 'envoyées pour validation')] : []), [wait, (wait > 1 ? 'pas encore importées' : 'pas encore importée') + (read ? `, dont ${read} à relire` : '')],
+    $('bilan').innerHTML = [word(l.length, 'publication dans ce CV', 'publications dans ce CV'), [n((x) => !x.imported && x.status === 'dup' && !x.queued), 'déjà dans Zotero'], word(n((x) => x.imported && !x.waiting), 'ajoutée à l’instant', 'ajoutées à l’instant'), ...(n((x) => x.waiting || x.queued) ? [word(n((x) => x.waiting || x.queued), 'envoyée pour validation', 'envoyées pour validation')] : []), [wait, (wait > 1 ? 'pas encore importées' : 'pas encore importée') + (read ? `, dont ${read} à relire` : '')],
       [gone.length, (gone.length > 1 ? 'semblent absentes de HAL' : 'semble absente de HAL') + (unread ? `, et ${many(unread, 'autre', 'autres')} à relire d’abord` : '') + (mute ? ` ; HAL n’a pas répondu pour ${mute}` : '')]].map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('');
     $('bilan-list').innerHTML = gone.map((x) => `<li>${esc(x.item.title)}${x.item.date ? ' (' + esc(String(x.item.date).slice(0, 4)) + ')' : ''}</li>`).join('');
     $('bilan-hal').hidden = !gone.length; $('bilan-dl').textContent = `Télécharger pour X2HAL (${gone.length})`;
@@ -690,7 +698,7 @@
         if (choice === 'stop') { stop = true; break; }
         say('go-status', 'Import en cours…'); res = await post(payloads.slice(i, i + CHUNK), token, lot, i);
       }
-      if (stop) { list.slice(i).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : envoi arrêté.', retry: true }; }); break; }
+      if (stop) { list.slice(i).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : envoi arrêté.', retry: true }; }); break; }
       if (res.ok) part.forEach((x, k) => { x.result = res.data.results[k] || { ok: false, error: 'Pas de réponse pour cette notice.' }; });
       else part.forEach((x) => { x.result = { ok: false, error: res.status === 409 ? res.message : 'Paquet non envoyé : ' + res.message, retry: res.status !== 409 }; });
       done += part.length; $('bar').value = done;
