@@ -708,7 +708,7 @@
       pages: it.articlePages || it.pages, series: it.series, language: it.language, abstractNote: it.abstract, tags: it.tags, place: [c.city, c.countryName].filter(Boolean).join(', ') || it.place, date: c.startDate || it.date,
       tex: { 'x-country': c.country, 'x-conferencestartdate': c.startDate, 'x-conferenceenddate': c.endDate, 'x-audience': c.audience, 'x-peerreviewing': c.peer, 'x-invitedcommunication': c.invited, 'x-proceedings': c.proceedings } };
   }
-  $('bilan-dl').addEventListener('click', () => { const l = absent(); if (l.length) HalBib.save(l.map(forHal), 'cv-' + new Date().toISOString().slice(0, 10), { defaultLang: 'fr' }); });
+  $('bilan-dl').addEventListener('click', () => { const l = absent(); if (l.length) HalBib.save(l.map(forHal), 'cv-' + new Date().toISOString().slice(0, 10), { defaultLang: 'fr', tagsAsKeywords: true }); });
 
   // ───────────── import ─────────────
   // session : la connexion d'administrateur a expiré ou n'est pas acceptée ; c'est à la personne de choisir la suite

@@ -68,7 +68,19 @@ with sync_playwright() as p:
     chk('X2HAL : fenêtre centrée',abs(z[0]-640)<12 and abs(z[1]-400)<12,z)
     box=pg.locator('#x2prob'); off=box.screenshot(); chk('X2HAL : case au style normal',box.evaluate("e=>getComputedStyle(e).appearance")=='auto')
     box.check(); pg.wait_for_timeout(100); chk('X2HAL : une case cochée se voit',box.screenshot()!=off)
-    pg.click('#x2cancel'); chk('erreurs JS',not pg.errs,pg.errs); pg.close()
+    # contenu de l'export : domaine, réglages du lot, notices à corriger, affiliations
+    pg.click('#x2cancel'); keep=S['items']; S['items']=[dict(x) for x in keep]
+    S['items'][40].update(creators=[{'creatorType':'author','firstName':'Zoé El','lastName':'Fictif'}],doi='10.1234/a_b%c',tags=['FNEGE 4','gouvernance']); S['items'][41].update(itemType='conferencePaper',conferenceName='Colloque inventé'); S['items'][42].update(creators=[{'creatorType':'author','firstName':'Adrien','lastName':'Passant'}])
+    q=page(); q.click('#x2hal'); q.wait_for_timeout(200); f=q.inner_text('#x2fix').replace('\u00a0',' '); chk('X2HAL : notices à corriger','Noms d’auteurs à vérifier : 29 notices' in f and 'sans ville ni pays (obligatoire) : 1 notice' in f and 'exportée en français : 30 notices' in f,f)
+    q.click('#x2fix [data-k=names] summary'); chk('X2HAL : lien vers la notice Zotero',q.get_attribute('#x2fix [data-k=names] a:has-text("%s")'%W(40),'href').endswith('/K0040') and 'nom mal coupé' in q.inner_text('#x2fix [data-k=names]'))
+    q.select_option('#x2peer','yes'); q.select_option('#x2aud','international'); q.wait_for_timeout(100); chk('X2HAL : une liste ouverte le reste',q.evaluate("document.querySelector('#x2fix [data-k=names]').open"))
+    q.click('#x2dlg summary:has-text("Affiliations")'); a=q.inner_text('#x2aff'); chk('X2HAL : affiliations, auteurs du laboratoire','LAREQUOI' in a and 'Adrien Passant' in a and 'Fictif' not in a and 'extérieur' in a,a)
+    q.screenshot(path=OUT+'x2hal.png'); q.add_script_tag(content=AXE); v=q.evaluate("axe.run('#x2dlg',{runOnly:['wcag2a','wcag2aa']})")['violations']; chk('X2HAL : axe',not v,[x['id'] for x in v])
+    q.select_option('#x2split','one'); 
+    with q.expect_download() as d: q.click('#x2go')
+    t=open(d.value.path(),encoding='utf-8').read(); chk('X2HAL : fichier',t.count('x-domain = {shs}')==30 and 'doi = {10.1234/a_b%c}' in t and 'keywords = {gouvernance}' in t and 'FNEGE' not in t and t.count('x-audience = {International}')==30 and t.count('x-peerreviewing = {Yes}')==29,t[:600])
+    chk('X2HAL : erreurs JS',not q.errs,q.errs); q.close(); S['items']=keep
+    chk('erreurs JS',not pg.errs,pg.errs); pg.close()
     # avec une demande
     S['items']=mk(True); pg=page(); chk('une demande : colonnes et compteurs affichés',pg.evaluate(vis)>50 and n(pg,'sNeed')=='1',pg.evaluate(vis)); pg.close(); S['items']=mk()
     # copie d'attente
@@ -89,7 +101,7 @@ with sync_playwright() as p:
     for w in (375,320):
         pg=page(w); chk('%d px : pas de débordement'%w,pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         pg.click('[data-hal=todo]'); pg.wait_for_timeout(200); chk('%d px : « Filtres (1 actif) »'%w,n(pg,'filtersToggle')=='Filtres (1 actif)',n(pg,'filtersToggle'))
-        pg.click('#x2hal'); chk('%d px : fenêtre X2HAL dans l’écran'%w,pg.evaluate("(()=>{const r=document.getElementById('x2dlg').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()")); pg.close()
+        pg.click('#x2hal'); chk('%d px : fenêtre X2HAL dans l’écran'%w,pg.evaluate("(()=>{const r=document.getElementById('x2dlg').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&document.getElementById('x2dlg').scrollWidth<=document.getElementById('x2dlg').clientWidth+1})()")); pg.screenshot(path=OUT+'x2hal%d.png'%w); pg.close()
     pg=page(); pg.add_script_tag(content=AXE); v=pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','best-practice']})")['violations']; chk('axe : aucune anomalie',not v,[(x['id'],x['nodes'][0]['target']) for x in v])
     b.close()
 srv.terminate(); print('ECHECS:',[a for a,o in res if not o])
