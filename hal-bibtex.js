@@ -144,7 +144,7 @@
     add("doi", raw(doiN(it.doi)));
     add("url", raw(it.url));
     const kw = opts.tagsAsKeywords ? keywords(it).map((t) => esc(t).replace(/;/g, ",")) : [];
-    add("keywords", kw.join("; ")); if (!kw.length) missing.push("mots-clés");
+    add("keywords", kw.join("; "));      // facultatifs en gestion : leur absence n'est pas signalée
 
     const key = "larequoi_" + String(it.key || Math.random().toString(36).slice(2, 10)).replace(/[^A-Za-z0-9_]/g, "");
     return { entry: `@${type}{${key},\n${f.join(",\n")}\n}`, missing, block };
@@ -163,23 +163,22 @@
   const authorsOf = (it) => (it.creators || []).filter((c) => !c.creatorType || c.creatorType === "author" || c.creatorType === "editor");
   // Ce qu'il vaut mieux corriger dans Zotero avant l'export, notice par notice
   function review(items, opts = {}) {
-    const names = [], place = [], noLang = [], words = [], other = [];
+    const names = [], place = [], noLang = [], other = [];
     items.forEach((it) => {
       const r = toBibtex(it, opts); if (!r) return;
       const bad = authorsOf(it).map((c) => [c, nameDoubt(c)]).filter((x) => x[1]).map(([c, why]) => `${c.lastName}, ${c.firstName || "?"} (${why})`);
       if (bad.length) names.push([it, bad.join(" ; ")]);
       if (r.block.includes("lieu (ville, pays)")) place.push([it, ""]);
       if (!lang(it, "")) noLang.push([it, ""]);
-      if (!keywords(it).length) words.push([it, ""]);
       const rest = r.block.filter((b) => b !== "lieu (ville, pays)" && b !== "langue"); if (rest.length) other.push([it, "manque : " + rest.join(", ")]);
     });
-    return { names, place, lang: noLang, words, other };
+    return { names, place, lang: noLang, other };
   }
     function fixes(items, opts, box) {
     const w = review(items, opts), opened = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.k));
     const part = (k, title) => !w[k].length ? "" : `<details data-k="${k}"${opened.has(k) ? " open" : ""}><summary>${title}\u00a0: ${many(w[k].length, "notice", "notices")}</summary><ul>${w[k].map(([it, why]) => `<li>${link(it)}${why ? `<br><span class="muted">${html(why)}</span>` : ""}</li>`).join("")}</ul></details>`;
     const out = part("names", "Noms d’auteurs à vérifier") + part("place", "Communications sans ville ni pays (obligatoire)") + part("other", "Autre champ obligatoire absent")
-      + part("lang", opts.defaultLang ? `Langue absente, exportée en ${opts.defaultLang === "en" ? "anglais" : "français"}` : "Langue absente (obligatoire)") + part("words", "Sans mots-clés (souvent exigés en SHS)");
+      + part("lang", opts.defaultLang ? `Langue absente, exportée en ${opts.defaultLang === "en" ? "anglais" : "français"}` : "Langue absente (obligatoire)");
     return out ? `<p><b>À corriger de préférence dans Zotero avant l’export</b></p>${out}` : "";
   }
   // X2HAL n'a pas de champ d'affiliation : elle se choisit à l'écran, auteur par auteur

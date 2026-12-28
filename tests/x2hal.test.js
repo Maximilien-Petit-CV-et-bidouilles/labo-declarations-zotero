@@ -13,7 +13,7 @@ test("domaine : shs par défaut, modifiable, signalé s'il est vide", () => {
 });
 test("mots-clés : jamais les classements ni les axes ; « ; » réservé à la séparation", () => {
   const r = toBibtex(art, { tagsAsKeywords: true }); has(r, "keywords = {RSE , achats; absences; odds ratio}"); not(r, "FNEGE"); not(r, "PICMAP");
-  assert.ok(toBibtex({ ...art, tags: ["FNEGE 3"] }, { tagsAsKeywords: true }).missing.includes("mots-clés")); not(toBibtex(art), "keywords");
+  const k = toBibtex({ ...art, tags: ["FNEGE 3"] }, { tagsAsKeywords: true }); not(k, "keywords"); assert.ok(!k.missing.includes("mots-clés")); not(toBibtex(art), "keywords");
 });
 test("réglages du lot : écrits seulement s'ils sont choisis ; comité de lecture pour les articles", () => {
   const r = toBibtex(art, { audience: "international", popular: "no", peer: "yes" }); has(r, "x-audience = {International}"); has(r, "x-popularlevel = {No}"); has(r, "x-peerreviewing = {Yes}");
@@ -37,5 +37,5 @@ test("noms à relire dans Zotero", () => {
   const n = (firstName, lastName) => nameDoubt({ firstName, lastName });
   assert.equal(n("Jean Aït", "Fictif"), "nom mal coupé"); assert.equal(n("Ana Philip De", "Test"), "nom mal coupé"); assert.equal(n("J.-P.", "Fictif"), "prénom abrégé"); assert.equal(n("", "Fictif"), "sans prénom");
   ["Jean", "Élise", "Jo", "Marie-Adèle", "W. Gregory", "Alain"].forEach((f) => assert.equal(n(f, "Fictif"), "", f)); assert.equal(nameDoubt({ name: "Collectif" }), "");
-  const v = review([art, { ...art, language: "", tags: [], creators: [{ firstName: "Z", lastName: "Morel" }] }]); assert.deepEqual([v.names, v.place, v.lang, v.words, v.other].map((l) => l.length), [1, 0, 1, 1, 0]);
+  const v = review([art, { ...art, language: "", tags: [], creators: [{ firstName: "Z", lastName: "Morel" }] }]); assert.deepEqual([v.names, v.place, v.lang, v.other].map((l) => l.length), [1, 0, 1, 0]);
 });
