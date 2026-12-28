@@ -10,7 +10,7 @@ def rec(n,lot,title,by='Marie Durand',**k):
     return {'id':f'1798440000000-{lot}-{n:03d}','at':'2026-12-28T09:00:00.000Z','from':'Import','by':by,'item':it}
 def base(): return [rec(0,'aaaaaaaa','Planifier le potager en temps de crise'),rec(1,'aaaaaaaa','Un titre <img src=x onerror=window.XSS=1> entièrement nouveau'),rec(2,'aaaaaaaa','Une étude inédite sur les vergers municipaux',DOI='10.1000/xyz'),rec(0,'bbbbbbbb','Gouverner la serre collective autrement',by='Alix Fictif')]
 def page(b,w=1280,items=None,init=None,file='admin-attente',mode=None):
-    c=b.new_context(viewport={'width':w,'height':900}); pg=c.new_page(); pg.errs=[]; pg.posts=[]; pg.ext=[]; pg.mode=mode or {}; pg.items=base() if items is None else items; pg.no=[]; pg.on('pageerror',lambda e:pg.errs.append(str(e)))
+    c=b.new_context(viewport={'width':w,'height':900}); pg=c.new_page(); pg.errs=[]; pg.posts=[]; pg.ext=[]; pg.mode=mode or {}; pg.items=base() if items is None else items; pg.no=[]; pg.state={'on':False,'at':'','by':''}; pg.on('pageerror',lambda e:pg.errs.append(str(e)))
     if init: pg.add_init_script(init)
     def route(r):
         u=r.request.url
@@ -19,10 +19,11 @@ def page(b,w=1280,items=None,init=None,file='admin-attente',mode=None):
         if 'functions/admin-attente' in u:
             if pg.mode.get('st'): return r.fulfill(status=pg.mode['st'],json={'message':'Connexion requise ou session expirée : reconnectez-vous.' if pg.mode['st']==401 else 'Le stockage ne répond pas pour le moment : réessayez dans quelques instants.'})
             if 'count=1' in u: return r.fulfill(json={'pending':len(pg.items)})
-            if r.request.method=='GET': return r.fulfill(json={'items':pg.items,'total':len(pg.items),'refused':pg.no})
+            if r.request.method=='GET': return r.fulfill(json={'items':pg.items,'total':len(pg.items),'refused':pg.no,'state':pg.state})
             d=json.loads(r.request.post_data); pg.posts.append(d)
             if d['action']=='accept': return r.fulfill(json={'results':[{'id':x['id'],'ok':False,'error':'Refusée par Zotero : essai'} if pg.mode.get('bad')==x['id'] else {'id':x['id'],'ok':True,'essai':'cccccccc' in x['id']} for x in d['items']]})
             if d['action']=='refuse': return r.fulfill(json={'done':len(d['ids'])})
+            if d['action']=='switch': return r.fulfill(json={'state':{'on':d['on'],'at':'2026-12-28T10:00:00.000Z','by':'admin@labo.fr'}})
             if d['action']=='essai': return r.fulfill(json={'items':[{**rec(i,'cccccccc',t,by='Camille Modèle'),'essai':True,'from':'Essai'} for i,t in enumerate(['Un premier essai inventé de toutes pièces','Un livre factice sur les carottes'])]})
             return r.fulfill(json={'items':[{**x,'id':x['id'][:14]+'dddddddd-000'} for x in base() if x['id'] in d['ids']]})
         if 'functions/public-suivi' in u: return r.fulfill(status=502,json={}) if pg.mode.get('nolib') else r.fulfill(json={'items':[{'key':'ZZZZZZZZ','title':'Planifier le potager en temps de crise','date':'2020-05','itemType':'journalArticle','zoteroUrl':'https://www.zotero.org/users/1/items/ZZZZZZZZ','doi':''}]})
@@ -38,6 +39,7 @@ try:
     t=R('Planifier').inner_text(); chk('doublon signalé, lien, non coché','Doublon' in t and 'Déjà dans Zotero' in t and not R('Planifier').locator('input').is_checked() and R('Planifier').locator('a[href*=ZZZZZZZZ]').count()==1,t); chk('nouvelles cochées',R('vergers').locator('input').is_checked()); chk('demandes affichées','dépôt HAL demandé' in t and 'OCSO' in t,t)
     chk('bouton compté','Accepter 2 notices' in L('Marie Durand').inner_text().replace('\u00a0',' ') or 'ACCEPTER 2 NOTICES' in L('Marie Durand').inner_text().replace('\u00a0',' '),L('Marie Durand').inner_text()); v=ax(pg); chk('axe',v==[],v); pg.screenshot(path=OUT+'att1.png',full_page=True)
     R('Planifier').locator('input').check(); chk('doublon annoncé sur le bouton','1 doublon possible' in pg.text_content('[data-accept]').replace('\u00a0',' ')); R('Planifier').locator('input').uncheck()
+    t=pg.inner_text('#switch-box'); chk('interrupteur arrêté',"Salle d’attente arrêtée" in t and pg.inner_text('#switch')=='Allumer la salle d’attente',t); pg.click('#switch'); pg.wait_for_timeout(200); t=pg.inner_text('#switch-box'); chk('allumé',pg.posts[-1]=={'action':'switch','on':True} and 'Salle d’attente allumée (admin@labo.fr' in t and pg.inner_text('#switch')=='Arrêter la salle d’attente',t); pg.click('#refresh'); pg.wait_for_timeout(200); chk('réglage récent gardé si le stockage tarde','allumée' in pg.inner_text('#switch-title')); v=ax(pg); chk('axe allumé',v==[],v); pg.screenshot(path=OUT+'att-on.png')
     # corriger, puis accepter
     R('vergers').locator('[data-edit]').click(); chk('formulaire et focus',pg.evaluate("document.activeElement.id")=='e-title' and pg.input_value('#e-creators')=='Durand, Marie'); v=ax(pg); chk('axe formulaire',v==[],v); pg.fill('#e-title',''); pg.press('#e-title','Enter'); chk('titre vide refusé','titre est obligatoire' in msg() and pg.locator('.form').count()==1)
     pg.fill('#e-title','Une étude inédite sur les vergers communaux'); pg.fill('#e-creators','Durand, Marie ; Fictif, Alix'); pg.click('[data-save]'); chk('corrigée','Corrigée' in R('communaux').inner_text() and pg.evaluate("document.activeElement.dataset.edit")==rec(2,'aaaaaaaa','')['id'])

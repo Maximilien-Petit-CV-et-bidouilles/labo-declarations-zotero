@@ -146,6 +146,8 @@
     .form .wide { grid-column: 1 / -1; }
     .form input { width: 100%; }
     .banner { border: 1px solid var(--warn-border); background: var(--warn-bg); padding: 12px 16px; margin-bottom: 14px; }
+    .banner button { margin-top: 8px; }
+    .banner.on { border-color: var(--ok-border); background: var(--ok-bg); }
     .empty { padding: 22px 18px; margin-top: 20px; }
     #refused { margin-top: 28px; padding: 14px 18px; }
     #refused summary { cursor: pointer; font-weight: 600; }
@@ -195,7 +197,11 @@
     <div id="gate" class="panel">🔒 Connectez-vous pour voir les envois.</div>
 
     <div id="app" hidden>
-      <p class="banner"><strong>Salle d’attente pas encore branchée.</strong> Les formulaires et la page Import écrivent toujours directement dans Zotero. Pour découvrir cette page, créez un envoi d’essai : il n’est jamais ajouté à Zotero.</p>
+      <div class="banner" id="switch-box">
+        <p><strong id="switch-title">Salle d’attente</strong><span id="switch-text"></span></p>
+        <p class="mini">Seule la page Import est concernée pour l’instant : les formulaires Publication et Conférence écrivent toujours directement dans Zotero. Vos propres imports sont directs quand vous êtes connecté.</p>
+        <button type="button" class="ghost" id="switch" disabled>…</button>
+      </div>
       <div class="actions">
         <button type="button" class="primary" id="refresh">Rafraîchir</button>
         <button type="button" class="ghost" id="essai">Créer un envoi d’essai</button>
@@ -226,7 +232,7 @@
     const API = '/.netlify/functions/admin-attente', many = (n, one, more) => n + '\u00a0' + (n > 1 ? more : one);
     const TYPE = { journalArticle:'Article', book:'Livre', bookSection:'Chapitre', conferencePaper:'Communication' };
     const FIELDS = [['title','Titre'],['creators','Auteurs (Nom, Prénom ; Nom, Prénom)'],['date','Date'],['publicationTitle','Revue'],['bookTitle','Titre de l’ouvrage'],['conferenceName','Colloque'],['volume','Volume'],['issue','Numéro'],['pages','Pages'],['publisher','Éditeur'],['place','Lieu'],['DOI','DOI'],['ISSN','ISSN'],['ISBN','ISBN']];
-    let ITEMS = [], REFUSED = [], TOTAL = 0, LIB = null, BUSY = false, EDITING = '';
+    let ITEMS = [], REFUSED = [], TOTAL = 0, STATE = null, LIB = null, BUSY = false, EDITING = '';
     const GONE = new Set();                    // déjà traitées : le stockage peut mettre une minute à les oublier
     const RECENT = new Map();                  // tout juste créées : il peut mettre une minute à les montrer
     const EDITS = new Map(), CHECKED = new Set(), ERR = new Map(), REASON = new Map(); let TWINS = new Map();
@@ -307,7 +313,14 @@
         <div class="field"><label for="m-${l.lot}">Motif du refus (facultatif)</label><input id="m-${l.lot}" data-reason="${l.lot}" maxlength="120" style="width:100%" value="${escapeHtml(REASON.get(l.lot) || '')}"></div>
         <button type="button" class="ghost" data-refuse="${l.lot}" ${n.length && !BUSY ? '' : 'disabled'}>${n.length ? 'Refuser ' + many(n.length, 'notice', 'notices') : 'Refuser'}</button>`;
     }
+    function renderSwitch(){
+      if (!STATE) return; const by = STATE.at ? ` (${[STATE.by, 'le ' + fmtDate(STATE.at)].filter(Boolean).join(', ')})` : '';
+      $('switch-box').classList.toggle('on', STATE.on); $('switch-title').textContent = STATE.on ? 'Salle d’attente allumée' : 'Salle d’attente arrêtée';
+      $('switch-text').textContent = by + (STATE.on ? '\u00a0: les imports faits sans connexion attendent votre accord.' : '\u00a0: tous les imports sont ajoutés directement à Zotero.');
+      $('switch').textContent = STATE.on ? 'Arrêter la salle d’attente' : 'Allumer la salle d’attente'; $('switch').disabled = BUSY;
+    }
     function render(){
+      renderSwitch();
       const L = AttenteCore.lots(ITEMS);
       $('lots').innerHTML = L.length ? L.map(l => `<section class="lot" aria-labelledby="h-${l.lot}">
         <div class="lot-head"><h2 id="h-${l.lot}">${escapeHtml(l.by || 'Nom inconnu')}</h2><span class="muted">${escapeHtml([l.from, fmtDate(l.at), many(l.items.length, 'notice', 'notices')].filter(Boolean).join(' · '))}</span>${l.essai ? '<span class="tag warn">Essai : jamais ajouté à Zotero</span>' : ''}
@@ -317,14 +330,14 @@
       $('refused').hidden = !REFUSED.length; $('refused-title').textContent = many(REFUSED.length, 'notice refusée', 'notices refusées') + ' depuis 30 jours';
       $('refused-list').innerHTML = REFUSED.map(x => `<li><div><span class="title">${escapeHtml(x.item.title)}</span><p class="mini">${escapeHtml([x.by, 'refusée le ' + fmtDate(x.refusedAt), x.reason].filter(Boolean).join(' · '))}</p></div><button type="button" class="ghost rowbtn" data-restore="${escapeHtml(x.id)}" aria-label="Remettre en attente : ${escapeHtml(x.item.title)}">Remettre en attente</button></li>`).join('');
     }
-    function setBusy(on){ BUSY = on; ['refresh','essai'].forEach(id => { $(id).disabled = on; }); if (on) $('lots').querySelectorAll('button').forEach(b => { b.disabled = true; }); }
+    function setBusy(on){ BUSY = on; ['refresh','essai','switch'].forEach(id => { $(id).disabled = on; }); if (on) $('lots').querySelectorAll('button').forEach(b => { b.disabled = true; }); }
     async function library(){ try { const r = await fetch('/.netlify/functions/public-suivi'); if (!r.ok) throw new Error('suivi ' + r.status); const d = await r.json(); return Array.isArray(d.items) ? d.items : null; } catch (e) { console.error(e); return null; } }
     async function load(){
       if (BUSY) return; setBusy(true); setMsg(''); $('info').textContent = 'Lecture des envois…';
       try {
         const [d, lib] = await Promise.all([api(API), library()]), had = new Set(ITEMS.map(x => x.id));
         const seen = new Set((d.items || []).map(x => x.id)), late = [...RECENT.values()].filter(x => !seen.has(x.id) && Date.now() - x.since < 90000);
-        ITEMS = (d.items || []).concat(late).filter(x => !GONE.has(x.id)); TOTAL = Math.max(ITEMS.length, (d.total || 0) - (d.items || []).filter(x => GONE.has(x.id)).length); REFUSED = (d.refused || []).filter(x => !GONE.has('r' + x.id)); LIB = lib;
+        ITEMS = (d.items || []).concat(late).filter(x => !GONE.has(x.id)); TOTAL = Math.max(ITEMS.length, (d.total || 0) - (d.items || []).filter(x => GONE.has(x.id)).length); REFUSED = (d.refused || []).filter(x => !GONE.has('r' + x.id)); LIB = lib; if (d.state && !(STATE && STATE.at > (d.state.at || ''))) STATE = d.state;      // un réglage tout juste changé peut mettre une minute à être relu
         judge(ITEMS.map(x => x.id).filter(id => !had.has(id)));
       } catch (e) { problem(e); }
       finally { setBusy(false); render(); }
@@ -394,6 +407,12 @@
     $('refused-list').addEventListener('click', (e) => {
       const b = e.target.closest('[data-restore]'); if (!b) return; const id = b.dataset.restore;
       simple({ action:'restore', ids:[id] }, 'Notice remise en attente.', () => { GONE.add('r' + id); REFUSED = REFUSED.filter(x => x.id !== id); });
+    });
+    $('switch').addEventListener('click', async () => {
+      if (BUSY || !STATE) return; setBusy(true); const on = !STATE.on;
+      try { STATE = (await api(API, { action:'switch', on })).state; setMsg(on ? 'Salle d’attente allumée. Comptez une minute pour qu’elle s’applique partout.' : `Salle d’attente arrêtée : les imports vont directement dans Zotero, d’ici une minute.${ITEMS.length ? ' Les notices déjà en attente restent à valider.' : ''}`, 'ok'); }
+      catch (e) { problem(e); }
+      finally { setBusy(false); render(); $('switch').focus(); }
     });
     $('refresh').addEventListener('click', () => load());
     $('essai').addEventListener('click', () => simple({ action:'essai' }, 'Envoi d’essai créé.'));

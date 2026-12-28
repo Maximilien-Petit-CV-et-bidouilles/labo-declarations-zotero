@@ -479,7 +479,7 @@
     });
     const seen = new Map();
     rows.forEach((x) => {
-      if (x.imported) { x.status = 'dup'; x.selected = false; x.detail = 'Importée à l’instant.'; return; }      // jamais renvoyée, même après une relecture
+      if (x.imported) { x.status = 'dup'; x.selected = false; x.detail = x.waiting ? 'Envoyée au laboratoire pour validation.' : 'Importée à l’instant.'; return; }      // jamais renvoyée, même après une relecture
       if (!x.ok) { x.status = 'err'; x.detail = x.reason; return; }
       const it = x.item, ck = it._check;
       if (ck.fatal.length || ck.blocked.length) {
@@ -566,7 +566,7 @@
     $('cv-review').hidden = !c.read || searching; $('cv-review').textContent = c.read > 1 ? `Relire les ${c.read} lignes une par une` : 'Relire la ligne restante'; if (c.read) say('read-status', '');
     const n = rows.filter((x) => x.selected).length;
     $('go').disabled = busy || !n;
-    $('go').textContent = n ? `Importer ${n} notice${n > 1 ? 's' : ''}` : 'Importer';
+    const verb = LabSession.waits() ? 'Envoyer' : 'Importer'; $('go').textContent = n ? `${verb} ${n} notice${n > 1 ? 's' : ''}` : verb; $('h-go').textContent = LabSession.waits() ? 'Envoyer au laboratoire' : 'Importer dans Zotero';
     $('go-hint').textContent = searching ? 'Vous pourrez importer à la fin de la recherche. En attendant, répondez aux réglages du lot.' : n ? '' : 'Cochez au moins une notice.';
     renderMore(); renderBilan();
   }
@@ -613,7 +613,7 @@
     const l = rows.filter((x) => x.item && !x.twin && x.status !== 'skip'), n = (f) => l.filter(f).length, read = n((x) => x.status === 'read'), wait = n((x) => !x.imported && x.status !== 'dup'), gone = absent();
     const unread = n((x) => x.status === 'read' && inHal(x) === 'no'), mute = n((x) => inHal(x) === '');
     const word = (k, one, more) => [k, k > 1 ? more : one];
-    $('bilan').innerHTML = [word(l.length, 'publication dans ce CV', 'publications dans ce CV'), [n((x) => !x.imported && x.status === 'dup'), 'déjà dans Zotero'], word(n((x) => x.imported), 'ajoutée à l’instant', 'ajoutées à l’instant'), [wait, (wait > 1 ? 'pas encore importées' : 'pas encore importée') + (read ? `, dont ${read} à relire` : '')],
+    $('bilan').innerHTML = [word(l.length, 'publication dans ce CV', 'publications dans ce CV'), [n((x) => !x.imported && x.status === 'dup'), 'déjà dans Zotero'], word(n((x) => x.imported && !x.waiting), 'ajoutée à l’instant', 'ajoutées à l’instant'), ...(n((x) => x.waiting) ? [word(n((x) => x.waiting), 'envoyée pour validation', 'envoyées pour validation')] : []), [wait, (wait > 1 ? 'pas encore importées' : 'pas encore importée') + (read ? `, dont ${read} à relire` : '')],
       [gone.length, (gone.length > 1 ? 'semblent absentes de HAL' : 'semble absente de HAL') + (unread ? `, et ${many(unread, 'autre', 'autres')} à relire d’abord` : '') + (mute ? ` ; HAL n’a pas répondu pour ${mute}` : '')]].map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('');
     $('bilan-list').innerHTML = gone.map((x) => `<li>${esc(x.item.title)}${x.item.date ? ' (' + esc(String(x.item.date).slice(0, 4)) + ')' : ''}</li>`).join('');
     $('bilan-hal').hidden = !gone.length; $('bilan-dl').textContent = `Télécharger pour X2HAL (${gone.length})`;
@@ -657,12 +657,15 @@
   $('bilan-dl').addEventListener('click', () => { const l = absent(); if (l.length) HalBib.save(l.map(forHal), 'cv-' + new Date().toISOString().slice(0, 10), { defaultLang: 'fr' }); });
 
   // ───────────── import ─────────────
-  async function post(items, token) {
+  // session : la connexion d'administrateur a expiré ou n'est pas acceptée ; c'est à la personne de choisir la suite
+  async function post(items, token, lot, start) {
     for (let a = 0; a < 2; a++) {
+      let auth; try { auth = await LabSession.headers(); } catch (e) { console.error(e); return { ok: false, session: true, message: 'Votre connexion a expiré.' }; }
       try {
-        const r = await fetch('/.netlify/functions/zotero-import-items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, token, hp: '' }) });
+        const r = await fetch('/.netlify/functions/zotero-import-items', { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ items, token, lot, start, hp: '' }) });
         const body = await r.text();
         if (r.ok) return { ok: true, data: JSON.parse(body) };
+        if (auth.Authorization && (r.status === 401 || (r.status === 403 && body[0] === '{'))) { let m = ''; try { m = JSON.parse(body).message; } catch (_) { /* message par défaut */ } return { ok: false, session: true, message: r.status === 401 ? 'Votre connexion a expiré.' : m || 'Votre compte n’est pas autorisé.' }; }
         return { ok: false, status: r.status, message: body.length < 400 ? body : 'Erreur ' + r.status };
       } catch (_) { if (a === 0) await sleep(1500); } // coupure réseau : on renvoie le même jeton, Zotero ne recrée rien
     }
@@ -676,11 +679,18 @@
     window.addEventListener('beforeunload', guard);
     $('bar').hidden = false; $('bar').max = list.length; $('bar').value = 0;
     const payloads = list.map((x) => P.toPayload(x.item, settings));
-    let done = 0;
+    let done = 0; const lot = Date.now() + '-' + randomToken().slice(0, 8);
     for (let i = 0; i < list.length; i += CHUNK) {
       const part = list.slice(i, i + CHUNK);
       say('go-status', `Import en cours… ${Math.min(i + CHUNK, list.length)}/${list.length}`);
-      const res = await post(payloads.slice(i, i + CHUNK), randomToken());
+      const token = randomToken(); let res = await post(payloads.slice(i, i + CHUNK), token, lot, i), stop = false;
+      while (res.session && !stop) {
+        say('go-status', '');
+        const left = list.length - i, choice = await LabSession.problem({ box: $('session-ask'), message: `${res.message} ${i ? `${many(i, 'notice est déjà traitée', 'notices sont déjà traitées')}, ` : ''}${left > 1 ? `${left} notices attendent` : '1 notice attend'} votre choix. Rien n’est perdu.` });
+        if (choice === 'stop') { stop = true; break; }
+        say('go-status', 'Import en cours…'); res = await post(payloads.slice(i, i + CHUNK), token, lot, i);
+      }
+      if (stop) { list.slice(i).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : envoi arrêté.', retry: true }; }); break; }
       if (res.ok) part.forEach((x, k) => { x.result = res.data.results[k] || { ok: false, error: 'Pas de réponse pour cette notice.' }; });
       else part.forEach((x) => { x.result = { ok: false, error: res.status === 409 ? res.message : 'Paquet non envoyé : ' + res.message, retry: res.status !== 409 }; });
       done += part.length; $('bar').value = done;
@@ -707,18 +717,19 @@
   function renderReport(list) {
     lastList = list;
     const okN = list.filter((x) => x.result && x.result.ok).length, ko = list.filter((x) => !(x.result && x.result.ok));
-    $('rep-chips').innerHTML = `<span class="chip ok">Créées <b>${okN}</b></span><span class="chip bad">Échecs <b>${ko.length}</b></span><span class="chip">Non envoyées (non cochées) <b>${rows.length - list.length}</b></span>`;
+    const sentN = list.filter((x) => x.result && x.result.ok && x.result.waiting).length;
+    $('rep-chips').innerHTML = `${okN - sentN || !sentN ? `<span class="chip ok">Créées <b>${okN - sentN}</b></span>` : ''}${sentN ? `<span class="chip ok">Envoyées pour validation <b>${sentN}</b></span>` : ''}<span class="chip bad">Échecs <b>${ko.length}</b></span><span class="chip">Non envoyées (non cochées) <b>${rows.length - list.length}</b></span>`;
     $('rep-rows').innerHTML = list.map((x) => {
       const r = x.result || { ok: false, error: 'Non traitée.' };
       const link = r.ok && /^https:\/\//.test(r.url || '') ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">Voir dans Zotero</a>` : '';
-      return `<tr><td><span class="badge ${r.ok ? 'ok' : 'err'}">${r.ok ? 'Créée' : 'Échec'}</span></td><td><div class="t-title">${esc(x.item.title)}</div><div class="t-sub">${esc(TYPE_LABEL[x.item.pubType])} · ${esc(x.src)}</div></td><td class="t-detail">${esc(r.ok ? (r.unchanged ? 'Identique à une notice existante.' : '') : r.error)}${link}</td></tr>`;
+      return `<tr><td><span class="badge ${r.ok ? 'ok' : 'err'}">${r.ok ? (r.waiting ? 'Envoyée' : 'Créée') : 'Échec'}</span></td><td><div class="t-title">${esc(x.item.title)}</div><div class="t-sub">${esc(TYPE_LABEL[x.item.pubType])} · ${esc(x.src)}</div></td><td class="t-detail">${esc(r.ok ? (r.waiting ? 'Le laboratoire la relira avant de l’ajouter à Zotero.' : r.unchanged ? 'Identique à une notice existante.' : '') : r.error)}${link}</td></tr>`;
     }).join('');
     $('rep-retry').hidden = !ko.some((x) => x.result && x.result.retry !== false);
     $('card-report').hidden = false;
-    say('go-status', okN ? `${okN} notice(s) créée(s) dans Zotero.` + (ko.length ? ` ${ko.length} échec(s) : voir le rapport.` : '') : 'Aucune notice créée : voir le rapport.', ko.length ? 'err' : 'ok');
+    say('go-status', okN ? [okN - sentN && `${okN - sentN} notice(s) créée(s) dans Zotero.`, sentN && `${many(sentN, 'notice envoyée', 'notices envoyées')} au laboratoire pour validation.`].filter(Boolean).join(' ') + (ko.length ? ` ${ko.length} échec(s) : voir le rapport.` : '') : 'Aucune notice envoyée : voir le rapport.', ko.length ? 'err' : 'ok');
     $('card-report').scrollIntoView({ behavior: 'smooth', block: 'start' });
     // les notices créées ne doivent pas être renvoyées par erreur
-    list.forEach((x) => { if (x.result && x.result.ok) { x.imported = true; x.selected = false; x.status = 'dup'; x.detail = 'Importée à l’instant.'; x.dupLink = x.result.url || ''; } });
+    list.forEach((x) => { if (x.result && x.result.ok) { x.imported = true; x.selected = false; x.waiting = !!x.result.waiting; x.status = 'dup'; x.detail = x.waiting ? 'Envoyée au laboratoire pour validation.' : 'Importée à l’instant.'; x.dupLink = x.result.url || ''; } });
     renderPreview(); saveDraft();
   }
   $('rep-retry').addEventListener('click', async () => {
@@ -732,7 +743,7 @@
   $('rep-dl').addEventListener('click', () => {
     const q = (c) => { let t = String(c == null ? '' : c).replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t]/.test(t.trimStart())) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };   // neutralise les formules Excel
     const lines = [['resultat', 'type', 'titre', 'source', 'lien_zotero', 'detail'].map(q).join(';')];
-    lastList.forEach((x) => { const r = x.result || { ok: false, error: 'Non traitée.' }; lines.push([r.ok ? 'creee' : 'echec', TYPE_LABEL[x.item.pubType], x.item.title, x.src, r.url || '', r.ok ? '' : r.error].map(q).join(';')); });
+    lastList.forEach((x) => { const r = x.result || { ok: false, error: 'Non traitée.' }; lines.push([r.ok ? (r.waiting ? 'envoyee' : 'creee') : 'echec', TYPE_LABEL[x.item.pubType], x.item.title, x.src, r.url || '', r.ok ? '' : r.error].map(q).join(';')); });
     download('rapport-import-' + new Date().toISOString().slice(0, 10) + '.csv', '\uFEFF' + lines.join('\r\n') + '\r\n');
   });
 
@@ -741,6 +752,8 @@
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = name;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
+
+  LabSession.onchange = () => { if (rows.length) updateCounts(); };
 
   // ───────────── entrées ─────────────
   // lecture d'un fichier : UTF-8 si valide, sinon Windows-1252 (export Excel français) ; l'utilisateur est prévenu

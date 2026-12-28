@@ -1,7 +1,10 @@
 // netlify/functions/zotero-import-items.js
 // Import par lot : reçoit jusqu'à 20 notices (déjà vérifiées par la page d'import) et les crée dans Zotero.
 //   POST { items: [ {pubType,title,authors,date,...,extra} ], token: <32 hex>, hp: "" }
-//   → 200 { results: [ {ok:true,key,url} | {ok:false,error} ... ], created, failed }
+//   → 200 { results: [ {ok:true,key,url} | {ok:true,waiting:true} | {ok:false,error} ... ], created, waiting, failed }
+//   lot, start (facultatifs) : même import, rang de la première notice (voir lib/attente.js)
+//
+// Administrateur connecté : ajout direct. Sans connexion : salle d'attente si elle est allumée, ajout direct sinon.
 //
 // Page ouverte sans connexion (choix du laboratoire) : mêmes garde-fous que la déclaration
 // (origine du site, plafond par IP, champ piège, validation stricte) + plafond de notices par envoi
@@ -9,13 +12,14 @@
 const { buildItem } = require("./lib/zotero-item");
 const { spend } = require("./lib/budget");
 const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
+const attente = require("./lib/attente");
 
 const MAX_ITEMS = 20;
 const MAX_BODY = 400 * 1024;
 const MAX_PER_HOUR = 600; // disjoncteur global : au plus 600 notices importées par heure, toutes adresses confondues
 const tooMany = limiter(10 * 60 * 1000, 60); // 60 envois de 20 notices au plus par 10 min et par IP (un fichier de 500 notices = 25 envois)
 
-exports.handler = async (event) => {
+exports.handler = async (event, context) => {
   try {
     if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
     if (!sameSite(event, true)) return text(403, "Requête refusée (origine inconnue).");
@@ -33,6 +37,8 @@ exports.handler = async (event) => {
     if (!list.length) return text(400, "Aucune notice à importer.");
     if (list.length > MAX_ITEMS) return text(400, `Trop de notices dans un envoi (${MAX_ITEMS} au plus).`);
 
+    const way = await attente.gate(event, context); if (way.error) return way.error;
+
     // validation locale : seules les notices valides partent chez Zotero
     const results = new Array(list.length);
     const toSend = [], map = [];
@@ -44,6 +50,12 @@ exports.handler = async (event) => {
 
     if (toSend.length) {
       if (!(await spend(event, "import", toSend.length, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel d'imports en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
+      if (way.wait) {
+        try { await attente.put(event, { from: "Import", lot: p.lot, start: p.start }, toSend); }
+        catch (e) { console.error("attente :", e && e.message ? e.message : e); return text(503, "Vos notices n’ont pas pu être enregistrées pour le moment. Réessayez dans un instant."); }
+        map.forEach((i) => { results[i] = { ok: true, waiting: true }; });
+        return json(200, { results, created: 0, waiting: toSend.length, failed: results.length - toSend.length });
+      }
       const token = /^[0-9a-f]{32}$/.test(String(p.token || "")) ? p.token : require("crypto").randomBytes(16).toString("hex");
       const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
         method: "POST",

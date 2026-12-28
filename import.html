@@ -580,6 +580,9 @@
     .cv-skipped { margin: 12px 0; font-size: .85rem; } .cv-skipped ul { margin: 6px 0 6px 18px; } .cv-skipped li { margin-bottom: 4px; overflow-wrap: anywhere; }
     .cv-skipped summary { cursor: pointer; font-weight: 600; }
     .cv-draft { border: 1px solid var(--rule-dark); background: #faf9f7; padding: 14px 16px; margin-bottom: 18px; } .cv-draft .row { margin-top: 10px; }
+    .session-bar { border: 1px solid var(--rule); border-left: 4px solid var(--accent); background: #fff; padding: 12px 16px; margin: 0 0 18px; }
+    .session-bar.is-in { border-left-color: var(--ok); }
+    .session-ask { border: 1px solid var(--accent); padding: 14px 16px; margin-top: 14px; }
     #card-load.is-drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
     .cv-search { margin-top: 12px; font-size: .9rem; } .cv-search progress { width: 100%; margin: 8px 0; } .cv-search.is-done progress, .cv-search.is-done button { display: none; }
     .cv-more { border-top: 1px solid var(--rule); margin-top: 18px; padding-top: 14px; font-size: .88rem; } .cv-more button { margin-top: 10px; }
@@ -647,6 +650,7 @@
       <h1>Importer des <em>publications</em></h1>
       <p class="page-desc">Collez la liste de publications de votre CV, ou chargez votre CV Word, un fichier CSV ou BibTeX. Vérifiez l’aperçu (les doublons sont signalés), puis créez les notices dans la base Zotero du laboratoire. Rien n’est écrit avant votre confirmation. En cas de problème : <a href="mailto:maximilien.petit@uvsq.fr">maximilien.petit@uvsq.fr</a></p>
       <div class="page-rule"></div>
+      <div id="session-bar" class="session-bar" role="status" hidden></div>
     </div>
 
     <!-- 1. CHARGER -->
@@ -759,6 +763,7 @@
           <span class="hint" id="go-hint"></span>
         </div>
         <progress id="bar" value="0" max="1" hidden aria-label="Progression de l’import"></progress>
+        <div id="session-ask" class="session-ask" role="group" aria-label="Connexion à vérifier" hidden></div>
         <p id="go-status" class="status" role="status" aria-live="polite"></p>
         <div id="cv-more" class="cv-more" hidden>
           <p id="cv-more-text"></p>
@@ -831,6 +836,7 @@
   <script src="/assets/cv-parse.js"></script>
   <script src="/assets/docx-read.js"></script>
   <script src="/assets/pdf-read.js"></script>
+  <script src="/assets/session.js"></script>
   <script src="/assets/import.js"></script>
 
   <script src="/assets/site.js" defer></script>

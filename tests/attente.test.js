@@ -15,7 +15,7 @@ const A = require(F("lib/attente.js")), { buildItem } = require(F("lib/zotero-it
 let posts, answer; const tokens = new Set();
 const reset = () => { S.attente = {}; S.journal = {}; stale = null; posts = []; answer = null; tokens.clear(); };
 global.fetch = async (url, o) => {
-  const t = o.headers["Zotero-Write-Token"], res = (st, d) => ({ ok: st < 400, status: st, json: async () => d });
+  const t = o.headers["Zotero-Write-Token"], res = (st, d) => ({ ok: st < 400, status: st, json: async () => d, text: async () => JSON.stringify(d) });
   if (answer) return answer(res);
   if (tokens.has(t)) return res(412, {}); tokens.add(t); const [item] = JSON.parse(o.body); posts.push(item); return res(200, { successful: { 0: { key: "KEY" + String(posts.length).padStart(5, "0") } }, failed: {} });
 };
@@ -79,4 +79,41 @@ test("doublons : dans Zotero et entre notices en attente", () => {
   const r = C.find(l, lib); assert.deepEqual([...r].map(([k, v]) => [k, v.sure, v.z.id]), [["a", true, "z:1"], ["b", true, "z:2"], ["d", false, "z:1"]]);
   assert.equal(C.find([l[0]], [l[0]]).size, 0); assert.equal(C.find(l, l).get("a").z.id, "d");
   assert.deepEqual(C.readPeople("Durand, Marie ; de la Tour, Jean ; Collectif"), [{ lastName: "Durand", firstName: "Marie" }, { lastName: "de la Tour", firstName: "Jean" }, { lastName: "Collectif", firstName: "" }]);
+});
+
+// ── Étape 2 : la page Import ──
+const raw = (title) => ({ pubType: "journalArticle", title, authors: [{ firstName: "Marie", lastName: "Durand" }], date: "2020", publication: "Revue A", extra: "Declarant: Marie Durand\nImport: CV 2026-12-28" });
+async function importer(body, o = {}) {
+  const r = await require(F("zotero-import-items.js")).handler({ httpMethod: "POST", headers: { host: "x.fr", origin: "https://x.fr", ...(o.email ? { authorization: "Bearer t" } : {}), "x-nf-client-connection-ip": "4.4.4." + ip++ }, body: JSON.stringify({ token: "a".repeat(31) + (ip % 10), hp: "", ...body }) }, o.email ? { clientContext: { user: o.email === "expiré" ? null : { email: o.email } } } : {});
+  let d; try { d = JSON.parse(r.body); } catch (_) { d = r.body; } return { st: r.statusCode, d };
+}
+const etat = async () => { const r = await require(F("attente-etat.js")).handler({ httpMethod: "GET", headers: { "x-nf-client-connection-ip": "5.5.5." + ip++ } }); return JSON.parse(r.body); };
+const allume = (on) => call("POST", { action: "switch", on });
+
+test("interrupteur : arrêté au départ, trace dans le journal, illisible = on met en attente", async () => {
+  reset(); assert.deepEqual(await etat(), { on: false }); assert.equal((await allume("oui")).st, 400); const s = (await allume(true)).d.state; assert.equal(s.on, true); assert.equal(s.by, "a@b.fr"); assert.deepEqual(await etat(), { on: true }); assert.equal((await call("GET")).d.state.on, true); assert.equal((await call("GET")).d.items.length, 0);
+  assert.match(journal()[0].detail, /allumée/); await allume(false); assert.deepEqual(await etat(), { on: false });
+  S.attente.etat = "{illisible"; assert.deepEqual(await etat(), { on: true }); assert.equal((await call("POST", { action: "switch", on: true }, { out: true })).st, 401);
+});
+
+test("import : direct si la salle est arrêtée, en attente si elle est allumée, direct pour un administrateur", async () => {
+  reset(); let r = await importer({ items: [raw("Salle arrêtée, ajout direct")] }); assert.equal(posts.length, 1); assert.equal(r.d.created, 1);
+  await allume(true); r = await importer({ items: [raw("Salle allumée, en attente"), { pubType: "journalArticle", title: "" }] }); assert.equal(posts.length, 1); assert.deepEqual([r.st, r.d.created, r.d.waiting, r.d.failed], [200, 0, 1, 1]); assert.deepEqual(r.d.results[0], { ok: true, waiting: true }); assert.equal(r.d.results[1].ok, false);
+  const l = (await call("GET")).d.items; assert.deepEqual(l.map((x) => [x.by, x.from, x.item.title]), [["Marie Durand", "Import", "Salle allumée, en attente"]]);
+  r = await importer({ items: [raw("Administrateur, ajout direct")] }, { email: "a@b.fr" }); assert.equal(posts.length, 2); assert.match(r.d.results[0].url, /zotero\.org/); assert.equal(await A.count(null), 1);
+});
+
+test("import : une connexion refusée n'est jamais remplacée en silence par un autre chemin", async () => {
+  for (const on of [true, false]) {
+    reset(); await allume(on); const env = process.env.URL; delete process.env.URL;
+    assert.equal((await importer({ items: [raw("Session expirée")] }, { email: "expiré" })).st, 401); assert.equal((await importer({ items: [raw("Compte non autorisé")] }, { email: "autre@b.fr" })).st, 403); if (env) process.env.URL = env;
+    assert.equal(posts.length, 0); assert.equal(await A.count(null), 0);
+  }
+});
+
+test("import en plusieurs paquets : un seul envoi ; un paquet renvoyé ne crée pas de doublon ; repère inventé ignoré", async () => {
+  reset(); await allume(true); const lot = Date.now() + "-0a1b2c3d", C = require("../assets/attente-core.js");
+  await importer({ lot, start: 0, items: [raw("Titre un exemplaire"), raw("Titre deux exemplaire")] }); await importer({ lot, start: 20, items: [raw("Titre trois exemplaire")] }); await importer({ lot, start: 20, items: [raw("Titre trois exemplaire")] });
+  const l = (await call("GET")).d.items; assert.equal(l.length, 3); assert.equal(C.lots(l).length, 1); assert.equal(l[2].id, lot + "-020");
+  for (const x of [{ lot: "../etat" }, { lot: "1000000000000-0a1b2c3d" }, { lot, start: -5 }, { lot, start: 5000 }]) await importer({ ...x, items: [raw("Titre quatre")] }); const all = (await A.list(null)).items; assert.ok(all.every((x) => A.ID_RE.test(x.id))); assert.equal(all.length, 7);
 });

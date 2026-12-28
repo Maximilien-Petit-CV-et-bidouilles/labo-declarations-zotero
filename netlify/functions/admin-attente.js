@@ -1,10 +1,11 @@
 // netlify/functions/admin-attente.js
 // « Envois à valider » : notices de la salle d'attente (lib/attente.js). Réservé aux administrateurs.
 //   GET ?count=1  → { pending }
-//   GET           → { items:[{ id, at, from, by, essai, item }], total, refused:[{ …, refusedAt, refusedBy, reason }] }
+//   GET           → { state:{ on, at, by }, items:[{ id, at, from, by, essai, item }], total, refused:[{ …, refusedAt, refusedBy, reason }] }
 //   POST { action:"accept", items:[{ id, edit }] }     (10 au plus)  → { results:[{ id, ok, url | error }] }   ajoute à Zotero
 //   POST { action:"refuse", ids:[…], reason }          (50 au plus)  → { done }      gardées 30 jours
 //   POST { action:"restore", ids:[…] }                 (50 au plus)  → { items }     remet en attente une notice refusée
+//   POST { action:"switch", on:true|false }                         → { state }     allume ou arrête la salle d'attente
 //   POST { action:"essai" }                                          → { items }     faux envoi, jamais écrit dans Zotero
 const { json, limiter, sameSite, zoteroUrl } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
@@ -63,10 +64,14 @@ exports.handler = async (event, context) => {
     const auth = await requireUser(event, context); if (auth.error) return auth.error;
     if (method === "POST" && !sameSite(event, true)) return json(403, { error: "origine_refusee", message: "Requête refusée (origine inconnue)." });
     if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
-    if (method === "GET") return json(200, (event.queryStringParameters || {}).count ? { pending: await A.count(event) } : await A.list(event));
+    if (method === "GET") return json(200, (event.queryStringParameters || {}).count ? { pending: await A.count(event) } : await Promise.all([A.list(event), A.state(event)]).then(([l, state]) => ({ ...l, state })));
 
     let b; try { b = JSON.parse(event.body || "{}"); } catch (_) { b = null; }
     if (b && b.action === "essai") return json(200, { items: await A.put(event, { from: "Essai", by: "Camille Modèle", essai: true }, ESSAI.map((p) => buildItem(p).item)) });
+    if (b && b.action === "switch") {
+      if (typeof b.on !== "boolean") return bad("Demande invalide.");
+      const state = await A.setState(event, b.on, auth.email); await journal.record(event, auth, { action: "attente", target: "", label: "Salle d’attente", detail: b.on ? "allumée" : "arrêtée" }); return json(200, { state });
+    }
     const list = b && (b.action === "accept" ? b.items : ["refuse", "restore"].includes(b.action) ? (Array.isArray(b.ids) ? b.ids : []).map((id) => ({ id })) : null);
     if (!Array.isArray(list) || !list.length || list.length > (b.action === "accept" ? 10 : 50) || !list.every((x) => x && A.ID_RE.test(String(x.id))) || new Set(list.map((x) => x.id)).size !== list.length) return bad("Demande invalide.");
     if (b.action === "accept") return await accept(event, auth, list);

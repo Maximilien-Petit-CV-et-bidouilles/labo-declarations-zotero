@@ -7,6 +7,7 @@
 const crypto = require("crypto");
 const { openStore } = require("./blobstore");
 const { s, impossibleDate } = require("./zotero-item");
+const { bearer, requireUser } = require("./auth");
 
 const ID = "\\d{13}-[0-9a-f]{8}-\\d{3}", ID_RE = new RegExp(`^${ID}$`), DONE_RE = new RegExp(`^[ra]/(\\d{13})-(${ID})$`);
 const DAYS = 30, MAX_READ = 200;
@@ -14,11 +15,28 @@ const open = (event) => openStore(event, "attente");
 const keysOf = async (st) => ((await st.list()).blobs || []).map((b) => b.key);
 const readAll = async (st, keys) => { const out = []; for (let i = 0; i < keys.length; i += 50) out.push(...await Promise.all(keys.slice(i, i + 50).map((k) => st.get(k, { type: "json" }).catch(() => null)))); return out; };
 
+// Interrupteur (clé « etat ») → { on, at, by }. Jamais allumé : arrêté. Illisible : on met en attente, jamais d'écriture dans Zotero par erreur.
+async function state(event) {
+  try { const v = await open(event).get("etat", { type: "json" }); return { on: !!(v && v.on), at: (v && v.at) || "", by: (v && v.by) || "" }; }
+  catch (e) { console.error("attente (interrupteur illisible) :", e && e.message ? e.message : e); return { on: true, at: "", by: "" }; }
+}
+const setState = (event, on, who) => { const v = { on: !!on, at: new Date().toISOString(), by: s(who, 120) }; return open(event).setJSON("etat", v).then(() => v); };
+
+// Où va un envoi venu d'une page du site ? → { direct:true } | { wait:true } | { error: réponse à renvoyer }
+// Un jeton de connexion présent mais refusé donne une erreur, jamais une mise en attente silencieuse : la page demande alors quoi faire.
+async function gate(event, context) {
+  if (bearer(event)) { const auth = await requireUser(event, context); return auth.error ? { error: auth.error } : { direct: true, auth }; }
+  return (await state(event)).on ? { wait: true } : { direct: true };
+}
+const declarant = (item) => ((String(item.extra || "").match(/^Declarant: (.+)$/m) || [])[1] || "").trim();
+
+// info.lot (« <heure>-<8 hexa> ») et info.start viennent de la page : un paquet renvoyé après une coupure réécrit les mêmes enregistrements, sans doublon
 // items : notices déjà construites par buildItem (lib/zotero-item.js) → enregistrements, avec leur identifiant
 async function put(event, info, items) {
-  const st = open(event), at = new Date(), lot = crypto.randomBytes(4).toString("hex");
-  const rec = { at: at.toISOString(), from: s(info.from, 40), by: s(info.by, 120), ...(info.essai ? { essai: true } : {}) };
-  return Promise.all(items.map(async (item, i) => { const id = `${at.getTime()}-${lot}-${String(i).padStart(3, "0")}`; await st.setJSON("p/" + id, { ...rec, item }); return { id, ...rec, item }; }));
+  const st = open(event), at = new Date(), given = /^(\d{13})-([0-9a-f]{8})$/.exec(String(info.lot || "")), ok = given && Math.abs(+given[1] - at) < 864e5 && Number.isInteger(info.start) && info.start >= 0 && info.start + items.length <= 1000;
+  const lot = ok ? given[0] : `${at.getTime()}-${crypto.randomBytes(4).toString("hex")}`, start = ok ? info.start : 0;
+  const rec = { at: at.toISOString(), from: s(info.from, 40), by: s(info.by || declarant(items[0] || {}), 120), ...(info.essai ? { essai: true } : {}) };
+  return Promise.all(items.map(async (item, i) => { const id = `${lot}-${String(start + i).padStart(3, "0")}`; await st.setJSON("p/" + id, { ...rec, item }); return { id, ...rec, item }; }));
 }
 
 // Une suppression peut mettre une minute à être visible : ce qui est déjà refusé ou accepté est écarté de la liste
@@ -80,4 +98,4 @@ function edit(item, change) {
 // même notice, même jeton : Zotero refuse de la créer deux fois
 const token = (id) => crypto.createHash("sha256").update("attente:" + id).digest("hex").slice(0, 32);
 
-module.exports = { ID_RE, DAYS, put, count, list, take, accepted, refuse, restore, purge, edit, token };
+module.exports = { ID_RE, DAYS, state, setState, gate, put, count, list, take, accepted, refuse, restore, purge, edit, token };

@@ -24,7 +24,7 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 
 | Page | Suites |
 |---|---|
-| Import | `import_cv`, `import_cv_suite` (recherche en parallèle, colloques, « Mal lue ? », comparaison avec Zotero), `import_word`, `import_pdf`, `import_encodage` |
+| Import | `import_cv`, `import_cv_suite` (recherche en parallèle, colloques, « Mal lue ? », comparaison avec Zotero), `import_word`, `import_pdf`, `import_encodage`, `import_attente` (salle d’attente, connexion expirée) |
 | Corrections proposées | `corrections_proposees` |
 | Suivi | `suivi_*`, `revues_mirabel` |
 | Thèses | `theses` |

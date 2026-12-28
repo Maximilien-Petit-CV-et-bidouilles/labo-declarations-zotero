@@ -45,7 +45,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
 | `admin-chercheurs.html` | Gestion de la liste des chercheurs | connexion |
 | `admin-corrections.html` | Corrections proposées : compléter ISSN, langue, DOI, volume, numéro, pages, prénoms abrégés, et les communications (lieu, réponses HAL), avec validation et annulation | connexion |
-| `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser. Pas encore branchée aux formulaires ni à l’import | connexion |
+| `admin-attente.html` | Envois à valider (salle d’attente) : accepter, corriger, refuser, et interrupteur. Branchée à la page Import, pas encore aux formulaires | connexion |
 | `admin-journal.html` | Journal des actions du back-office, export CSV | connexion |
 | `mentions-legales.html`, `confidentialite.html`, `accessibilite.html` | Pages légales ; la page Confidentialité reste à faire valider par le DPO | libre |
 | `auth.html`, `404.html` | Activation d'un compte invité (Netlify Identity), page d'erreur | libre |
@@ -89,7 +89,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | Fonction | Accès | Rôle |
 |---|---|---|
 | `zotero-create-item` | libre, garde-fous | Crée une notice (publication ou communication) |
-| `zotero-import-items` | libre, garde-fous | Import par lot (20 notices au plus) |
+| `zotero-import-items` | libre, garde-fous | Import par lot (20 notices au plus) : direct pour un administrateur connecté, en salle d’attente pour les autres si elle est allumée |
 | `check-doublon` | libre | Cherche des notices ressemblantes avant création |
 | `public-suivi` | libre | Notices en JSON pour Suivi, Collaborations, CV, Contrôle (sans exposer la clé Zotero) |
 | `revues-mirabel` | libre | Revues d'après l'API Mir@bel (éditeur, ISSN, accès), gardées 7 jours |
@@ -105,7 +105,8 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
 | `admin-chercheurs` | connexion | Gestion de la liste des chercheurs |
 | `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
-| `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai |
+| `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai, interrupteur |
+| `attente-etat` | libre | La salle d’attente est-elle allumée ? (annonce aux visiteurs) |
 | `admin-journal`, `admin-backup` | connexion | Journal ; sauvegarde complète téléchargeable |
 | `backup-auto.mjs` | planifiée | Sauvegarde quotidienne |
 | `theses-auto.mjs` | planifiée | Renouvelle chaque nuit la liste des thèses (theses.fr), cinq essais entre 3 h et 7 h UTC |
@@ -203,7 +204,9 @@ Les propositions sont calculées dans le navigateur (`assets/revues-core.js` pou
 
 ### Salle d’attente
 
-Construite en trois étapes : (1) la page Admin et le stockage, **faite** ; (2) la page Import, avec l’envoi direct pour un administrateur connecté et un interrupteur ; (3) les formulaires Publication et Conférence, et la recherche de doublons parmi les notices en attente. `netlify/functions/lib/attente.js` garde chaque notice telle qu’elle partirait dans Zotero. À l’acceptation, un jeton d’écriture propre à chaque notice empêche Zotero de la créer deux fois, même si le stockage montre encore une notice déjà traitée. Les doublons (`assets/attente-core.js`) sont signalés et jamais cochés d’avance. L’envoi d’essai n’est jamais écrit dans Zotero.
+Construite en trois étapes : (1) la page Admin et le stockage, **faite** ; (2) la page Import, avec l’envoi direct pour un administrateur connecté et un interrupteur, **faite** ; (3) les formulaires Publication et Conférence, et la recherche de doublons parmi les notices en attente. `netlify/functions/lib/attente.js` garde chaque notice telle qu’elle partirait dans Zotero. À l’acceptation, un jeton d’écriture propre à chaque notice empêche Zotero de la créer deux fois, même si le stockage montre encore une notice déjà traitée. Les doublons (`assets/attente-core.js`) sont signalés et jamais cochés d’avance. L’envoi d’essai n’est jamais écrit dans Zotero.
+
+Le serveur seul décide (`gate` dans `lib/attente.js`) : jeton d’administrateur valable → Zotero ; jeton refusé → erreur, et la page demande quoi faire ; pas de jeton → salle d’attente si elle est allumée, Zotero sinon. Interrupteur illisible : salle d’attente. Dans le navigateur, `assets/session.js` reconnaît une connexion faite dans l’Admin et ne charge le module Netlify Identity que dans ce cas : un visiteur n’appelle aucun service de connexion.
 
 ### Liste des chercheurs (gestion depuis le back-office)
 

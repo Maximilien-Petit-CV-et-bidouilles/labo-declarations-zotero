@@ -1,0 +1,64 @@
+/* Envoi direct ou salle d'attente ? Pages Import (et, plus tard, formulaires).
+   Un administrateur déjà connecté dans l'Admin est reconnu ici : ses notices vont directement dans Zotero. Pour tous les autres, rien n'est chargé de l'extérieur.
+   C'est le serveur qui décide (netlify/functions/lib/attente.js) ; cette page ne fait qu'annoncer ce qui va se passer.
+   LabSession.ready → Promise ; .waits() ; .signed() ; .headers() → Promise<en-têtes> ; .problem(options) → Promise<'login' | 'anonymous' | 'stop'> ; .onchange */
+(function () {
+  'use strict';
+  const KEY = 'gotrue.user', WIDGET = 'https://identity.netlify.com/v1/netlify-identity-widget.js';
+  const S = { user: null, lost: false, on: false, onchange: null };
+  const remembered = () => { try { return !!localStorage.getItem(KEY); } catch (_) { return false; } };
+  const bar = () => document.getElementById('session-bar');
+  let loading = null, wake = null;
+
+  function widget() {
+    if (!loading) loading = new Promise((ok, ko) => {
+      const s = document.createElement('script'); s.src = WIDGET; s.onerror = () => { loading = null; s.remove(); ko(new Error('module de connexion bloqué')); };
+      s.onload = () => {
+        const w = window.netlifyIdentity; if (!w) { loading = null; ko(new Error('module de connexion absent')); return; }
+        let done = false; const end = () => { if (!done) { done = true; ok(w); } };
+        w.on('init', end);
+        w.on('login', (u) => { w.close(); S.user = u; S.lost = false; changed(); if (wake) wake('login'); });
+        w.on('logout', () => { S.user = null; changed(); });
+        if (!document.getElementById('netlify-identity-widget')) w.init();
+        if (w.currentUser()) end(); setTimeout(end, 5000);
+      };
+      document.head.append(s);
+    });
+    return loading;
+  }
+  const mail = (u) => (u && (u.email || (u.user_metadata && u.user_metadata.email))) || 'administrateur';
+  function changed() {
+    const b = bar(); if (b) {
+      b.textContent = ''; b.hidden = !S.user && !S.lost && !S.on; b.className = 'session-bar' + (S.user ? ' is-in' : '');
+      const t = document.createElement('span'); b.append(t);
+      t.textContent = S.user ? `Connecté : ${mail(S.user)}. Vos notices vont directement dans Zotero.`
+        : (S.lost ? 'Votre connexion à l’Admin n’a pas pu être vérifiée. ' : '') + (S.on ? 'Vos notices seront relues par le laboratoire avant d’être ajoutées à Zotero.' : S.lost ? 'Vous pouvez continuer sans connexion.' : '');
+      if (S.lost) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn-secondary'; c.textContent = 'Me reconnecter'; c.addEventListener('click', () => login().catch(() => { t.textContent = 'La fenêtre de connexion ne s’ouvre pas : connectez-vous dans l’Admin, puis rechargez cette page.'; })); b.append(' ', c); }
+    }
+    if (S.onchange) S.onchange();
+  }
+  const login = () => widget().then((w) => w.open('login'));
+
+  // La connexion a expiré ou n'est pas acceptée pendant un envoi : la personne choisit. Rien n'est envoyé en son nom sans sa réponse.
+  function problem(o) {
+    const box = o.box; S.user = null; S.lost = true; changed(); box.textContent = ''; box.hidden = false;
+    const p = document.createElement('p'); p.tabIndex = -1; p.textContent = o.message; box.append(p);
+    const row = document.createElement('div'); row.className = 'row'; box.append(row);
+    return new Promise((ok) => {
+      const end = (v) => { wake = null; box.hidden = true; box.textContent = ''; if (v === 'anonymous') { S.lost = false; changed(); } ok(v); };
+      wake = end;
+      [['Me reconnecter', 'btn-primary', () => login().catch(() => { p.textContent = 'La fenêtre de connexion ne s’ouvre pas. Vous pouvez envoyer sans connexion, ou arrêter et vous connecter dans l’Admin.'; })],
+        [S.on ? 'Envoyer en salle d’attente' : 'Envoyer sans connexion', 'btn-secondary', () => end('anonymous')], ['Arrêter l’envoi', 'btn-secondary', () => end('stop')]].forEach(([t, c, f]) => { const b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = t; b.addEventListener('click', f); row.append(b); });
+      box.scrollIntoView({ block: 'center' }); p.focus({ preventScroll: true });
+    });
+  }
+
+  const state = fetch('/.netlify/functions/attente-etat').then((r) => (r.ok ? r.json() : {})).then((d) => { S.on = !!d.on; }).catch(() => {});
+  const known = !remembered() ? Promise.resolve() : widget().then((w) => { S.user = w.currentUser() || null; S.lost = !S.user && remembered(); }).catch((e) => { console.error(e); S.lost = true; });
+  window.LabSession = {
+    ready: Promise.all([state, known]).then(changed),
+    waits: () => S.on && !S.user, signed: () => !!S.user, problem,
+    async headers() { return S.user ? { Authorization: 'Bearer ' + (await S.user.jwt()) } : {}; },
+    set onchange(f) { S.onchange = f; },
+  };
+})();
