@@ -28,7 +28,8 @@ with sync_playwright() as p:
                 if 'public-suivi' in u:
                     reqs.append(u)
                     if fail['on']: return r.fulfill(status=500,json={})
-                    return r.fulfill(json={'items':items})
+                    return r.fulfill(json={'items':items,'fetchedAt':'2026-12-28T12:05:00Z'})
+                if u.endswith('/chercheurs.js'): time.sleep(.6)
                 return r.continue_()
             ext.append(u); r.abort()
         pg.route('**/*',route); return pg,errs
@@ -39,6 +40,8 @@ with sync_playwright() as p:
     chk('pas de fausse collaboration Karim–Khalil','Khalil' not in top)
     chk('doublon article/communication compté une fois, ouvrage dirigé (avec auteur externe) ignoré : Passant–Ngalla = 1', 'Aimée Ngalla\t1' in top, top)
     chk('signature ambiguë signalée sans exécuter le script', 'K. Said' in pg.inner_text('#warn') and not dlg, pg.inner_text('#warn'))
+    chk('une seule demande de données, lancée sans attendre la liste des chercheurs (lente ici)',len(reqs)==1 and pg.evaluate("(()=>{const t=n=>performance.getEntriesByType('resource').find(r=>r.name.includes(n));return t('public-suivi').startTime+300<t('chercheurs.js').responseEnd})()"),reqs)
+    chk('date des données affichée','Données du 28 décembre 2026 à' in pg.inner_text('#status'),pg.inner_text('#status'))
     chk('statut lisible', 'publication' in pg.inner_text('#status'), pg.inner_text('#status'))
     # détail + pubs
     pg.evaluate("[...document.querySelectorAll('.node')].find(g=>g.textContent==='Adrien Passant').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(200)

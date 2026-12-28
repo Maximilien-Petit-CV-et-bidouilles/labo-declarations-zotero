@@ -62,7 +62,7 @@ exports.handler = async (event) => {
       count: mapped.length,
       items: mapped,
       fetchedAt: new Date().toISOString()
-    });
+    }, qs.fields === "collab");
   } catch (err) {
     return json(500, { error: String(err && err.message ? err.message : err) });
   }
@@ -70,12 +70,14 @@ exports.handler = async (event) => {
 
 // ---------------- helpers ----------------
 
-function json(statusCode, body) {
+function json(statusCode, body, keep) {
   const headers = { "Content-Type": "application/json; charset=utf-8" };
   if (statusCode === 200) {
     // navigateur : 60 s ; cache du CDN Netlify : 30 s (évite de relire toute la bibliothèque Zotero à chaque visite)
     headers["Cache-Control"] = "public, max-age=60";
-    headers["Netlify-CDN-Cache-Control"] = "public, s-maxage=30";
+    // page Collaborations (keep) : Netlify garde la réponse 24 h de plus, la sert aussitôt et la renouvelle en arrière-plan.
+    // Le Suivi et les autres pages n'en profitent pas : une déclaration doit s'y voir tout de suite.
+    headers["Netlify-CDN-Cache-Control"] = keep ? "public, durable, s-maxage=30, stale-while-revalidate=86400" : "public, s-maxage=30";
   } else {
     headers["Cache-Control"] = "no-store";
   }
@@ -118,19 +120,24 @@ async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, t
   return { items, hasMore, total: Number.isFinite(total) ? total : null, typed };
 }
 
-// Toute la bibliothèque : première page, puis les suivantes par groupes de 4 en parallèle (le total est annoncé par Zotero)
+// Toute la bibliothèque : les deux premières pages ensemble (sans attendre le total annoncé par la première), puis les suivantes par groupes de 4
 async function fetchAllZoteroItems({ apiKey, libraryType, libraryId }) {
   const MAX_ITEMS = 20000;
   const limit = 100;
   const cfg = { apiKey, libraryType, libraryId };
 
+  const ahead = fetchZoteroPage({ ...cfg, start: limit, limit });
+  ahead.catch(() => {});                                   // son échec ne compte que si cette page est nécessaire
   const first = await fetchZoteroPage({ ...cfg, start: 0, limit });
   let out = first.items || [];
   if (!first.hasMore || !out.length) return out;
+  const second = await ahead;
+  out = out.concat(second.items || []);
+  if (!second.hasMore) return out;
 
   if (first.total != null) {
     const starts = [];
-    for (let s = limit; s < Math.min(first.total, MAX_ITEMS); s += limit) starts.push(s);
+    for (let s = 2 * limit; s < Math.min(first.total, MAX_ITEMS); s += limit) starts.push(s);
     const pages = new Array(starts.length);
     let next = 0;
     const worker = async () => {
@@ -139,7 +146,7 @@ async function fetchAllZoteroItems({ apiKey, libraryType, libraryId }) {
         pages[i] = (await fetchZoteroPage({ ...cfg, start: starts[i], limit, typed: first.typed })).items || [];
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()].slice(0, Math.max(1, Math.min(4, starts.length))));
+    await Promise.all([worker, worker, worker, worker].slice(0, starts.length).map((w) => w()));
     pages.forEach((p) => { out = out.concat(p); });
     return out;
   }

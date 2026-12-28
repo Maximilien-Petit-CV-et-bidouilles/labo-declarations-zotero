@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LAREQUOI — Collaborations</title>
   <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // données demandées dès l'ouverture, pendant que le reste de la page se charge
+    window.PUBS_AHEAD = fetch('/.netlify/functions/public-suivi?fields=collab'); PUBS_AHEAD.catch(() => {});
+  </script>
   <link rel="stylesheet" href="/assets/fonts.css">
 
   <style>
@@ -194,7 +198,7 @@
     const el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const plural = (n, s, p) => n + ' ' + (n > 1 ? p : s);
 
-    let ITEMS = [], DATA = null, SEL = { i: null, pair: null }, SHOW_ALL = false, hover = null;
+    let ITEMS = [], DATA = null, SEL = { i: null, pair: null }, SHOW_ALL = false, hover = null, AS_OF = '';
     let nEls = [], eEls = [], EDGE_AT = new Map();
     const svg = $('svg');
 
@@ -299,7 +303,7 @@
       renderTop(); renderPeople(); applyHighlight(); renderDetail(); renderExternal();
 
       const nPubs = new Set(nodes.flatMap(n => n.list)).size;
-      $('status').textContent = `${plural(nPubs, 'publication', 'publications')} avec au moins un membre du laboratoire, ${plural(edges.length, 'paire de chercheurs', 'paires de chercheurs')} en collaboration.`;
+      $('status').textContent = `${plural(nPubs, 'publication', 'publications')} avec au moins un membre du laboratoire, ${plural(edges.length, 'paire de chercheurs', 'paires de chercheurs')} en collaboration.${AS_OF}`;
       const w = $('warn');
       if (DATA.ambiguous.length) {
         w.hidden = false;
@@ -375,8 +379,12 @@
     async function load(){
       $('status').textContent = 'Chargement des publications…';
       try {
-        const r = await fetch('/.netlify/functions/public-suivi?fields=collab'); if (!r.ok) throw new Error('http');
-        ITEMS = (await r.json()).items || [];
+        const ahead = window.PUBS_AHEAD; window.PUBS_AHEAD = null;      // « Réessayer » refait une vraie demande
+        const r = await (ahead || fetch('/.netlify/functions/public-suivi?fields=collab')); if (!r.ok) throw new Error('http');
+        const data = await r.json();
+        ITEMS = data.items || [];
+        const d = new Date(data.fetchedAt || NaN);
+        AS_OF = isNaN(d) ? '' : ` Données du ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`;
       } catch (e) {
         $('status').innerHTML = 'Impossible de charger les publications. <button type="button" class="ghost" id="retry">Réessayer</button>';
         $('retry').addEventListener('click', load);

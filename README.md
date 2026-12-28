@@ -189,6 +189,8 @@ Deux notices de même titre comptent pour un seul travail si leurs années se su
 
 Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (auteurs hors laboratoire, à partir de 2 publications communes, seuil réglable, export CSV neutralisé contre l'injection de formules). Les anciens membres, archivés dans la liste des chercheurs, ne sont jamais comptés comme externes.
 
+**Vitesse** : l'attente vient de Zotero (2 à 5 s), pas du calcul. Pour cette page seulement (`?fields=collab`), Netlify garde la réponse 24 h, la sert aussitôt et la renouvelle en arrière-plan ; la date des données est affichée. Les données sont demandées dès l'ouverture, avant la liste des chercheurs. `public-suivi` lit les deux premières pages de Zotero en même temps.
+
 ### Notices HAL d’un chercheur (fiche)
 
 `hal-check` (`mode=author`) cherche par idHAL ; à défaut, ou si l’idHAL ne donne rien, par ORCID et IdRef, puis par nom complet et anciens noms (une initiale ne suffit pas). Trouvée par le nom seul, une notice n’est retenue par `chercheur.html` que si elle est dans la collection LAREQUOI, déjà dans Zotero à ce nom, ou cosignée par un membre du laboratoire ; les autres sont montrées à part (« peut-être un homonyme ») et ne sont pas comptées. Les articles, livres et chapitres absents de Zotero s’importent d’un lien (`import.html?hal=…&nom=…`, 20 au plus). Les champs HAL `authORCIDIdExt_s` et `authIdRefIdExt_s` n’ont pas été vérifiés sur la documentation : s’ils ne répondent pas, le nom prend le relais.
