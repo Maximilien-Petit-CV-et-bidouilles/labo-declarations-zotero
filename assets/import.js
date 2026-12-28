@@ -20,6 +20,8 @@
   let skipped = [];     // lignes d'un CV qui ne sont pas des publications
   let skipSearch = false;
   const DRAFT = 'larequoi.import.cv', DRAFT_DAYS = 30;      // relecture en cours, gardée dans ce navigateur
+  const PICKED = 'larequoi.selection', FROM_LIST = 'Sélection';      // publications choisies dans « Publications à examiner » (admin-hal.html)
+  const byLine = () => sourceLabel === 'CV' || sourceLabel === FROM_LIST;      // lignes cherchées une à une, que l'on peut relire
 
   function say(id, msg, kind) { const el = $(id); el.textContent = msg || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
 
@@ -62,18 +64,19 @@
     return 'csv';
   }
 
-  // force : 'cv' pour un document Word, qui n'est jamais un tableau CSV
-  async function analyse(text, filename, force) {
+  // force : 'cv' pour un document Word, qui n'est jamais un tableau CSV ; picked : sélection de « Publications à examiner »
+  async function analyse(text, filename, force, picked) {
     if (busy) return;
     busy = true; $('analyse').disabled = true;
     say('load-status', ''); say('go-status', '');
     ['card-settings', 'card-preview', 'card-go', 'card-report'].forEach((id) => ($(id).hidden = true));
     rows = []; skipped = []; editing = -1; owner = null; $('cv-skipped').hidden = true; $('card-bilan').hidden = true; say('cv-more-status', '');
     try {
-      const kind = force || detect(text);
+      const kind = picked ? 'picked' : force || detect(text);
       if (kind === 'empty') { say('load-status', 'Le contenu est vide.', 'err'); return; }
       let built;
-      if (kind === 'bibtex') { sourceLabel = 'BibTeX'; built = readBib(text); }
+      if (picked) { sourceLabel = FROM_LIST; built = await fromSelection(picked); }
+      else if (kind === 'bibtex') { sourceLabel = 'BibTeX'; built = readBib(text); }
       else if (kind === 'halids') { sourceLabel = 'HAL'; built = await fromHal(text.split(/\r?\n/).map((l) => P.parseHalId(l)).filter(Boolean)); }
       else {
         const csv = force ? { headers: [], rows: [] } : P.parseCSV(text);
@@ -88,14 +91,14 @@
       if (built.length > MAX_ROWS) { say('load-status', `Fichier trop long : ${built.length} notices (${MAX_ROWS} au plus). Découpez-le en plusieurs fichiers.`, 'err'); return; }
       rows = built.map((b, i) => ({ n: i + 1, ok: b.ok, item: b.item || null, reason: b.reason || '', cv: b.cv || null, label: b.label || (b.item && b.item.title) || '', src: b.item ? b.item._src : '', status: '', detail: '', dupLink: '', selected: false, result: null }));
       renderSkipped();
-      if (sourceLabel === 'CV') {
+      if (byLine()) {
         say('load-status', `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
         ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); await searchCv();
       } else { $('cv-search').hidden = true; libReady = true; say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe(); }
-      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
-      renderPreview(); if (sourceLabel === 'CV') saveDraft();
+      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : picked ? `${many(rows.length, 'publication reçue', 'publications reçues')} de « Publications à examiner ». Vérifiez l’aperçu, puis importez.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
+      renderPreview(); if (byLine()) saveDraft();
       ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); renderBilan();
-      if (sourceLabel !== 'CV') $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!byLine()) $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
       say('load-status', 'Impossible de lire ce contenu : ' + (e && e.message ? e.message : e), 'err');
@@ -104,6 +107,40 @@
 
   function readBib(text) {
     return P.readBibtex(text).map((e) => P.fromBibtex(e));
+  }
+
+  function fromHalItem(x) {
+    const it = x.item; it._src = x.halId;
+    if (it.pubType === 'conferencePaper') { const c = it.conf || {}, k = P.country(c.country); it.conf = { ...c, country: k ? k.code : '', countryName: k ? k.name : '' }; }
+    else { it.conf = null; it.conferenceName = ''; }
+    return P.finish(it);
+  }
+  // Sélection venue de « Publications à examiner » : notices HAL lues dans HAL ; les autres partent de ce que la base trouvée en dit, puis sont cherchées comme celles d'un CV.
+  async function fromSelection(list) {
+    const TYPES = { ART: 'journalArticle', COMM: 'conferencePaper', COUV: 'bookSection', OUV: 'book' }, ids = [...new Set(list.map((d) => P.parseHalId(d.hal)).filter(Boolean))], hal = new Map();
+    for (let i = 0; i < ids.length; i += 20) {
+      say('load-status', `Lecture des métadonnées HAL… ${Math.min(i + 20, ids.length)}/${ids.length}`);
+      try {
+        const r = await fetch('/.netlify/functions/hal-notices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids.slice(i, i + 20) }) });
+        if (r.ok) (await r.json()).items.forEach((x) => { if (x.ok) hal.set(x.halId, x); });
+      } catch (e) { console.error(e); }       // HAL muet : on garde ce que l'on sait déjà
+      if (i + 20 < ids.length) await sleep(250);
+    }
+    return list.map((d) => {
+      const id = P.parseHalId(d.hal), got = id && hal.get(id), cv = freshCv(), type = TYPES[d.type] || 'journalArticle', art = type === 'journalArticle';
+      if (got) { cv.found = 'HAL'; cv.url = halPage(id); }
+      const names = (d.people || []).length ? d.people.map((a) => ({ firstName: String(a.firstName || ''), lastName: String(a.lastName || '') })) : (d.authors || []).map((a) => P.splitName(a));
+      const it = got ? fromHalItem(got) : { pubType: type, title: String(d.title || ''), authors: names.filter((a) => a.lastName), date: String(d.year || ''), language: '', abstract: '', tags: [], doi: '', halId: id, publisher: '', place: '', pages: '', isbn: '', issn: '',
+        publication: art ? d.venue || '' : '', articleVolume: '', articleIssue: art ? d.issue || '' : '', articlePages: '', bookTitle: type === 'bookSection' ? d.venue || '' : '', series: '', volume: '', edition: '', conferenceName: type === 'conferencePaper' ? d.venue || '' : '',
+        conf: type === 'conferencePaper' ? { city: '', country: '', countryName: '', startDate: '', endDate: '', audience: '', peer: '', invited: '', proceedings: '' } : null, _badDates: [], _others: false };
+      // champs vides complétés par ce que les autres bases en disaient
+      if (!it.doi && d.doi) it.doi = CollabCore.doiClean(d.doi);
+      if (!it.pages && d.pages) { it.pages = d.pages; if (art) it.articlePages = d.pages; }
+      if (!art && type !== 'conferencePaper') ['publisher', 'place', 'isbn'].forEach((f) => { if (!it[f] && d[f]) it[f] = d[f]; });
+      it._src = (d.srcs || []).join(', ') || 'Sélection'; it._raw = [names.map((a) => [a.lastName, a.firstName].filter(Boolean).join(' ')).join(', '), d.title, d.venue, d.year].filter(Boolean).join('. ');
+      cv.base = (d.srcs || []).find((s) => s !== 'OpenAlex' && s !== 'DOI') || ''; it._cv = cv; it._read = formOf(P.finish(it));
+      return { ok: true, item: it, cv };
+    });
   }
 
   async function fromHal(ids) {
@@ -116,7 +153,7 @@
       const r = await fetch('/.netlify/functions/hal-notices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: part }) });
       if (!r.ok) throw new Error((await r.text()).slice(0, 200) || 'HTTP ' + r.status);
       (await r.json()).items.forEach((x) => {
-        if (x.ok) { const it = x.item; it._src = x.halId; it.conf = null; it.conferenceName = ''; out.push({ ok: true, item: P.finish(it) }); }
+        if (x.ok) out.push({ ok: true, item: fromHalItem(x) });
         else out.push({ ok: false, label: x.halId, reason: x.reason });
       });
       if (i + 20 < uniq.length) await sleep(250);
@@ -206,6 +243,7 @@
       }
     }
     skipSearch = false;
+    items.filter((it) => it._cv.found).forEach(done); items = items.filter((it) => !it._cv.found);
     stage('Recherche dans HAL…');
     for (let i = 0; i < items.length && !skipSearch; i += 20) {
       const part = items.slice(i, i + 20);
@@ -219,6 +257,8 @@
     const rest = open((it) => !it.doi || !it._cv.asked.includes('Crossref'));
     if (rest.length && !skipSearch) stage(`Recherche dans Crossref pour ${many(rest.length, 'publication restante', 'publications restantes')}…`);
     let k = 0; await CorrectionsCore.identify(rest.map((it, n) => asZotero(it, String(n))), null, { stop: () => skipSearch, gap: window.CROSSREF_GAP, each: (key, r) => { const it = rest[later(key)]; outcome(it, r, key, 'Crossref'); done(it); k++; } });
+    // introuvable ailleurs, mais donnée par une base de bibliothèque (Cairn, Sudoc…) : cette base fait foi
+    items.forEach((it) => { const v = it._cv; if (!v.found && v.base && !v.cands.length) { v.found = v.base; v.asked = v.asked.length ? v.asked : [v.base]; } });
     items.forEach(done);
   }
   // Dernières retouches d'une ligne dont la recherche est finie : prénoms des membres du laboratoire, langue, contrôle
@@ -232,7 +272,7 @@
   // au plus cinq affichages par seconde
   function tick() { if (!tickT) tickT = setTimeout(() => { tickT = 0; if (!searching) return; judgeRows(); renderPreview(); $('cv-search-bar').value = rows.filter((x) => !x.cv.pending).length; }, 200); }
   async function searchCv() {
-    searching = true; libReady = false; LIB = []; dupFailed = false; rows.forEach((x) => { x.cv.pending = true; });
+    searching = true; libReady = false; LIB = []; dupFailed = false; rows.forEach((x) => { x.cv.pending = true; });      // une notice déjà lue dans HAL n'est pas cherchée ailleurs
     $('cv-search').hidden = false; $('cv-search').classList.remove('is-done'); $('cv-search-bar').max = rows.length; $('cv-search-bar').value = 0;
     judgeRows(); renderPreview(); $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const lib = dedupe().then(() => { libReady = true; tick(); });
@@ -297,12 +337,12 @@
     const ask = !c ? '' : `<div class="cand" role="group" aria-label="Publication proche trouvée dans ${esc(IN(c.source))}"><p><b>Est-ce celle-ci ?</b> Trouvée dans ${esc(IN(c.source))}${v.cands.length > 1 ? ` (${v.cands.length} propositions)` : ''}.</p>
       <p class="t-title">${esc(c.title)}</p><p class="t-sub">${esc([c.who, c.info].filter(Boolean).join(' · '))}${/^https:\/\//.test(c.url || '') ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Voir la notice</a>` : ''}</p>${otherEdition(it, c) ? `<p class="status warn">L’année diffère de celle du CV (${esc(yearIn(it.date))}) : c’est peut-être une autre édition. Son ISBN et son DOI ne seront pas repris.</p>` : ''}
       <div class="row"><button type="button" class="btn-primary" data-yes="${i}">Oui, compléter${more}</button><button type="button" class="btn-secondary" data-no="${i}">Non</button></div></div>`;
-    return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">Texte du CV : ${esc(it._raw)}</p>${ask}${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
+    return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">${sourceLabel === FROM_LIST ? 'Référence trouvée' : 'Texte du CV'} : ${esc(it._raw)}</p>${ask}${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
       <label><span>Type</span><select data-e="pubType">${opts(Object.entries(TYPE_LABEL), it.pubType)}</select></label>
       <label><span>Langue</span><select data-e="language">${opts(lg, it.language || '')}</select></label>
       ${fieldsOf(it).map(([f, l, val, w, o]) => { const sh = (v.shared || []).includes(f), ad = wasAdded(rows[i], f) || sh; return `<label class="${w ? 'wide' : ''}${ad ? ' added' : ''}"><span>${l}${ad ? ` <em>${sh ? 'repris du même colloque' : 'ajouté par la recherche'}</em>` : ''}</span>${o ? `<select data-e="${f}">${opts(o, val || '')}</select>` : `<input data-e="${f}" value="${esc(val || '')}" autocomplete="off">`}</label>`; }).join('')}</div>
       <div class="row"><button type="button" class="${c ? 'btn-secondary' : 'btn-primary'}" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div>
-      <p class="bad-line">${rows[i].flagged ? 'Ligne signalée, merci.' : `<button type="button" class="linkbtn" data-bad="${i}">Mal lue ? Signaler cette ligne</button>`}</p></td></tr>`;
+      <p class="bad-line"${sourceLabel === FROM_LIST ? ' hidden' : ''}>${rows[i].flagged ? 'Ligne signalée, merci.' : `<button type="button" class="linkbtn" data-bad="${i}">Mal lue ? Signaler cette ligne</button>`}</p></td></tr>`;
   }
   // ───────────── communications d'un même colloque ─────────────
   // Ville, pays, dates, public, comité, actes : repris des autres communications du CV et de celles de Zotero. Jamais une valeur déjà remplie ni une ligne relue.
@@ -399,9 +439,9 @@
   // ───────────── reprise d'un travail interrompu ─────────────
   function dropDraft() { try { localStorage.removeItem(DRAFT); } catch (_) {} $('cv-draft').hidden = true; }
   function saveDraft() {
-    if (sourceLabel !== 'CV' || !rows.length) return;
+    if (!byLine() || !rows.length) return;
     const left = rows.filter((x) => !x.imported); if (!left.some((x) => x.selected || x.status === 'read')) { dropDraft(); return; }
-    safe.set(DRAFT, JSON.stringify({ at: Date.now(), skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested, flagged: x.flagged })) }));
+    safe.set(DRAFT, JSON.stringify({ at: Date.now(), from: sourceLabel, skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested, flagged: x.flagged })) }));
   }
   function readDraft() {
     try { const d = JSON.parse(safe.get(DRAFT) || 'null'); if (d && Array.isArray(d.rows) && d.rows.length && d.rows.every((x) => x.item && Array.isArray(x.item.authors) && x.cv && Array.isArray(x.cv.added)) && Date.now() - d.at < DRAFT_DAYS * 864e5) { d.rows.forEach((x) => { x.cv = { ...freshCv(), asked: ['HAL', 'Crossref'], ...x.cv }; }); return d; } }      // asked : brouillon d'une version précédente
@@ -409,7 +449,7 @@
     return null;
   }
   async function resume(d) {
-    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = 'CV'; editing = -1; owner = null; $('cv-search').hidden = true;
+    busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = d.from === FROM_LIST ? FROM_LIST : 'CV'; editing = -1; owner = null; $('cv-search').hidden = true;
     try {
       skipped = Array.isArray(d.skipped) ? d.skipped : [];
       rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested, flagged: !!x.flagged }; });
@@ -421,7 +461,7 @@
   }
   (function offerDraft() {
     const d = readDraft(); if (!d) { if (safe.get(DRAFT)) dropDraft(); return; }
-    $('cv-draft').hidden = false; $('cv-draft-text').textContent = `Un CV était en cours de relecture : ${d.rows.length} publication(s), le ${new Date(d.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}.`;
+    $('cv-draft').hidden = false; $('cv-draft-text').textContent = `${d.from === FROM_LIST ? 'Une sélection' : 'Un CV'} était en cours de relecture : ${d.rows.length} publication(s), le ${new Date(d.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}.`;
     $('cv-draft-go').addEventListener('click', () => { if (!busy) resume(d); });
     $('cv-draft-drop').addEventListener('click', () => { dropDraft(); $('paste').focus(); });
   })();
@@ -827,6 +867,17 @@
   // pré-remplissage depuis la page « Publications à examiner » : /import.html?hal=hal-01234567 (identifiants de forme stricte uniquement)
   (function fromQuery() {
     let ids = [];
+    if (/[?&]selection=1(?:&|$)/.test(location.search)) {
+      let d = null; const kept = readDraft();
+      // une relecture déjà commencée n'est jamais remplacée sans le demander ; la sélection attend, il suffit de recharger la page
+      if (kept && safe.get(PICKED) && !window.confirm(`Une relecture de ${kept.rows.length} publication(s) est déjà en cours dans ce navigateur. La remplacer par la nouvelle sélection ?\n\n« Annuler » garde la relecture en cours.`)) {
+        say('load-status', 'Relecture en cours gardée. Terminez-la, puis rechargez cette page (dans l’heure) pour reprendre la nouvelle sélection.', 'ok'); return;
+      }
+      try { d = JSON.parse(localStorage.getItem(PICKED) || 'null'); localStorage.removeItem(PICKED); history.replaceState(null, '', location.pathname); } catch (e) { console.error(e); }
+      const l = d && Date.now() - d.at < 36e5 && Array.isArray(d.items) ? d.items.filter((x) => x && x.title) : [];
+      if (l.length) analyse('', '', '', l.slice(0, MAX_ROWS)); else if (!readDraft()) say('load-status', 'La sélection n’est plus disponible : recommencez depuis « Publications à examiner ».', 'err');
+      return;
+    }
     try { ids = (new URLSearchParams(location.search).get('hal') || '').split(/[\s,;]+/); } catch (_) { return; }
     ids = ids.filter((x) => /^(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}$/i.test(x)).slice(0, 20);
     if (!ids.length) return;

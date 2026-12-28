@@ -7,13 +7,14 @@ const { text, json, sameSite, limiter } = require("./lib/guard");
 
 const HAL_SEARCH = "https://api.archives-ouvertes.fr/search/";
 const ID_RE = /^(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}$/i;
-const TYPES = { ART: "journalArticle", OUV: "book", COUV: "bookSection" };
+const TYPES = { ART: "journalArticle", OUV: "book", COUV: "bookSection", COMM: "conferencePaper" };
 const tooMany = limiter(10 * 60 * 1000, 60);
 
 const FL = ["halId_s", "docType_s", "title_s", "title_t", "year_i", "producedDate_s", "publicationDate_s",
   "authLastName_s", "authFirstName_s", "authFullName_s", "journalTitle_s", "journalTitle_t", "journalIssn_s", "volume_s", "issue_s", "page_s",
   "publisher_s", "publisher_t", "city_s", "bookTitle_s", "bookTitle_t", "isbn_s", "serie_s", "series_s", "doiId_s",
-  "abstract_s", "abstract_t", "language_s", "keyword_s"].join(",");
+  "abstract_s", "abstract_t", "language_s", "keyword_s", "conferenceTitle_s", "conferenceStartDate_s", "conferenceEndDate_s", "country_s", "peerReviewing_s", "invitedCommunication_s", "proceedings_s"].join(",");
+const YN = { 1: "Yes", 0: "No", yes: "Yes", no: "No" };
 
 const str = (v) => (Array.isArray(v) ? v.map((x) => String(x == null ? "" : x).trim()).filter(Boolean).join(" ") : String(v == null ? "" : v).trim());
 const first = (d, keys) => { for (const k of keys) { const v = str(d[k]); if (v) return v; } return ""; };
@@ -35,7 +36,7 @@ function creators(d) {
 
 function toItem(d) {
   const type = TYPES[str(d.docType_s)];
-  if (!type) return { ok: false, reason: "Type HAL non importé (" + (str(d.docType_s) || "inconnu") + ") : seuls articles, ouvrages et chapitres le sont." };
+  if (!type) return { ok: false, reason: "Type HAL non importé (" + (str(d.docType_s) || "inconnu") + ") : seuls articles, ouvrages, chapitres et communications le sont." };
   const date = str(d.year_i) || str(d.producedDate_s || d.publicationDate_s).slice(0, 10);
   const item = {
     pubType: type, halId: str(d.halId_s), title: first(d, ["title_s", "title_t"]), authors: creators(d), date,
@@ -47,6 +48,13 @@ function toItem(d) {
     articleVolume: first(d, ["volume_s"]), articleIssue: first(d, ["issue_s"]), articlePages: first(d, ["page_s"]),
     bookTitle: first(d, ["bookTitle_s", "bookTitle_t"]), isbn: first(d, ["isbn_s"]), series: first(d, ["serie_s", "series_s"]), volume: first(d, ["volume_s"]),
   };
+  // communication : le public (national, international) n'est pas repris, son code dans HAL n'a pas pu être vérifié ; il reste « à compléter »
+  if (type === "conferencePaper") {
+    const yn = (k) => YN[str(d[k]).toLowerCase()] || "", day = (k) => (str(d[k]).match(/^\d{4}-\d{2}-\d{2}/) || [""])[0];
+    item.conferenceName = first(d, ["conferenceTitle_s"]);
+    item.conf = { city: first(d, ["city_s"]), country: str(d.country_s).toUpperCase().slice(0, 2), startDate: day("conferenceStartDate_s"), endDate: day("conferenceEndDate_s"), audience: "", peer: yn("peerReviewing_s"), invited: yn("invitedCommunication_s"), proceedings: yn("proceedings_s") };
+    item.place = "";
+  }
   return { ok: true, item };
 }
 

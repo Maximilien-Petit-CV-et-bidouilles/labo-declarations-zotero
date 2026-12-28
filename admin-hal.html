@@ -107,6 +107,16 @@
       td.right { text-align: left; }
     }
   
+    .bulk { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .bulk[hidden] { display: none; }
+    .bulk label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; cursor: pointer; }
+    .bulk input, td.pick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+    .bulk .muted:not(:empty) { margin-right: auto; }
+    th.pick, td.pick { width: 46px; }
+    td.pick label { display: inline-flex; padding: 8px; margin: -8px; cursor: pointer; }
+    .nopick .pick { display: none; }
+    tr.sent { opacity: .75; }
+    @media (max-width: 740px) { td.pick { width: 100%; } }
     .tabs-note { color: var(--muted); font-size: .85rem; padding: 0 18px 12px; }
     .progress { color: var(--muted); font-size: .85rem; padding: 8px 18px; border-top: 1px solid var(--rule); }
     .rowbtn { padding: 5px 10px; font-size: .8rem; }
@@ -150,7 +160,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · HAL · <span>Back-office</span></p>
       <h1>Publications <em>à examiner</em></h1>
-      <p class="sh-desc">Cette page cherche dans HAL, OpenAlex (à partir de l’ORCID) et IdRef, qui réunit Cairn, le Sudoc, Érudit et d’autres bases, les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous décidez, notice par notice, de pré-remplir une déclaration ou d’écarter la publication. <a href="/admin.html">← Retour au back-office</a></p>
+      <p class="sh-desc">Cette page cherche dans HAL, OpenAlex (à partir de l’ORCID) et IdRef, qui réunit Cairn, le Sudoc, Érudit et d’autres bases, les publications des chercheurs du laboratoire qui ne figurent pas encore dans Zotero. Elle <strong>ne crée rien toute seule</strong> : vous cochez ce que vous voulez importer ou écarter. <a href="/admin.html">← Retour au back-office</a></p>
       <div class="sh-rule"></div>
     </div>
 
@@ -217,10 +227,17 @@
             <button type="button" class="ghost" id="reset">Réinitialiser</button>
           </div>
           <p class="tabs-note" id="viewNote"></p>
+          <div class="bulk" id="bulk">
+            <label class="all"><input type="checkbox" id="pickAll"> <span id="pickAllText">Tout cocher</span></label>
+            <span class="muted" id="pickN" role="status" aria-live="polite"></span>
+            <button type="button" class="primary" id="bulkImport" disabled>Importer la sélection</button>
+            <button type="button" class="ghost" id="bulkDrop" disabled>Écarter la sélection</button>
+          </div>
           <div class="table-wrap">
             <table>
               <caption class="sr">Publications trouvées</caption>
               <thead><tr>
+                <th scope="col" class="pick"><span class="sr">Choisir</span></th>
                 <th scope="col" style="width:70px">Année</th>
                 <th scope="col" style="width:110px">Type</th>
                 <th scope="col">Publication</th>
@@ -418,7 +435,7 @@
         if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
         $('progress').textContent = bits.join(' ');
         $('results').hidden = false;
-        fillYears(); SHOWN = 100; render();
+        PICK.clear(); fillYears(); SHOWN = 100; render();
       } catch (e) {
         console.error(e);
         setMsg(e.message, 'error'); $('progress').textContent = 'Analyse interrompue.';
@@ -451,8 +468,8 @@
       const see = d.links.filter(l => safeUrl(l.uri)).map(l => `<a href="${escapeHtml(l.uri)}" target="_blank" rel="noopener noreferrer">${escapeHtml(place(l))}<span class="sr"> (nouvel onglet)</span></a>`);
       const halOk = /^(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}$/i.test(halId);
       if (g === 'todo' || g === 'probable') {
-        if (d.type === 'COMM') out.push('<a class="btnlink" href="/conference.html">Déclarer (Conférence)</a>');
-        else if (halOk) out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(halId)}">Pré-remplir depuis HAL</a>`);
+        if (halOk) out.push(`<a class="btnlink" href="/import.html?hal=${encodeURIComponent(halId)}">Pré-remplir depuis HAL</a>`);
+        else if (d.type === 'COMM') out.push('<a class="btnlink" href="/conference.html">Déclarer (Conférence)</a>');
         else if (d.type === 'ART' && d.doi) out.push(`<a class="btnlink" href="/publication.html?doi=${encodeURIComponent(d.doi)}">Pré-remplir par le DOI</a>`);
         else out.push('<a class="btnlink" href="/publication.html">Déclarer à la main</a>');
         out.push(`<button type="button" class="ghost rowbtn" data-act="ignore" data-id="${id}"${IGNORED_OK ? '' : ' disabled'}>Écarter</button>`);
@@ -477,18 +494,65 @@
       $('sTodo').textContent = counts.todo; $('sProb').textContent = counts.probable; $('sKnown').textContent = counts.known; $('sIgn').textContent = counts.ignored;
       $('viewNote').textContent = NOTES[$('view').value];
       const shown = list.slice(0, SHOWN);
-      $('rows').innerHTML = shown.length ? shown.map(d => `<tr>
+      const free = pickable(); $('bulk').hidden = !free; document.querySelector('#results table').classList.toggle('nopick', !free);
+      $('rows').innerHTML = shown.length ? shown.map(d => `<tr${d.sent ? ' class="sent"' : ''}>
+        <td class="pick" data-label="Choisir"><label><input type="checkbox" data-pick="${escapeHtml(d.halId)}"${PICK.has(d.halId) ? ' checked' : ''}><span class="sr">Choisir ${escapeHtml(d.title)}</span></label></td>
         <td data-label="Année">${escapeHtml(d.year || '')}</td>
         <td data-label="Type"><span class="tag">${escapeHtml(TYPES[d.type] || d.type)}</span></td>
-        <td class="td-title" data-label="Publication"><div class="title">${escapeHtml(d.title)}</div>
+        <td class="td-title" data-label="Publication"><div class="title">${escapeHtml(d.title)}</div>${d.sent ? '<div class="mini"><span class="tag ok">envoyée vers Import</span></div>' : ''}
           <div class="mini">${escapeHtml(d.authors.slice(0, 6).join(', '))}${d.authors.length > 6 ? '…' : ''}</div>
-          <div class="mini">${escapeHtml(d.venue)}${d.doi ? (d.venue ? ' · ' : '') + 'DOI ' + escapeHtml(d.doi) : ''}${d.inColl ? ' · <span class="tag ok">dans la collection HAL du laboratoire</span>' : ''}${d.inHal ? ' · <span class="tag ok">déjà dans HAL</span>' : (!d.hal && d.match.status !== 'known' && d.doi ? ' · <span class="tag warn">absente de HAL</span>' : '')}</div></td>
+          <div class="mini">${escapeHtml(d.venue || d.publisher || '')}${d.doi ? (d.venue ? ' · ' : '') + 'DOI ' + escapeHtml(d.doi) : ''}${d.inColl ? ' · <span class="tag ok">dans la collection HAL du laboratoire</span>' : ''}${d.inHal ? ' · <span class="tag ok">déjà dans HAL</span>' : (!d.hal && d.match.status !== 'known' && d.doi ? ' · <span class="tag warn">absente de HAL</span>' : '')}</div></td>
         <td data-label="Chercheur(s)">${escapeHtml(d.who.join(', '))}</td>
         <td data-label="Action">${actionsFor(d)}</td></tr>`).join('')
-        : `<tr><td colspan="5" class="muted">Rien à afficher pour ce filtre.</td></tr>`;
+        : `<tr><td colspan="6" class="muted">Rien à afficher pour ce filtre.</td></tr>`;
       $('pageInfo').textContent = `${shown.length} affichée(s) sur ${list.length}`;
       $('more').hidden = list.length <= SHOWN;
+      renderBulk(list);
     }
+
+    // ── choix par lot : seules comptent les publications cochées ET visibles avec les filtres du moment ──
+    const PICK = new Set();
+    const pickable = () => $('view').value !== 'known';
+    const picked = (list) => (list || filtered()).filter(d => PICK.has(d.halId));
+    const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
+    function renderBulk(list){
+      const n = picked(list).length, back = $('view').value === 'ignored';
+      $('pickAll').checked = n > 0 && n === list.length; $('pickAll').indeterminate = n > 0 && n < list.length; $('pickAll').disabled = !list.length;
+      $('pickAllText').textContent = `Tout cocher (${list.length})`;
+      $('pickN').textContent = n ? plural(n, 'cochée', 'cochées') : '';
+      $('bulkImport').hidden = back; $('bulkImport').disabled = !n; $('bulkImport').textContent = n ? `Importer la sélection (${n})` : 'Importer la sélection';
+      $('bulkDrop').disabled = !n || !IGNORED_OK; $('bulkDrop').textContent = back ? 'Rétablir la sélection' : 'Écarter la sélection';
+    }
+    // la sélection passe par ce navigateur ; la page Import s'ouvre dans un nouvel onglet, et cette liste reste ouverte
+    function sendPicked(){
+      const l = picked(); if (!l.length) return;
+      const items = l.map(d => ({ hal: d.hal || d.inHal || '', doi: d.doi || '', title: d.title, year: d.year, type: d.type, authors: (d.authors || []).slice(0, 60), people: (d.people || []).slice(0, 60), venue: d.venue || '', place: d.place || '', publisher: d.publisher || '', pages: d.pages || '', issue: d.issue || '', isbn: d.isbn || '', srcs: d.links.map(x => x.src) }));
+      try { localStorage.setItem('larequoi.selection', JSON.stringify({ at: Date.now(), items })); }
+      catch (e) { console.error(e); setMsg('Votre navigateur refuse de garder la sélection (navigation privée ?). Importez les publications une par une.', 'error'); return; }
+      const w = window.open('/import.html?selection=1', '_blank'); if (!w) { location.assign('/import.html?selection=1'); return; }
+      l.forEach(d => { d.sent = true; PICK.delete(d.halId); });
+      setMsg(plural(l.length, 'publication envoyée', 'publications envoyées') + ' vers la page Import, ouverte dans un autre onglet.', 'ok'); render();
+    }
+    async function dropPicked(){
+      const l = picked(), act = $('view').value === 'ignored' ? 'restore' : 'ignore'; if (!l.length) return;
+      $('bulkDrop').disabled = true; let n = 0, problem = null;
+      const jobs = l.map(d => ({ d, halId: act === 'restore' ? ignoredKey(d) : d.halId, label: d.title.slice(0, 150) }));
+      for (let i = 0; i < jobs.length && !problem; i += 25) {
+        const part = jobs.slice(i, i + 25); setMsg(`Enregistrement… ${i}/${jobs.length}`, 'info');
+        try {
+          const r = await api('/.netlify/functions/admin-hal-ignored', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ action: act, items: part.map(({ halId, label }) => ({ halId, label })) }) });
+          const ok = new Set((r.done || []).map(k => String(k).toLowerCase()));
+          part.forEach(j => { const k = String(j.halId).toLowerCase(); if (!ok.has(k)) return; n++; PICK.delete(j.d.halId); if (act === 'ignore') IGNORED[k] = { by:'', at: new Date().toISOString().slice(0, 10), reason:'' }; else delete IGNORED[k]; });
+        } catch (e) { console.error(e); problem = e; }
+      }
+      const word = act === 'ignore' ? ['publication écartée', 'publications écartées'] : ['publication rétablie', 'publications rétablies'];
+      if (n === jobs.length) setMsg(plural(n, ...word) + '.', 'ok'); else setMsg(`${plural(n, ...word)} sur ${jobs.length}. ${problem ? problem.message : 'Réessayez pour les autres.'}`, 'error');
+      render(); if (problem) sessionProblem(problem);
+    }
+    $('pickAll').addEventListener('change', (e) => { filtered().forEach(d => { if (e.target.checked) PICK.add(d.halId); else PICK.delete(d.halId); }); render(); });
+    $('rows').addEventListener('change', (e) => { const id = e.target.dataset && e.target.dataset.pick; if (!id) return; if (e.target.checked) PICK.add(id); else PICK.delete(id); renderBulk(filtered()); });
+    $('bulkImport').addEventListener('click', sendPicked);
+    $('bulkDrop').addEventListener('click', dropPicked);
 
     async function toggle(id, act, btn){
       btn.disabled = true;

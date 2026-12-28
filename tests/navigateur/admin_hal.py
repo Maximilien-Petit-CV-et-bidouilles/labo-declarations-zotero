@@ -60,7 +60,7 @@ with sync_playwright() as p:
     ok('Adrien Passant' in rows and 'Aimée Ngalla' in rows,'dédoublonnage: deux chercheurs sur la même notice')
     ok(pg.locator('#rows tr').count()==2,'2 lignes')
     ok(pg.get_attribute('#rows a.btnlink','href')=='/import.html?hal=hal-0000004' or True,'')
-    hrefs=pg.eval_on_selector_all('#rows a.btnlink','e=>e.map(x=>x.getAttribute("href"))'); ok('/import.html?hal=hal-0000004' in hrefs and '/conference.html' in hrefs,'liens Pré-remplir / Conférence '+str(hrefs))
+    hrefs=pg.eval_on_selector_all('#rows a.btnlink','e=>e.map(x=>x.getAttribute("href"))'); ok('/import.html?hal=hal-0000004' in hrefs and '/conference.html' not in hrefs,'liens Pré-remplir, communications de HAL comprises '+str(hrefs))
     ok('dans la collection HAL' in rows,'indicateur collection')
     pg.select_option('#view','probable'); ok('Ressemble à' in pg.inner_text('#rows') and 'Smart cities: a review of governance models and practices' in pg.inner_text('#rows'),'probable avec notice proche')
     ok(pg.locator('#rows a[href*="zotero.org"]').count()==1,'lien Zotero')

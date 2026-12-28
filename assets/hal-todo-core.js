@@ -92,6 +92,8 @@
       if (!g.links.some((l) => l.src === d.src)) g.links.push({ src: d.src, uri: d.uri });
       if (n && !g.names.includes(n)) g.names.push(n);
       if (!g.hal) g.hal = hal; if (!g.doi) g.doi = doi; if (!g.year) g.year = d.year; if (!g.venue) g.venue = d.venue || ''; if (!g.type) g.type = d.type;
+      if (!(g.people || []).length && (d.people || []).length) g.people = d.people;
+      ['place', 'publisher', 'pages', 'issue', 'isbn'].forEach((f) => { if (!g[f] && d[f]) g[f] = d[f]; });
       if ((d.authors || []).length > g.authors.length) g.authors = d.authors;
       g.inColl = g.inColl || !!d.inColl;
       if (g.hal) byHal.set(g.hal, g); if (g.doi) byDoi.set(g.doi, g);

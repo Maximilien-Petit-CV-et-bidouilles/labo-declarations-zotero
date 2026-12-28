@@ -19,8 +19,10 @@ test("Cairn : article, chapitre, livre", () => {
   assert.deepEqual(x.authors.slice(0, 2), ["Dupont-Morel Zoé", "Volt W. Gregory"]); assert.equal(x.uri, C + "revue-inventee-2025-3-page-5");
   x = one(doc("cairn", "9782000000001", "FICTIF Jean, MOREL Zoé L., « Chapitre 8. Les outils », dans : AUTRE Paul, TIERS Ana. Comprendre 2030 : Perspectives. Caen, Éditions Test, Lectures, 2024, p. 142 - 154.", C + "comprendre--9782000000001-page-142?lang=fr"));
   assert.deepEqual([x.type, x.year, x.title, x.venue], ["COUV", 2024, "Chapitre 8. Les outils", "Comprendre 2030 : Perspectives"]); assert.equal(x.authors.length, 2);
+  assert.deepEqual([x.place, x.publisher, x.pages, x.isbn], ["Caen", "Éditions Test", "142-154", "9782000000001"]);
   x = one(doc("cairn", "9782000000002", "FICTIF Jean, MOREL Zoé L.. Gérer autrement : est-ce possible ?. Caen, Éditions Test, Société, 2025.", C + "gerer--9782000000002?lang=fr"));
-  assert.deepEqual([x.type, x.year, x.title, x.venue], ["OUV", 2025, "Gérer autrement : est-ce possible ?", "Éditions Test"]);
+  assert.deepEqual([x.type, x.year, x.title, x.venue], ["OUV", 2025, "Gérer autrement : est-ce possible ?", ""]); assert.deepEqual([x.place, x.publisher, x.isbn], ["Caen", "Éditions Test", "9782000000002"]);
+  assert.deepEqual(x.people, [{ lastName: "Fictif", firstName: "Jean" }, { lastName: "Morel", firstName: "Zoé L" }]);
 });
 test("Érudit, OpenEdition : « Auteurs. Titre. année. », titre avec des points ou des dates", () => {
   let x = one(doc("erudit", "1ar", "Morel Zoé, Fictif Jean L., Autre Ana. Introduction. Les années 1990-2010 vues d’ici. 2024.", "http://id.erudit.org/iderudit/1ar#id"));
@@ -30,7 +32,7 @@ test("Érudit, OpenEdition : « Auteurs. Titre. année. », titre avec des point
 });
 test("Sudoc : livre lu, thèse laissée de côté", () => {
   const x = one(doc("sudoc", "1", "L' essai durable  : cinq raisons  / coordonné par Zoé Morel et Jean Fictif / Caen : Éditions Test , DL 2025", "https://www.sudoc.fr/1"));
-  assert.deepEqual([x.type, x.year, x.title, x.venue], ["OUV", 2025, "L'essai durable : cinq raisons", "Éditions Test"]);
+  assert.deepEqual([x.type, x.year, x.title, x.venue], ["OUV", 2025, "L'essai durable : cinq raisons", ""]); assert.deepEqual([x.place, x.publisher, x.authors, x.people], ["Caen", "Éditions Test", ["Zoé Morel", "Jean Fictif"], []]);
   const r = I.docs(rep(aut(doc("sudoc", "2", "Une thèse inventée / Zoé Morel ; sous la direction de Jean Fictif /  , 2024", "https://www.sudoc.fr/2"))), 2000); assert.equal(r.docs.length, 0); assert.equal(r.aside, 1);
 });
 test("HAL : identifiant seulement ; période ; jurys, thèses et catalogues étrangers écartés", () => {
