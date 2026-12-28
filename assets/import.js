@@ -366,7 +366,7 @@
       try { rec = (await halRecords([c.halId])).get(c.halId) || null; } catch (_) { rec = null; } finally { busy = false; }
       x.item.halId = c.halId;
     }
-    const newTitle = c.title && P.norm(c.title) !== P.norm(x.item.title); if (newTitle) x.item.title = c.title.slice(0, 490);
+    const newTitle = c.title && P.norm(c.title) !== P.norm(x.item.title) && !(c.rec && CorrectionsCore.sameMainTitle(x.item.title, c.rec)); if (newTitle) x.item.title = c.title.slice(0, 490);
     v.added = [...new Set((newTitle ? ['titre'] : []).concat(v.added, rec ? CorrectionsCore.enrich(x.item, rec, PEOPLE, CollabCore.creatorMatcher(PEOPLE)) : []))];
     v.found = c.source; v.confirmed = true; v.ignored = false; v.url = c.url || ''; v.cands = [];
     P.finish(x.item); next(x, i);

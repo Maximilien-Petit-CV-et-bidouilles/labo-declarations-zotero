@@ -65,6 +65,8 @@
     const k = titleKey(a); if (rec.type !== 'book' || k.split(' ').filter((w) => w.length > 2).length < 2) return false;
     return rec.titles.some((t) => [...t.matchAll(/\s*[,:;.]\s+/g)].some((m) => titleKey(t.slice(0, m.index)) === k && !/^(?:tomes?|vol(?:ume)?s?|t|parties?|livre|n)\b\.?\s*[°\divxlc]/i.test(t.slice(m.index + m[0].length))));
   }
+  // la notice a le même titre, au sous-titre près : celui du CV est gardé
+  const sameMainTitle = (a, rec) => rec.type === 'book' && (titleKey(rec.titles[0]) === titleKey(a) || gluedTitle(a, rec));
   const bookTitle = (it, rec) => sameTitle(it.title, rec) || (it.itemType === 'book' && gluedTitle(it.title, rec));
   const KINDS = { journalArticle: ['journal-article'], book: ['book', 'monograph', 'edited-book', 'reference-book'], bookSection: ['book-chapter', 'book-section'] };
   function sameWork(it, rec) {
@@ -181,10 +183,12 @@
     const seen = new Set();
     return recs.map((r) => [closeness(it, r), r]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).map((x) => x[1]).filter((r) => { const k = idOf(r); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max || 3);
   }
-  // Plusieurs notices d'un même livre, la même année (tirages, avec ou sans sous-titre) → une seule, sans l'ISBN ni ce sur quoi elles se contredisent ; null si ce sont des œuvres différentes (« tome 1 », « tome 2 »)
+  // Plusieurs notices d'un même livre, la même année (tirages, avec ou sans sous-titre, coquille dans le sous-titre) → une seule, sans l'ISBN ni ce sur quoi elles se contredisent ; null si ce sont des œuvres différentes (« tome 1 », « tome 2 »)
   function oneBook(it, recs) {
     const t = recs.map((r) => titleKey(r.title)), long = t.reduce((a, b) => (b.length > a.length ? b : a), '');
-    if (!recs.every((r, i) => r.type === 'book' && !r.doi && r.years.includes(yearOf(it)) && (long + ' ').startsWith(t[i] + ' '))) return null;
+    const nums = (k) => k.split(' ').filter((w) => /^(?:\d+\p{L}{0,3}|[ivx]+)$/u.test(w)).join(' '), rest = (k) => new Set(k.split(' ').slice(titleKey(it.title).split(' ').length));
+    const alike = (k) => { if ((long + ' ').startsWith(k + ' ')) return true; const a = rest(k), b = rest(long), n = [...a].filter((w) => b.has(w)).length; return a.size + b.size > 0 && 2 * n / (a.size + b.size) >= 0.8; };
+    if (!recs.every((r, i) => r.type === 'book' && !r.doi && r.years.includes(yearOf(it)) && nums(t[i]) === nums(long) && alike(t[i]))) return null;
     const same = (f) => (recs.every((r) => norm(r[f]) === norm(recs[0][f])) ? recs[0][f] : '');
     return { ...recs[0], isbn: '', publisher: same('publisher'), place: same('place'), edition: same('edition') };
   }
@@ -303,7 +307,7 @@
     return added;
   }
 
-  const api = { abbreviated, expand, givenOf, firstNames, record, sameTitle, sameWork, pick, biblio, plan, urlOf, crossref, identify, enrich, closeness, near, sure, lead, fromOpenalex, openalexUrl, openalex, fromBook, isbnOk, complement, sameConf, fromSameConf };
+  const api = { abbreviated, expand, givenOf, firstNames, record, sameTitle, sameMainTitle, sameWork, pick, biblio, plan, urlOf, crossref, identify, enrich, closeness, near, sure, lead, fromOpenalex, openalexUrl, openalex, fromBook, isbnOk, complement, sameConf, fromSameConf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CorrectionsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

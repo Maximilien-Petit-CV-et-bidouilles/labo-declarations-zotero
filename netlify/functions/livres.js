@@ -22,6 +22,9 @@ const textOf = (s) => String(s).replace(/<[^>]*>/g, "").replace(/&(?:#x([0-9a-f]
   .replace(/[\u0000-\u0008\u0080-\u009f]/g, "").replace(/\s+/g, " ").trim();
 const tidy = (v) => cut(v, 300).replace(/^[\s\[(]+|[\s\])/:;,]+$/g, "");
 
+// « Éditions du Seuil (Tours, impr. Mame) » : l'imprimeur n'est pas l'éditeur
+const noPrinter = (v) => v.replace(/\s*[([][^()[\]]*\bimpr(?:\.|im)[^()[\]]*[)\]]?$/i, "");
+
 // Réponse SRU (UNIMARC en XML) → livres. Lecture tolérante au préfixe des balises (mxc:datafield, datafield).
 function parse(xml, source) {
   const out = [];
@@ -34,7 +37,7 @@ function parse(xml, source) {
     out.push({
       source, url: /^https:\/\/(catalogue\.bnf\.fr\/ark:\/|(www\.)?sudoc\.(abes\.)?fr\/)[\w\/:.-]+$/.test(link) ? link : "",
       title, sub: tidy(get(["200"], "e")), year: +((get(["214", "210"], "d").match(/(?:19|20)\d\d/) || get(["100"], "a").slice(9, 13).match(/^(?:19|20)\d\d$/) || [0])[0]),
-      publisher: tidy(get(["214", "210"], "c")), place: tidy(get(["214", "210"], "a")), isbn: cut(get(["010"], "a"), 20), edition: tidy(get(["205"], "a")),
+      publisher: noPrinter(tidy(get(["214", "210"], "c"))), place: tidy(get(["214", "210"], "a")), isbn: cut(get(["010"], "a"), 20), edition: tidy(get(["205"], "a")),
       authors: zones.filter((z) => /^70[0-2]$/.test(z.tag)).slice(0, 20).map((z) => { const s = (c) => tidy((z.sub.find((x) => x[0] === c) || [])[1]); return { family: s("a"), given: s("b") }; }).filter((a) => a.family),
     });
   }

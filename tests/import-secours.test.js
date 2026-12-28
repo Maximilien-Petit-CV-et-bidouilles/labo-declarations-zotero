@@ -150,3 +150,15 @@ test("livres : un article n'est jamais proposé, les autres éditions le sont, u
   assert.equal(C.sure(cv, [b("Le Phénomène potager, tome 2", "", 1963)]), null); assert.equal(C.sure(cv, [b("Le Phénomène potager en ville", "", 1963)]), null);
   assert.equal(C.sure(it({ itemType: "book", title: "Stratégie", date: "1963" }), [b("Stratégie, structure et décision", "", 1963)]), null);      // un seul mot : trop court pour être sûr
 });
+
+test("livres : notices de la même année à une coquille près regroupées, titre du CV gardé, imprimeur retiré de l'éditeur", () => {
+  const b = (title, year, sub) => C.fromBook({ source: "BnF", title, sub: sub || "", year, isbn: "", publisher: "Éditions Exemple", authors: [{ family: "Durand", given: "Marie" }] }), T = "Le Phénomène potager";
+  const cv = it({ itemType: "book", title: "Le phénomène potager", date: "1963" }), S = ", essai sur les tendances jardinières des systèmes d'organisation modernes et sur leurs relations avec le climat";
+  const typo = b(T + S.replace("jardinières", "jardinière"), 1963), good = b(T + S, 1963);
+  assert.deepEqual(C.sure(cv, [typo, good, b(T, 1963), b(T + S, 1971)]).years, [1963]);
+  assert.equal(C.sure(cv, [b(T + S + ", tome 1", 1963), b(T + S + ", tome 2", 1963)]), null); assert.equal(C.sure(cv, [b(T, 1963, "tome I"), b(T, 1963, "tome II")]), null);
+  assert.equal(C.sure(cv, [b(T, 1963, "essai sur les légumes"), b(T, 1963, "exercices et corrigés")]), null);      // sous-titres sans rapport : on demande
+  assert.ok(C.sameMainTitle(cv.title, typo)); assert.ok(C.sameMainTitle(cv.title, b(T, 1963, "essai"))); assert.ok(!C.sameMainTitle(cv.title, b("Le Phénomène du potager", 1963)));
+  const P = require(F("livres.js")).__test.parse, pub = (v) => P(sru([book("mxc:", { url: "", title: T, year: 1963 }).replace("Éditions Exemple", v)]), "BnF")[0].publisher;
+  assert.equal(pub("Éditions Exemple (Tours, impr. Untel"), "Éditions Exemple"); assert.equal(pub("Éditions Exemple (Tours, Imprimerie Untel)"), "Éditions Exemple"); assert.equal(pub("Exemple (Groupe Autre)"), "Exemple (Groupe Autre"); assert.equal(pub("Impr. nationale"), "Impr. nationale");
+});
