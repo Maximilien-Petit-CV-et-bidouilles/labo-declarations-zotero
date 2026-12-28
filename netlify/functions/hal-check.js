@@ -1,7 +1,8 @@
 // netlify/functions/hal-check.js
 // Interroge l'API publique de HAL (sans clé) pour savoir ce qui est déjà déposé.
 //   GET  ?mode=collection          : notices de la collection du laboratoire
-//   GET  ?mode=author&idhal=<slug> : notices HAL d'un chercheur (champ authIdHal_s)
+//   GET  ?mode=author&idhal=&orcid=&idref=&nom=<Prénom Nom|ancien nom> : notices HAL d'un chercheur → { via, docs }
+//        par idHAL ; à défaut (ou s'il ne donne rien) par ORCID et IdRef, puis par nom complet. Chaque notice porte son origine (by : id | nom).
 //   POST {items:[{k,halId,doi,title}]} : recherche de ces publications dans tout HAL
 // Conseils de la documentation HAL : 500 à 1000 lignes par réponse, tri sur docid pour paginer,
 // caractères spéciaux Solr échappés ; la casse après /search/ distingue collection (MAJUSCULES) et portail.
@@ -32,12 +33,12 @@ const slim = (d) => ({
   inColl: [].concat(d.collCode_s || []).some((c) => String(c).toUpperCase() === COLLECTION.toUpperCase()),
 });
 
-async function query(path, params) {
+async function query(path, params, shape = slim) {
   const url = API + path + "?" + new URLSearchParams({ wt: "json", fl: FL, ...params });
   const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) });
   if (!r.ok) throw new Error("HAL " + r.status);
   const j = await r.json();
-  return { docs: (j.response?.docs || []).map(slim), total: j.response?.numFound || 0 };
+  return { docs: (j.response?.docs || []).map(shape), total: j.response?.numFound || 0 };
 }
 
 async function paged(path, q) {
@@ -53,6 +54,21 @@ async function paged(path, q) {
 // à l'intérieur de guillemets, seuls " et \ sont à neutraliser
 const esc = (s) => String(s).replace(/[\\"]/g, " ");
 const idN = (s) => String(s || "").trim().replace(/v\d+$/i, "");
+
+// ── Notices d'un chercheur ──
+const words = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1);
+const sameName = (a, b) => { const x = words(a).sort().join(" "); return !!x && x === words(b).sort().join(" "); };      // « M. Petit » n'est pas « Maximilien Petit » ; « Marie A. Durand » est « Marie Durand »
+const full = (d) => ({ ...slim(d), full: [].concat(d.authFullName_s || []).map(String).slice(0, 60) });
+const byAuthor = (q) => query("", { q, fl: FL + ",authFullName_s", rows: "500", sort: "producedDateY_i desc" }, full).then((r) => r.docs.filter((d) => d.id));
+async function author({ idhal, orcid, idref, names }) {
+  if (idhal) { const docs = await byAuthor('authIdHal_s:"' + idhal + '"'); if (docs.length || (!orcid && !idref && !names.length)) return { via: "idhal", docs: docs.map((d) => ({ ...d, by: "id" })) }; }
+  const ext = [orcid && `authORCIDIdExt_s:("${orcid}" OR "https://orcid.org/${orcid}")`, idref && `authIdRefIdExt_s:("${idref}" OR "https://www.idref.fr/${idref}")`].filter(Boolean);
+  // un identifiant que HAL ne connaît pas, ou refuse, ne doit pas empêcher la recherche par nom ; le nom, lui, doit aboutir
+  const [ids, found] = await Promise.all([Promise.all(ext.map((q) => byAuthor(q).catch((e) => { console.error("hal-check (identifiant) :", e && e.message); return []; }))),
+    Promise.all(names.map((n) => byAuthor('authFullName_t:"' + esc(n) + '"').then((l) => l.filter((d) => d.full.some((f) => sameName(f, n))))))]);
+  const out = new Map(); ids.flat().forEach((d) => out.set(d.id, { ...d, by: "id" })); found.flat().forEach((d) => { if (!out.has(d.id)) out.set(d.id, { ...d, by: "nom" }); });
+  const docs = [...out.values()].sort((a, b) => (b.year || 0) - (a.year || 0)); return { via: docs.some((d) => d.by === "id") ? "identifiant" : "nom", docs };
+}
 
 async function lookup(items) {
   const out = {};
@@ -104,9 +120,12 @@ exports.handler = async (event) => {
     }
     const qs = event.queryStringParameters || {};
     if (qs.mode === "author") {
-      const slug = String(qs.idhal || "");
-      if (!/^[A-Za-z0-9._-]{2,80}$/.test(slug)) return json(400, { error: "idHAL invalide" });
-      return json(200, { docs: await paged("", "authIdHal_s:" + slug) }, "public, max-age=300");
+      const get = (k, re) => { const v = String(qs[k] || "").trim(); return !v ? "" : re.test(v) ? v : null; };
+      const o = { idhal: get("idhal", /^[A-Za-z0-9._-]{2,80}$/), orcid: get("orcid", /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/), idref: get("idref", /^\d{8}[\dX]$/) };
+      if (Object.values(o).includes(null)) return json(400, { error: "identifiant invalide" });
+      o.names = String(qs.nom || "").split("|").map((n) => n.trim()).filter((n) => /^[\p{L}\p{M} .'’-]{4,80}$/u.test(n) && words(n).length >= 2).slice(0, 5);
+      if (!o.idhal && !o.orcid && !o.idref && !o.names.length) return json(400, { error: "chercheur inconnu" });
+      return json(200, await author(o), "public, max-age=300");
     }
     return json(200, { docs: await paged(COLLECTION + "/", "*:*") }, "public, max-age=300");
   } catch (e) {

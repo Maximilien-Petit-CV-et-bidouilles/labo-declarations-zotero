@@ -188,6 +188,10 @@ Deux notices de même titre comptent pour un seul travail si leurs années se su
 
 Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (auteurs hors laboratoire, à partir de 2 publications communes, seuil réglable, export CSV neutralisé contre l'injection de formules). Les anciens membres, archivés dans la liste des chercheurs, ne sont jamais comptés comme externes.
 
+### Notices HAL d’un chercheur (fiche)
+
+`hal-check` (`mode=author`) cherche par idHAL ; à défaut, ou si l’idHAL ne donne rien, par ORCID et IdRef, puis par nom complet et anciens noms (une initiale ne suffit pas). Trouvée par le nom seul, une notice n’est retenue par `chercheur.html` que si elle est dans la collection LAREQUOI, déjà dans Zotero à ce nom, ou cosignée par un membre du laboratoire ; les autres sont montrées à part (« peut-être un homonyme ») et ne sont pas comptées. Les articles, livres et chapitres absents de Zotero s’importent d’un lien (`import.html?hal=…&nom=…`, 20 au plus). Les champs HAL `authORCIDIdExt_s` et `authIdRefIdExt_s` n’ont pas été vérifiés sur la documentation : s’ils ne répondent pas, le nom prend le relais.
+
 ### Coller un CV (page Import)
 
 `assets/cv-parse.js` découpe le texte dans le navigateur : une ligne est une publication si elle commence par des auteurs, suivis d'une année et d'un titre ; le reste (menus, mandats, prix, thèses) est écarté et montré. Chaque publication est ensuite cherchée dans HAL (`hal-check`), puis dans Crossref (une requête par seconde). Seules celles qui sont reconnues, ou relues par la personne, sont cochées ; le texte du CV garde la priorité, la notice trouvée ne remplit que les champs vides et les prénoms abrégés. L'aperçu, les doublons et l'envoi sont ceux de l'import habituel. Les rubriques du CV (« Chapitres », « Communications »…) aident à trouver le type ; les liens DOI ou HAL cachés dans un collage Word ou web sont ajoutés au texte. La relecture en cours est gardée 30 jours dans le navigateur (`larequoi.import.cv`), jamais sur le serveur.

@@ -146,10 +146,13 @@
   }
 
   // Notices HAL d'un chercheur (par son idHAL)
-  async function author(idhal) {
-    const r = await fetch("/.netlify/functions/hal-check?mode=author&idhal=" + encodeURIComponent(idhal));
+  // ch : entrée de la liste des chercheurs → { via: "idhal" | "identifiant" | "nom", docs } ; voir hal-check.js
+  async function author(ch) {
+    const last = (v) => String(v || "").replace(/\/+$/, "").split("/").pop();
+    const q = new URLSearchParams({ mode: "author", idhal: last(ch.idhal), orcid: last(ch.orcid), idref: last(ch.idref), nom: [ch.nom].concat(ch.variantes || []).join("|") });
+    const r = await fetch("/.netlify/functions/hal-check?" + q);
     if (!r.ok) throw new Error("HAL");
-    return (await r.json()).docs || [];
+    const d = await r.json(); return { via: d.via || "", docs: d.docs || [] };
   }
   window.HalStatus = { run, author, judge, idN, doiN, LABELS };
 })();
