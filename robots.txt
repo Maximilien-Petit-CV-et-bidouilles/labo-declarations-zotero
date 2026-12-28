@@ -5,5 +5,6 @@ Disallow: /admin-journal.html
 Disallow: /admin-chercheurs.html
 Disallow: /admin-attente.html
 Disallow: /admin-corrections.html
+Disallow: /admin-restaurer.html
 Disallow: /auth.html
 Disallow: /.netlify/

@@ -19,7 +19,7 @@ const { record } = require("./lib/journal");
 const { openStore } = require("./lib/blobstore");
 const { readHealth } = require("./lib/backup-health");
 const { parseTex, setTex } = require("./lib/tex");
-const { KEY_RE, TEX, cleanSet, taken, wrongType, labelOf, zotero, readItems, suggestions } = require("./lib/corrections");
+const { KEY_RE, TEX, cleanSet, taken, wrongType, labelOf, zotero, readItems, writeItems, suggestions } = require("./lib/corrections");
 
 const MAX_ITEMS = 20, SHOWN = 20, TOP = 9999999999999;
 const ID_RE = /^\d{13}-[0-9a-f]{8}$/;
@@ -51,20 +51,6 @@ function unpatchFor(d, item) {
   return Object.keys(p).length ? p : null;
 }
 
-// Zotero n'écrit que les propriétés envoyées ; chaque notice porte sa version
-async function writeItems(z, objs) {
-  const out = new Map(); if (!objs.length) return out;
-  const r = await fetch(z.url, { method: "POST", headers: { ...z.headers, "Content-Type": "application/json" }, body: JSON.stringify(objs), signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw Object.assign(new Error("écriture " + r.status), { status: r.status });
-  const b = await r.json();
-  objs.forEach((o, i) => {
-    const k = String(i), bad = b.failed && b.failed[k];
-    if ((b.successful && b.successful[k]) || (b.unchanged && b.unchanged[k])) out.set(o.key, { ok: true });
-    else if (bad && bad.code === 412) out.set(o.key, { ok: false, message: "Modifiée entre-temps : laissée intacte." });
-    else out.set(o.key, { ok: false, message: "Refusée par Zotero" + (bad && bad.message ? " : " + String(bad.message).slice(0, 150) : ".") });
-  });
-  return out;
-}
 const upstream = (e) => {
   console.error("admin-corrections : Zotero", e && e.message);
   if (e && e.status === 429) return json(429, { error: "rate_limited", message: "Zotero est surchargé : réessayez dans quelques secondes." });

@@ -1,0 +1,58 @@
+# Restaurer une sauvegarde : comparaison (automatique ou fichier), récupération des supprimées (tout est simulé)
+from commun import *
+import subprocess,time,json,gzip
+from playwright.sync_api import sync_playwright
+U='http://localhost:8830'
+srv=subprocess.Popen(['python3','-m','http.server','8830','--directory',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+STUB=open(ICI+'/admin_hal.py').read().split('STUB="""')[1].split('"""')[0]
+res=[]
+def ok(c,m,i=''): res.append((m,bool(c))); print(('OK  ' if c else 'FAIL'),m,'' if c else i)
+sp=lambda t:t.replace('\u00a0',' ')
+L='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+def K(i): return 'KKKKKK'+L[i//32]+L[i%32]
+def it(i,**o): return {**{'key':K(i),'version':3,'itemType':'journalArticle','title':'Une notice inventée numéro %d'%i,'date':'2025','creators':[{'creatorType':'author','firstName':'Zoé','lastName':'Morel'}],'tags':[],'collections':[],'relations':{},'dateAdded':'2025-01-01T00:00:00Z'},**o}
+OLD=[it(i) for i in range(40)]+[it(50,title='Un doublon supprimé exprès',DOI='10.1234/dbl'),{'key':K(60),'itemType':'note','note':'n','parentItem':K(0)},{'key':K(61),'itemType':'attachment','linkMode':'imported_url','title':'PDF','parentItem':K(0)}]
+def backup(lib='1'): return json.dumps({'exportedAt':'2026-12-27T02:30:00Z','library':{'type':'users','id':lib},'count':len(OLD),'complete':True,'items':[{'key':d['key'],'data':d} for d in OLD]})
+def fresh(): return [it(i) for i in range(30,38)]+[it(38,title='Titre <b>corrigé</b> depuis',date='2026'),it(39,deleted=1),it(70,title='Version gardée du doublon',DOI='10.1234/dbl')]
+S={'now':fresh(),'fail':0}; posts=[]; urls=[]
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    def page(w=1280):
+        pg=b.new_context(viewport={'width':w,'height':900}).new_page(); pg.errs=[]; pg.on('pageerror',lambda e:pg.errs.append(str(e)))
+        def route(r):
+            u=r.request.url
+            if 'identity.netlify.com' in u: return r.fulfill(body=STUB,content_type='application/javascript')
+            if not u.startswith(U): return r.abort()
+            if 'functions' in u: urls.append(u)
+            if 'admin-backup?list=1' in u: return r.fulfill(json={'backups':['zotero-2026-12-27.json.gz','zotero-2026-12-26.json.gz']})
+            if 'admin-backup?' in u: return r.fulfill(body=gzip.compress(backup().encode()),headers={'Content-Type':'application/gzip'})
+            if 'admin-restore' in u:
+                if r.request.method=='GET': return r.fulfill(json={'library':{'type':'users','id':'1'},'items':S['now']})
+                x=json.loads(r.request.post_data); posts.append(x)
+                if S['fail'] and len(posts)>=S['fail']: return r.fulfill(status=502,json={'message':'Zotero ne répond pas.'})
+                return r.fulfill(json={'results':[{'key':d['key'],'ok':True,'how':'corbeille' if d['key']==K(39) else 'recréée'} for d in x['items']]})
+            return r.continue_()
+        pg.route('**/*',route); pg.goto(U+'/admin-restaurer.html'); pg.wait_for_selector('#source option[value^=zotero]',state='attached'); pg.wait_for_timeout(200); return pg
+    def compare(pg): pg.click('#go'); pg.wait_for_function("!document.getElementById('go').disabled"); pg.wait_for_timeout(100)
+    n=lambda pg,i:pg.inner_text('#'+i)
+    def axe(pg): pg.add_script_tag(content=AXE); return [v['id'] for v in pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa']})")['violations']]
+    pg=page(); ok(pg.is_hidden('#fileBox') and pg.is_hidden('#results'),'liste des sauvegardes, rien comparé'); compare(pg)
+    ok([n(pg,x) for x in ('nDeleted','nModified','nAdded','nSame')]==['32','1','1','8'],'quatre compteurs',[n(pg,x) for x in ('nDeleted','nModified','nAdded','nSame')]); ok(any('lecture=1' in u for u in urls) and not posts,'lue pour comparaison, rien d’écrit')
+    t=sp(pg.inner_text('#rows')); ok('Dans la corbeille' in t and 'doublon probable' in t and '1 fichier (PDF ou capture) sera à rajouter' in t and '1 note ou lien joint sera récupéré' in t,'états expliqués',t[:600])
+    ok(pg.is_disabled('#restore') and pg.locator('[data-pick]:checked').count()==0,'rien de coché d’avance'); pg.check('#pickAll'); ok(n(pg,'restore')=='Récupérer la sélection (31)' and not pg.locator('#rows tr',has_text='doublon supprimé').locator('input').is_checked(),'« Tout cocher » laisse les doublons',n(pg,'restore'))
+    ok(not axe(pg),'axe, supprimées',axe(pg)); pg.screenshot(path=OUT+'rest1280.png')
+    said=[]; pg.once('dialog',lambda d:(said.append(sp(d.message)),d.dismiss())); pg.click('#restore'); pg.wait_for_timeout(200); ok('31 éléments' in said[0] and not posts,'confirmation refusée : rien d’envoyé',said)
+    S['fail']=2; pg.once('dialog',lambda d:d.accept()); pg.click('#restore'); pg.wait_for_selector('#msg.error'); m=sp(n(pg,'msg')); a=len(posts[0]['items']); ok(a==20 and '19 éléments récupérés sur 31' in m and 'ne répond pas' in m,'panne au 2e envoi : dite',(a,m)); ok(K(60) in [d['key'] for d in posts[0]['items']] and K(61) not in [d['key'] for d in posts[0]['items']] and posts[0]['library']=={'type':'users','id':'1'},'la note part avec sa notice, pas le PDF')
+    ok(n(pg,'restore')=='Récupérer la sélection (12)','le reste est encore coché',n(pg,'restore')); S['fail']=0; pg.once('dialog',lambda d:d.accept()); pg.click('#restore'); pg.wait_for_selector('#msg.ok'); ok('12 éléments récupérés' in sp(n(pg,'msg')) and pg.locator('.tag.ok').count()==31 and pg.locator('[data-pick]').count()==1,'puis récupéré',n(pg,'msg'))
+    pg.select_option('#view','modified'); pg.click('.diff summary'); t=sp(pg.inner_text('#rows')); ok('Titre <b>corrigé</b> depuis' in t and 'Sauvegarde : 2025' in t and 'Aujourd’hui : 2026' in t and pg.is_hidden('#bulk') and pg.locator('#rows b').count()==0,'modifiée : avant et après, sans bouton',t); ok(not axe(pg),'axe, modifiées'); pg.screenshot(path=OUT+'rest_mod.png')
+    pg.select_option('#view','added'); ok('Version gardée' in n(pg,'rows'),'ajoutées'); ok(not pg.errs,'aucune erreur JS',pg.errs)
+    # fichier de l'ordinateur
+    pg.select_option('#source','file'); ok(pg.is_visible('#fileBox'),'choix d’un fichier'); compare(pg); ok('Choisissez d’abord' in n(pg,'msg'),'sans fichier : dit')
+    for name,data,word in (('a.json',b'rien','lisible'),('b.gz',b'\x1f\x8bcasse','abîmé'),('c.json',backup('2').encode(),'autre bibliothèque')):
+        pg.set_input_files('#file',{'name':name,'mimeType':'application/octet-stream','buffer':data}); compare(pg); ok(word in n(pg,'msg') and pg.is_hidden('#results'),'fichier refusé : '+word,n(pg,'msg'))
+    for name,data in (('s.json',backup().encode()),('s.json.gz',gzip.compress(backup().encode()))):
+        pg.set_input_files('#file',{'name':name,'mimeType':'application/octet-stream','buffer':data}); compare(pg); ok(n(pg,'nDeleted')=='32',name+' accepté',n(pg,'msg'))
+    ok(not pg.errs,'aucune erreur JS (fichiers)',pg.errs); pg.close()
+    for w in (375,320):
+        pg=page(w); compare(pg); pg.check('[data-pick]'); ok(pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll("#results button,#results input,#results select")].every(e=>e.getBoundingClientRect().right<=innerWidth)'),'%d px : rien ne sort de l’écran'%w); ok(not axe(pg) and not pg.errs,'%d px : axe et JS'%w); pg.locator('#results').scroll_into_view_if_needed(); pg.screenshot(path=OUT+'rest%d.png'%w); pg.close()
+srv.terminate(); print('ECHECS:',[m for m,c in res if not c])

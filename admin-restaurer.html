@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Restaurer une sauvegarde</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* bandeau et navigation (identiques aux autres pages) */
+    .institution-bar { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 44px; font-size: .73rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .institution-bar .labo-name { display: flex; align-items: center; gap: 14px; font-size: .78rem; font-weight: 700; }
+    .institution-bar .labo-name::before { content: ''; display: block; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.6); border-radius: 3px; background: rgba(255,255,255,.12); flex-shrink: 0; }
+    .institution-bar .tagline { color: rgba(255,255,255,.8); font-weight: 400; font-size: .7rem; }
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
+    h1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.2; margin-bottom: 6px; }
+    .sub { color: var(--muted); max-width: 75ch; margin-bottom: 14px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    #lastUpdate { color: var(--muted); font-size: .85rem; }
+
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    .controls-block { background: var(--page); border: 1px solid var(--rule); }
+    .controls { display: grid; grid-template-columns: minmax(200px,2fr) repeat(4, minmax(140px,1fr)) auto auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls { grid-template-columns: 1fr; } }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); }
+    .stat { padding: 12px 18px; border-right: 1px solid var(--rule); }
+    .stat:last-child { border-right: 0; }
+    .stat b { display: block; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 400; line-height: 1.1; }
+    .stat span { font-size: .8rem; color: var(--muted); }
+    .pager { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .pager .side { display: flex; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); }
+
+    .table-wrap { background: var(--page); border: 1px solid var(--rule); border-top: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--field-bg); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td.right { text-align: right; font-variant-numeric: tabular-nums; }
+    .title { font-weight: 600; }
+    .mini { color: var(--muted); font-size: .82rem; }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tag { display: inline-block; padding: 2px 9px; border: 1px solid var(--rule-dark); border-radius: 2px; background: #fff; font-size: .78rem; font-weight: 600; }
+    .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+    .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .axes { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: .72rem; padding: 1px 7px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--chip-text); border-radius: 10px; }
+    .act { margin-top: 8px; }
+    .dnote { display: block; color: var(--muted); font-size: .8rem; margin-top: 3px; }
+
+    @media (max-width: 740px) {
+      .institution-bar { padding: 0 16px; }
+      .institution-bar .tagline { display: none; }
+      .topnav { padding: 0 12px; overflow-x: auto; }
+      main { padding: 24px 14px 56px; }
+      h1 { font-size: 1.7rem; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { border-bottom: 3px solid var(--rule); padding: 8px 0; }
+      td { display: flex; gap: 12px; border: 0; padding: 4px 14px; }
+      td::before { content: attr(data-label); flex: 0 0 105px; color: var(--muted); font-size: .8rem; }
+      td.td-title { display: block; }
+      td.td-title::before { content: none; }
+      td.right { text-align: left; }
+    }
+  
+    .tabs-note { color: var(--muted); font-size: .85rem; padding: 0 18px 12px; }
+    .progress { color: var(--muted); font-size: .85rem; padding: 8px 18px; border-top: 1px solid var(--rule); }
+    .rowbtn { padding: 5px 10px; font-size: .8rem; }
+    a.btnlink { display: inline-block; padding: 5px 10px; font-size: .8rem; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 2px; text-decoration: none; }
+    a.btnlink:hover { background: #6d1421; color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .stats5 { grid-template-columns: repeat(4, 1fr); }
+    .controls2 { display: grid; grid-template-columns: repeat(5, minmax(140px,1fr)) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 1100px) { .controls2 { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 740px)  { .controls2 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px)  { .controls2 { grid-template-columns: 1fr; } }
+    .controls3 { display: grid; grid-template-columns: minmax(200px,1.3fr) minmax(120px,.7fr) minmax(200px,1fr) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    @media (max-width: 900px) { .controls3 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .controls3 { grid-template-columns: 1fr; } }
+    #manual a { margin-right: 14px; font-weight: 600; white-space: nowrap; }
+    .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 18px; align-items: end; }
+    .filters .field { flex: 0 1 384px; min-width: 0; } @media (max-width: 480px) { .filters .field, .filters button { flex: 1 1 100%; } }
+    td.when { white-space: nowrap; }
+    .bulk { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--rule); }
+    .bulk label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; cursor: pointer; }
+    .bulk .muted { margin-right: auto; }
+    .bulk input, td.pick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+    td.pick label { display: inline-flex; padding: 8px; margin: -8px; cursor: pointer; }
+    .nopick .pick { display: none; }
+    .views { padding: 14px 18px; border-top: 1px solid var(--rule); } .views select { max-width: 384px; display: block; }
+    .diff { margin-top: 6px; } .diff summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
+    .diff dl { margin: 6px 0 0; } .diff dt { font-weight: 600; margin-top: 8px; } .diff dd { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .diff dd span { color: var(--muted); }
+    .title, .mini { overflow-wrap: anywhere; }
+    .code { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--muted); word-break: break-all; }
+</style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+  </header>
+
+  <nav class="topnav" aria-label="Navigation principale">
+    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
+    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
+    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
+    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
+    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
+    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
+    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
+    <a href="/theses.html"><span class="icon" aria-hidden="true">🎓</span> Thèses</a>
+    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
+    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  </nav>
+
+  <main id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Back-office</span></p>
+      <h1>Restaurer une <em>sauvegarde</em></h1>
+      <p class="sh-desc">Compare une sauvegarde à la bibliothèque Zotero actuelle, puis récupère les notices supprimées que vous cochez. Rien n’est écrit sans votre accord, et rien n’est jamais supprimé ni remplacé. <a href="/admin.html">Retour à l’Admin</a></p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+
+    <div id="gate" class="panel">🔒 Connectez-vous pour comparer une sauvegarde.</div>
+
+    <div id="app" hidden>
+      <div class="controls-block">
+        <div class="filters">
+          <div class="field"><label for="source">Sauvegarde</label><select id="source" style="width:100%"><option value="file">Un fichier de mon ordinateur</option></select></div>
+          <div class="field" id="fileBox"><label for="file">Fichier (.json ou .json.gz)</label><input type="file" id="file" accept=".json,.gz,application/json,application/gzip" style="width:100%"></div>
+          <button type="button" class="primary" id="go">Comparer</button>
+        </div>
+        <div class="progress" id="info" role="status" aria-live="polite">Choisissez une sauvegarde. La comparaison ne modifie rien.</div>
+      </div>
+      <div class="controls-block" id="results" hidden style="margin-top:20px">
+        <div class="stats">
+          <div class="stat"><b id="nDeleted">0</b><span>supprimées depuis</span></div>
+          <div class="stat"><b id="nModified">0</b><span>modifiées depuis</span></div>
+          <div class="stat"><b id="nAdded">0</b><span>ajoutées depuis</span></div>
+          <div class="stat"><b id="nSame">0</b><span>identiques</span></div>
+        </div>
+        <div class="views field"><label for="view">Afficher</label><select id="view" style="width:100%"><option value="deleted">Supprimées depuis la sauvegarde</option><option value="modified">Modifiées depuis la sauvegarde</option><option value="added">Ajoutées depuis la sauvegarde</option></select></div>
+        <p class="tabs-note" id="note"></p>
+        <div class="bulk" id="bulk">
+          <label><input type="checkbox" id="pickAll"> <span id="pickAllText">Tout cocher</span></label>
+          <span class="muted" id="pickN" role="status" aria-live="polite"></span>
+          <button type="button" class="primary" id="restore" disabled>Récupérer la sélection</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr">Résultat de la comparaison</caption>
+            <thead><tr><th scope="col" class="pick" style="width:46px"><span class="sr">Choisir</span></th><th scope="col" style="width:80px">Année</th><th scope="col" style="width:130px">Type</th><th scope="col">Notice</th><th scope="col" style="width:280px">État</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/assets/restore-core.js"></script>
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const TYPE = { journalArticle:'Article', book:'Ouvrage', bookSection:'Chapitre', conferencePaper:'Communication', report:'Rapport', thesis:'Thèse', attachment:'Pièce jointe', note:'Note' };
+    let BACKUP = null, RESULT = null, FROM = '', BUSY = false;
+    const PICK = new Set(), DONE = new Map();            // cochées ; résultat des notices déjà traitées
+
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg'); el.className = kind || 'info'; el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
+    }
+    function showAuthUI(user){
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged; $('app').hidden = !logged;
+    }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    async function authedFetch(url, opts = {}){
+      const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (!user) return new Response(JSON.stringify({ error:'unauthorized', message:'Connexion requise.' }), { status:401, headers:{ 'Content-Type':'application/json' } });
+      const token = await user.jwt();
+      const headers = new Headers(opts.headers || {});
+      headers.set('Authorization', 'Bearer ' + token);
+      return fetch(url, { ...opts, headers, cache:'no-store' });
+    }
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; return e;
+    }
+    const networkError = () => Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status:0 });
+    async function api(url, body){
+      let r; try { r = await authedFetch(url, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) } : {}); } catch (e) { throw networkError(); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
+      return data;
+    }
+    function problem(e){
+      console.error(e); setMsg(e.message, 'error');
+      if (e.status === 401) openLogin();
+      if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+    }
+
+    const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('fr-FR', { timeZone:'Europe/Paris', dateStyle:'short', timeStyle:'short' }); };
+    const many = (n, one, more) => n + '\u00a0' + (n > 1 ? more : one);
+    const yearOf = (d) => (String(d.date || '').match(/(?:19|20)\d\d/) || [''])[0];
+
+    async function loadList(){
+      try {
+        const d = await api('/.netlify/functions/admin-backup?list=1');
+        const names = d.backups || [];
+        $('source').innerHTML = names.map(n => `<option value="${escapeHtml(n)}">Sauvegarde automatique du ${escapeHtml((n.match(/\d{4}-\d{2}-\d{2}/) || [''])[0].split('-').reverse().join('/'))}</option>`).join('') + '<option value="file">Un fichier de mon ordinateur</option>';
+      } catch (e) { problem(e); }
+      $('fileBox').hidden = $('source').value !== 'file';
+    }
+    // texte d'une sauvegarde, compressée ou non (certains navigateurs décompressent tout seuls au téléchargement)
+    async function textOf(blob){
+      const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+      if (head[0] !== 0x1f || head[1] !== 0x8b) return blob.text();
+      if (typeof DecompressionStream === 'undefined') throw new Error('Votre navigateur ne sait pas ouvrir ce fichier compressé : mettez-le à jour, ou décompressez le fichier avant.');
+      return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    async function readSource(){
+      if ($('source').value === 'file') {
+        const f = $('file').files[0]; if (!f) throw new Error('Choisissez d’abord un fichier de sauvegarde.');
+        if (f.size > 30e6) throw new Error('Ce fichier est trop volumineux.');
+        return { blob: f, from: f.name };
+      }
+      const name = $('source').value; let r;
+      try { r = await authedFetch('/.netlify/functions/admin-backup?lecture=1&get=' + encodeURIComponent(name)); } catch (e) { throw networkError(); }
+      if (!r.ok) throw failure(r.status, await r.json().catch(() => ({})));
+      return { blob: await r.blob(), from: name };
+    }
+    async function compare(){
+      if (BUSY) return; BUSY = true; $('go').disabled = true; setMsg(''); $('results').hidden = true;
+      try {
+        $('info').textContent = 'Lecture de la sauvegarde…';
+        const src = await readSource(); let text;
+        try { text = await textOf(src.blob); } catch (e) { throw /navigateur/.test(e.message) ? e : new Error('Ce fichier est abîmé ou n’est pas une sauvegarde.'); }
+        const b = RestoreCore.read(text); if (!b.ok) throw new Error(b.message);
+        $('info').textContent = 'Lecture de la bibliothèque Zotero actuelle…';
+        const cur = await api('/.netlify/functions/admin-restore');
+        if (cur.library.id !== b.data.library.id || cur.library.type !== b.data.library.type) throw new Error('Cette sauvegarde vient d’une autre bibliothèque Zotero : comparaison impossible.');
+        BACKUP = b.data; FROM = src.from; RESULT = RestoreCore.compare(BACKUP.items, cur.items); PICK.clear(); DONE.clear();
+        $('info').textContent = `Sauvegarde du ${fmtDate(BACKUP.at) || 'date inconnue'} : ${many(BACKUP.items.length, 'élément', 'éléments')} (notices et pièces jointes).${BACKUP.complete ? '' : ' Attention : cette sauvegarde était incomplète.'} Rien n’a été modifié.`;
+        $('view').value = 'deleted'; $('results').hidden = false; render();
+      } catch (e) { if (e.status) problem(e); else setMsg(e.message, 'error'); $('info').textContent = 'Comparaison non faite.'; }
+      finally { BUSY = false; $('go').disabled = false; if (!$('results').hidden) renderBulk(); }
+    }
+
+    const NOTE = {
+      deleted: 'Notices de la sauvegarde qui ne sont plus dans Zotero. Certaines ont pu être supprimées volontairement, comme un doublon : ne cochez que celles à récupérer.',
+      modified: 'Pour information : cette page ne remet pas encore les anciennes valeurs.',
+      added: 'Notices créées après la sauvegarde. Elles ne sont jamais touchées.' };
+    const pickable = () => RESULT.deleted.filter(x => x.can && !DONE.has(x.data.key));
+    function stateOf(x){
+      const d = DONE.get(x.data.key);
+      if (d) return d.ok ? `<span class="tag ok">${d.how === 'corbeille' ? 'Sortie de la corbeille' : 'Recréée'}</span>${d.message ? `<span class="dnote">${escapeHtml(d.message)}</span>` : ''}` : `<span class="tag warn">Non récupérée</span><span class="dnote">${escapeHtml(d.message)}</span>`;
+      const notes = [];
+      if (x.twin) notes.push('Une notice semblable existe déjà dans Zotero : doublon probable.');
+      if (!x.can) notes.push(/^imported/.test(x.data.linkMode || '') ? 'Le fichier n’est pas dans la sauvegarde : impossible à récupérer ici.' : 'Impossible à récupérer ici.');
+      if (x.files) notes.push(`${many(x.files, 'fichier (PDF ou capture) sera à rajouter', 'fichiers (PDF ou captures) seront à rajouter')} à la main.`);
+      if (x.kids.length) notes.push(`${many(x.kids.length, 'note ou lien joint sera récupéré', 'notes ou liens joints seront récupérés')} aussi.`);
+      return `<span class="tag${x.twin || !x.can ? ' warn' : ''}">${x.state === 'trash' ? 'Dans la corbeille de Zotero' : 'Supprimée définitivement'}</span>${notes.map(t => `<span class="dnote">${escapeHtml(t)}</span>`).join('')}`;
+    }
+    const line = (d, state, pick) => `<tr>${pick}<td data-label="Année">${escapeHtml(yearOf(d) || '—')}</td><td data-label="Type">${escapeHtml(TYPE[d.itemType] || d.itemType)}</td>
+        <td class="td-title" data-label="Notice"><div class="title">${escapeHtml(d.title || (d.itemType === 'note' ? 'Note' : '(sans titre)'))}</div><div class="mini">${escapeHtml(RestoreCore.show('creators', d.creators))}</div>${state.more || ''}</td>
+        <td data-label="État"><div>${state.html}</div></td></tr>`;
+    function render(){
+      const v = $('view').value, R = RESULT, noPick = '<td class="pick"></td>';
+      [['nDeleted', R.deleted.length], ['nModified', R.modified.length], ['nAdded', R.added.length], ['nSame', R.same]].forEach(([id, n]) => { $(id).textContent = n; });
+      $('note').textContent = NOTE[v]; $('bulk').hidden = v !== 'deleted' || !R.deleted.length; document.querySelector('#results table').classList.toggle('nopick', $('bulk').hidden);
+      const open = new Set([...document.querySelectorAll('.diff[open]')].map(e => e.dataset.k));
+      $('rows').innerHTML = (v === 'deleted' ? R.deleted.map(x => { const k = x.data.key, ok = x.can && !DONE.has(k); return line(x.data, { html: stateOf(x) }, `<td class="pick" data-label="Choisir">${ok ? `<label><input type="checkbox" data-pick="${escapeHtml(k)}"${PICK.has(k) ? ' checked' : ''}><span class="sr">Choisir ${escapeHtml(x.data.title || 'cette notice')}</span></label>` : ''}</td>`); })
+        : v === 'modified' ? R.modified.map(x => line(x.now, { html: escapeHtml(x.diff.map(f => f.label).join(', ')), more: `<details class="diff" data-k="${escapeHtml(x.data.key)}"${open.has(x.data.key) ? ' open' : ''}><summary>Voir l’avant et l’après</summary><dl>${x.diff.map(f => `<dt>${escapeHtml(f.label)}</dt><dd><span>Sauvegarde : </span>${escapeHtml(f.before || 'vide')}</dd><dd><span>Aujourd’hui : </span>${escapeHtml(f.now || 'vide')}</dd>`).join('')}</dl></details>` }, noPick))
+        : R.added.map(d => line(d, { html: 'Ajoutée le ' + escapeHtml(fmtDate(d.dateAdded) || '—') }, noPick))).join('')
+        || `<tr><td colspan="5" class="muted">${v === 'deleted' ? 'Aucune notice supprimée depuis cette sauvegarde.' : v === 'modified' ? 'Aucune notice modifiée.' : 'Aucune notice ajoutée.'}</td></tr>`;
+      renderBulk();
+    }
+    function renderBulk(){
+      const all = pickable(), safe = all.filter(x => !x.twin), n = all.filter(x => PICK.has(x.data.key)).length;
+      $('pickAll').checked = safe.length > 0 && safe.every(x => PICK.has(x.data.key)); $('pickAll').indeterminate = n > 0 && !$('pickAll').checked; $('pickAll').disabled = BUSY || !safe.length;
+      $('pickAllText').textContent = `Tout cocher, sauf doublons probables (${safe.length})`; $('pickN').textContent = n ? many(n, 'cochée', 'cochées') : '';
+      $('restore').disabled = BUSY || !n; $('restore').textContent = n ? `Récupérer la sélection (${n})` : 'Récupérer la sélection';
+    }
+    async function restore(){
+      const list = pickable().filter(x => PICK.has(x.data.key)); if (BUSY || !list.length) return;
+      const twins = list.filter(x => x.twin).length;
+      if (!window.confirm(`Récupérer ${many(list.length, 'élément', 'éléments')} dans Zotero ?\n\nAucune notice existante ne sera modifiée.${twins ? `\nAttention : ${many(twins, 'doublon probable', 'doublons probables')} dans la sélection.` : ''}`)) return;
+      BUSY = true; $('go').disabled = true; renderBulk(); let stop = null, lost = 0;
+      // paquets de 20 au plus ; une notice part toujours avec ses notes et liens (au-delà de 19, ils sont annoncés comme laissés de côté)
+      const packs = [[]];
+      list.forEach(x => { const kids = x.kids.slice(0, 19); lost += x.kids.length - kids.length; const g = [x.data, ...kids]; if (packs[packs.length - 1].length + g.length > 20) packs.push([]); packs[packs.length - 1].push(...g); });
+      let done = 0;
+      for (const p of packs) {
+        setMsg(`Récupération… ${done}/${list.length}`, 'info');
+        try {
+          const r = await api('/.netlify/functions/admin-restore', { library: BACKUP.library, from: FROM, items: p }), got = new Map(r.results.map(x => [x.key, x]));
+          list.forEach(x => { const g = got.get(x.data.key); if (!g) return; const bad = x.kids.filter(k => got.get(k.key) && !got.get(k.key).ok).length; DONE.set(x.data.key, g.ok && bad ? { ...g, message: many(bad, 'note ou lien joint n’a', 'notes ou liens joints n’ont') + ' pas pu être récupéré' + (bad > 1 ? 's.' : '.') } : g); PICK.delete(x.data.key); done++; });
+        } catch (e) { stop = e; break; }
+      }
+      BUSY = false; $('go').disabled = false; const ok = list.filter(x => (DONE.get(x.data.key) || {}).ok).length;
+      render();
+      if (stop) { problem(stop); if (stop.status !== 401 && stop.status !== 403) setMsg(`${many(ok, 'élément récupéré', 'éléments récupérés')} sur ${list.length}. ${stop.message}`, 'error'); }
+      else if (ok < list.length || lost) setMsg(`${many(ok, 'élément récupéré', 'éléments récupérés')} sur ${list.length}.${ok < list.length ? ' Les raisons sont indiquées dans la liste.' : ''}${lost ? ` ${many(lost, 'note ou lien joint laissé', 'notes ou liens joints laissés')} de côté.` : ''}`, 'error');
+      else setMsg(`${many(ok, 'élément récupéré', 'éléments récupérés')} dans Zotero.`, 'ok');
+    }
+    $('source').addEventListener('change', () => { $('fileBox').hidden = $('source').value !== 'file'; });
+    $('go').addEventListener('click', compare);
+    $('view').addEventListener('change', render);
+    $('pickAll').addEventListener('change', (e) => { if (e.target.checked) pickable().filter(x => !x.twin).forEach(x => PICK.add(x.data.key)); else PICK.clear(); render(); });
+    $('rows').addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.pick; if (!k) return; if (e.target.checked) PICK.add(k); else PICK.delete(k); renderBulk(); });
+    $('restore').addEventListener('click', restore);
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
+
+    if (window.netlifyIdentity){
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) { loadList(); } else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); loadList(); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); BACKUP = RESULT = null; PICK.clear(); $('results').hidden = true; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.init();
+    } else {
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    }
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

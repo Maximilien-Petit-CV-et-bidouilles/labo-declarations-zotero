@@ -49,7 +49,7 @@ exports.handler = async (event, context) => {
       const buf = await store.get(name, { type: "arrayBuffer" });
       if (!buf) return json(404, { error: "not_found", message: "Cette sauvegarde n'existe plus." });
       if (buf.byteLength > 4500000) return json(413, { error: "too_large", message: "Cette sauvegarde est trop volumineuse pour un téléchargement direct : exportez-la depuis Zotero." });
-      await record(event, auth, { action: "backup", target: name, detail: "téléchargement d'une sauvegarde automatique" });
+      await record(event, auth, { action: "backup", target: name, detail: qs.lecture ? "lue pour comparaison (page Restaurer)" : "téléchargement d'une sauvegarde automatique" });
       return {
         statusCode: 200,
         isBase64Encoded: true,

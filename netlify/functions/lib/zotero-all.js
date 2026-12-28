@@ -9,7 +9,7 @@ const PAGE = 100;
 
 const pause = (ms) => new Promise((res) => setTimeout(res, ms));
 
-async function page(cfg, start, timeout, itemType) {
+async function page(cfg, start, timeout, itemType, trashed) {
   const url = new URL(`${API}/${cfg.libraryType}/${cfg.libraryId}/items`);
   url.searchParams.set("format", "json");
   url.searchParams.set("include", "data");
@@ -18,6 +18,7 @@ async function page(cfg, start, timeout, itemType) {
   url.searchParams.set("sort", "dateAdded");
   url.searchParams.set("direction", "asc");
   if (itemType) url.searchParams.set("itemType", itemType);
+  if (trashed) url.searchParams.set("includeTrashed", "1");       // corbeille comprise (page Restaurer)
   let r, text;
   for (let essai = 1; ; essai++) {                 // jusqu'à 3 essais sur 429, 5xx ou coupure réseau
     try {
@@ -45,7 +46,7 @@ async function once(cfg, opts) {
   const seen = new Map();
   let start = 0, total = null, version = null;
   for (let guard = 0; guard < 500 && start < max; guard++) {
-    const p = await page(cfg, start, timeout, opts && opts.itemType);
+    const p = await page(cfg, start, timeout, opts && opts.itemType, opts && opts.trashed);
     if (version == null) version = p.version;
     if (total == null) total = p.total;
     if (!p.items.length) break;

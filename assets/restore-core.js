@@ -1,0 +1,56 @@
+// Comparaison d'une sauvegarde Zotero avec la bibliothèque actuelle (admin-restaurer.html). Aucune écriture, aucun réseau.
+(function (root) {
+  // champs qui changent sans que personne n'ait rien corrigé
+  const SKIP = new Set(['key', 'version', 'dateAdded', 'dateModified', 'relations', 'lastRead', 'md5', 'mtime', 'deleted']);
+  const LABEL = { itemType: 'Type', title: 'Titre', creators: 'Auteurs', date: 'Date', publicationTitle: 'Revue', bookTitle: 'Ouvrage', conferenceName: 'Colloque', proceedingsTitle: 'Actes', publisher: 'Éditeur', institution: 'Institution', place: 'Lieu', eventPlace: 'Lieu du colloque', volume: 'Volume', issue: 'Numéro', pages: 'Pages', series: 'Collection éditoriale', edition: 'Édition', DOI: 'DOI', ISBN: 'ISBN', ISSN: 'ISSN', url: 'Adresse', language: 'Langue', abstractNote: 'Résumé', extra: 'Extra', tags: 'Étiquettes', collections: 'Collections', note: 'Note', parentItem: 'Notice liée', filename: 'Fichier', accessDate: 'Consulté le', shortTitle: 'Titre abrégé', citationKey: 'Clé de citation', rights: 'Droits', libraryCatalog: 'Catalogue' };
+  const dataOf = (x) => (x && x.data) || x || {};
+  const person = (c) => (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim() + (c.creatorType && c.creatorType !== 'author' ? ' (' + c.creatorType + ')' : '');
+  function show(field, v) {
+    if (v == null || v === false) return '';
+    if (field === 'creators') return (v || []).map(person).join(' ; ');
+    if (field === 'tags') return (v || []).map((t) => (t && t.tag) || '').filter(Boolean).sort().join(' ; ');
+    if (Array.isArray(v)) return v.map(String).sort().join(' ; ');
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v).replace(/\r\n/g, '\n').trim();
+  }
+  function diff(before, now) {
+    return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((f) => !SKIP.has(f)).map((f) => ({ field: f, label: LABEL[f] || f, before: show(f, before[f]), now: show(f, now[f]) })).filter((x) => x.before !== x.now);
+  }
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const doi = (d) => String(d || '').trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '');
+  const isFile = (d) => d.itemType === 'attachment' && /^imported/.test(d.linkMode || '');       // le PDF ou la capture n'est pas dans la sauvegarde
+
+  // Texte du fichier → { ok, data } ou { ok:false, message }
+  function read(text) {
+    let b; try { b = JSON.parse(text); } catch (_) { return { ok: false, message: 'Ce fichier n’est pas une sauvegarde lisible.' }; }
+    const items = b && Array.isArray(b.items) ? b.items.map(dataOf).filter((d) => d.key && d.itemType) : [];
+    if (!b || !b.library || !b.library.id || !items.length) return { ok: false, message: 'Ce fichier n’est pas une sauvegarde de ce site.' };
+    return { ok: true, data: { at: b.exportedAt || '', library: { type: String(b.library.type), id: String(b.library.id) }, complete: b.complete !== false, items } };
+  }
+
+  // lib = { items: notices actuelles, corbeille comprise (deleted:1) }
+  // → { deleted:[{ data, state:'trash'|'gone', kids, files, can, twin }], modified:[{ data, now, diff }], added:[data], same:n }
+  function compare(backup, current) {
+    const now = new Map(current.map(dataOf).map((d) => [d.key, d])), was = new Map(backup.map((d) => [d.key, d]));
+    const live = [...now.values()].filter((d) => !d.deleted), tops = live.filter((d) => !d.parentItem);
+    const byDoi = new Map(), byTitle = new Map();
+    tops.forEach((d) => { if (doi(d.DOI)) byDoi.set(doi(d.DOI), d); if (norm(d.title).length > 11) byTitle.set(norm(d.title), d); });
+    const missing = (d) => { const n = now.get(d.key); return !n ? 'gone' : n.deleted ? 'trash' : ''; };
+    const kidsOf = new Map(); backup.forEach((d) => { if (d.parentItem) kidsOf.set(d.parentItem, (kidsOf.get(d.parentItem) || []).concat(d)); });
+    const out = { deleted: [], modified: [], added: tops.filter((d) => !was.has(d.key)), same: 0 };
+    backup.forEach((d) => {
+      const state = missing(d);
+      if (!state) { const x = diff(d, now.get(d.key)); if (x.length) out.modified.push({ data: d, now: now.get(d.key), diff: x }); else out.same++; return; }
+      if (d.parentItem) {
+        const p = was.get(d.parentItem); if (p && missing(p)) return;                                   // comptée avec sa notice
+        out.deleted.push({ data: d, state, kids: [], files: 0, can: state === 'trash' || (!isFile(d) && now.has(d.parentItem)), twin: null }); return;
+      }
+      const kids = state === 'gone' ? (kidsOf.get(d.key) || []).filter((k) => !now.has(k.key)) : [];
+      out.deleted.push({ data: d, state, kids: kids.filter((k) => !isFile(k)), files: kids.filter(isFile).length, can: true, twin: (doi(d.DOI) && byDoi.get(doi(d.DOI))) || byTitle.get(norm(d.title)) || null });
+    });
+    return out;
+  }
+  const api = { read, compare, diff, show, LABEL };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.RestoreCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);

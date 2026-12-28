@@ -59,10 +59,25 @@ const zotero = () => {
   const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, lib = process.env.ZOTERO_LIBRARY_ID;
   return apiKey && type && lib ? { url: `https://api.zotero.org/${type}/${lib}/items`, headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" } } : null;
 };
-async function readItems(z, keys) {
-  const r = await fetch(`${z.url}?format=json&include=data&limit=50&itemKey=${keys.join(",")}`, { headers: z.headers, signal: AbortSignal.timeout(12000) });
+async function readItems(z, keys, trashed) {
+  const r = await fetch(`${z.url}?format=json&include=data&limit=50&itemKey=${keys.join(",")}${trashed ? "&includeTrashed=1" : ""}`, { headers: z.headers, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw Object.assign(new Error("lecture " + r.status), { status: r.status });
   return new Map((await r.json()).map((i) => [i.key, i.data]));
+}
+
+// Zotero n'écrit que les propriétés envoyées ; chaque notice porte sa version
+async function writeItems(z, objs) {
+  const out = new Map(); if (!objs.length) return out;
+  const r = await fetch(z.url, { method: "POST", headers: { ...z.headers, "Content-Type": "application/json" }, body: JSON.stringify(objs), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw Object.assign(new Error("écriture " + r.status), { status: r.status });
+  const b = await r.json();
+  objs.forEach((o, i) => {
+    const k = String(i), bad = b.failed && b.failed[k];
+    if ((b.successful && b.successful[k]) || (b.unchanged && b.unchanged[k])) out.set(o.key, { ok: true });
+    else if (bad && bad.code === 412) out.set(o.key, { ok: false, message: "Modifiée entre-temps : laissée intacte." });
+    else out.set(o.key, { ok: false, message: "Refusée par Zotero" + (bad && bad.message ? " : " + String(bad.message).slice(0, 150) : ".") });
+  });
+  return out;
 }
 
 // ── Compléments proposés depuis la page Import, en attente d'un administrateur (magasin « suggestions », une entrée par notice) ──
@@ -81,4 +96,4 @@ const suggestions = {
   },
 };
 
-module.exports = { KEY_RE, TEX, cleanSet, taken, wrongType, labelOf, zotero, readItems, suggestions };
+module.exports = { KEY_RE, TEX, cleanSet, taken, wrongType, labelOf, zotero, readItems, writeItems, suggestions };
