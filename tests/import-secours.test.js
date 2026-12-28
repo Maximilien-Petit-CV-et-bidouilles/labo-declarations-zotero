@@ -121,3 +121,15 @@ test("« Mal lue ? » : la ligne et la correction sont gardées sans rien sur l'
   for (let i = 0; i < 205; i++) S.lectures[String(9000000000000 + i) + "-0000000" + (i % 10)] = "{}";
   await run("lectures.js", "POST", { line }); assert.equal(Object.keys(S.lectures).length, 200); assert.ok(Object.keys(S.lectures).some((k) => k.startsWith("8")));
 });
+
+test("livres : plusieurs notices de la même œuvre et de la même année sont acceptées, sans l'ISBN ; œuvres ou années différentes : on demande", () => {
+  const b = (title, sub, year, isbn, o) => C.fromBook({ source: "BnF", title, sub, year, isbn, publisher: "Éditions Exemple", place: "Paris", authors: [{ family: "Durand", given: "Marie" }], ...o });
+  const T = "Le jardinier et le système", S = "les contraintes du potager collectif", cv = it({ itemType: "book", title: T + " : " + S, date: "1977" });
+  const r = C.sure(cv, [b(T, S, 1977, ""), b(T, "", 1977, "2-02-004677-9"), b(T, S, 1981, "2-02-005839-4")]);
+  assert.ok(r); assert.deepEqual([r.years, r.isbn, r.publisher, r.place], [[1977], "", "Éditions Exemple", "Paris"]);
+  assert.equal(C.sure(cv, [b(T, S, 1977, "2-02-004677-9"), b(T, S, 1977, "2-02-005839-4", { publisher: "Autre maison" })]).publisher, "");      // désaccord : rien n'est repris
+  assert.equal(C.sure(cv, [b(T, S, 1977, "2-02-004677-9")]).isbn, "2-02-004677-9");      // une seule notice : comme avant
+  const court = it({ itemType: "book", title: "Le jardinage", date: "1977" });
+  assert.equal(C.sure(court, [b("Le jardinage", "tome 1", 1977, "1"), b("Le jardinage", "tome 2", 1977, "2")]), null);
+  assert.equal(C.sure(cv, [b(T, S, 1976, "1"), b(T, S, 1978, "2")]), null);
+});

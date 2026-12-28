@@ -173,12 +173,19 @@
     const seen = new Set();
     return recs.map((r) => [closeness(it, r), r]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).map((x) => x[1]).filter((r) => { const k = idOf(r); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max || 3);
   }
+  // Plusieurs notices d'un même livre, la même année (tirages, avec ou sans sous-titre) → une seule, sans l'ISBN ni ce sur quoi elles se contredisent ; null si ce sont des œuvres différentes (« tome 1 », « tome 2 »)
+  function oneBook(it, recs) {
+    const t = recs.map((r) => titleKey(r.title)), long = t.reduce((a, b) => (b.length > a.length ? b : a), '');
+    if (!recs.every((r, i) => r.type === 'book' && !r.doi && r.years.includes(yearOf(it)) && (long + ' ').startsWith(t[i] + ' '))) return null;
+    const same = (f) => (recs.every((r) => norm(r[f]) === norm(recs[0][f])) ? recs[0][f] : '');
+    return { ...recs[0], isbn: '', publisher: same('publisher'), place: same('place'), edition: same('edition') };
+  }
   // Notice sûre parmi les réponses d'un autre service : une seule œuvre concordante (même année d'abord), sinon rien
   function sure(it, recs) {
     const seen = new Set(); let ok = recs.filter((r) => sameWork(it, r)).filter((r) => { const k = idOf(r); if (seen.has(k)) return false; seen.add(k); return true; });
     if (ok.length > 1) { const same = ok.filter((r) => r.years.includes(yearOf(it))); if (same.length) ok = same; }
     if (ok.length > 1 && it.publicationTitle) ok = ok.filter((r) => norm(r.journal) === norm(it.publicationTitle));
-    return ok.length === 1 ? ok[0] : null;
+    return ok.length === 1 ? ok[0] : ok.length ? oneBook(it, ok) : null;
   }
 
   // OpenAlex → même forme que record() ; null si le type ne nous intéresse pas. Une archive (HAL…) n'est pas une revue.
