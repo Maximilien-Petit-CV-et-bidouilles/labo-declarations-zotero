@@ -48,7 +48,7 @@ with sync_playwright() as p:
                 state['notices']=json.loads(r.request.post_data); return r.fulfill(json={'items':[{'halId':i,'ok':False,'reason':'test'} for i in state['notices']['ids']]})
             return r.continue_()
         pg.route('**/*',route); return pg,errs
-    pg,errs=page(); pg.goto('http://localhost:8806/admin-hal.html'); pg.wait_for_selector('#run'); pg.wait_for_timeout(300)
+    pg,errs=page(); pg.goto('http://localhost:8806/admin-hal.html'); pg.wait_for_selector('#run'); pg.wait_for_timeout(300); pg.select_option('#src','hal')
     ok(len(state['author_calls'])==0,'aucun appel HAL avant le clic'); ok(not pg.is_visible('#results'),'résultats masqués')
     ok(pg.evaluate("document.querySelector('meta[name=robots]').content.includes('noindex')"),'noindex')
     pg.click('#run'); pg.wait_for_selector('#results:not([hidden])'); pg.wait_for_timeout(400)
@@ -80,12 +80,12 @@ with sync_playwright() as p:
     n0=len(state['author_calls']); pg.select_option('#whoSel','Adrien Passant'); pg.click('#run'); pg.wait_for_timeout(500); ok(len(state['author_calls'])==n0+1,'analyse d un seul chercheur')
     ok(ext==[],'aucune requête externe '+str(ext)); ok(errs==[],'pas d erreur JS '+str(errs))
     pg.evaluate(axe); print('axe',pg.evaluate("axe.run().then(r=>r.violations.map(v=>v.id+':'+v.nodes.length))")); pg.close()
-    pg,errs=page(375); pg.goto('http://localhost:8806/admin-hal.html'); pg.click('#run'); pg.wait_for_selector('#results:not([hidden])'); pg.wait_for_timeout(500)
+    pg,errs=page(375); pg.goto('http://localhost:8806/admin-hal.html'); pg.select_option('#src','hal'); pg.click('#run'); pg.wait_for_selector('#results:not([hidden])'); pg.wait_for_timeout(500)
     ok(pg.evaluate('document.documentElement.scrollWidth')<=376,'mobile sans débordement '+str(pg.evaluate('document.documentElement.scrollWidth'))); pg.close()
     nb=len(state['author_calls']); pg,errs=page(initscript="window.__loggedout=true"); pg.goto('http://localhost:8806/admin-hal.html'); pg.wait_for_timeout(500); ok(pg.is_visible('#gate') and not pg.is_visible('#app'),'déconnecté: panneau'); ok(len(state['author_calls'])==nb,'aucun appel sans connexion'); pg.close()
     # liens de vérification manuelle
     pg,errs=page(); pg.goto('http://localhost:8806/admin-hal.html'); pg.wait_for_selector('#run')
-    ok(not pg.is_visible('#manual'),'liens masqués par défaut')
+    pg.select_option('#src','hal'); ok(not pg.is_visible('#manual'),'liens masqués par défaut')
     pg.select_option('#whoSel','Hervé Chomienne'); t=pg.inner_text('#manual')
     ok('Hervé Chomienne' in t and 'Google Scholar' in t and 'Cairn' in t and 'HAL' in t and 'ORCID' not in t,'liens disponibles seulement: '+t)
     hr=pg.eval_on_selector_all('#manual a','e=>e.map(x=>[x.href.slice(0,8),x.rel,x.target])'); ok(all(h==['https://','noopener noreferrer','_blank'] for h in hr),'liens https sûrs '+str(hr))

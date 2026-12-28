@@ -102,8 +102,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `theses` | libre | Thèses du laboratoire d'après theses.fr (par IdRef des directeurs, et par rattachement au LAREQUOI), dernière bonne liste gardée dans Blobs (`theses`). Si elle manque ou date, le navigateur du visiteur interroge theses.fr directement : leurs serveurs répondent mal à ceux de Netlify |
 | `chercheurs-js` | libre | Sert `/chercheurs.js` (voir `_redirects`) |
 | `admin-items`, `admin-update-status` | connexion | Liste des demandes, marquage « traité » |
-| `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex) et mémoire des écartées |
-| `admin-idref` | connexion | Test de la liaison avec IdRef (références d’un chercheur, `assets/idref-core.js`) |
+| `admin-hal-author`, `admin-openalex-author`, `admin-hal-ignored` | connexion | Publications à examiner (HAL, OpenAlex ; IdRef est interrogé par le navigateur) et mémoire des écartées |
 | `admin-chercheurs` | connexion | Gestion de la liste des chercheurs |
 | `admin-corrections` | connexion | Remplit des champs vides (et complète les prénoms abrégés), 20 notices au plus par envoi, et annule un lot |
 | `admin-attente` | connexion | Salle d’attente : liste, acceptation (10 notices au plus par demande, ajoutées à Zotero), refus, remise en attente, envoi d’essai, interrupteur |
@@ -185,6 +184,14 @@ Pour essayer le site en local, servir le dossier avec n'importe quel serveur sta
 Un seul algorithme pour tout le site. Une signature Zotero est comparée à **tous** les chercheurs : nom de famille complet (éventuellement composé) et prénom (complet = sûr, initiale = faible). Une signature qui pourrait désigner deux personnes (par exemple « K. Said ») n'est attribuée à personne et est signalée sur la page Collaborations. Les anciens noms (`variantes`) d'un chercheur lui sont rattachés. Les initiales collées en majuscules (« JP Martin ») et les lettres ł, ø, ß, æ, œ, đ sont reconnues.
 
 Deux notices de même titre comptent pour un seul travail si leurs années se suivent (3 ans d'écart au plus) ; au-delà, elles sont comptées séparément.
+
+### Publications à examiner (`admin-hal.html`)
+
+HAL (identifiant du chercheur), OpenAlex (ORCID) et IdRef sont interrogés ensemble, puis réunis en une seule liste.
+
+- **IdRef** (`assets/idref-core.js`) signale HAL, Cairn, le Sudoc, Érudit, OpenEdition et Persée. Il ne répond pas aux serveurs de Netlify : c'est le navigateur de l'administrateur qui l'interroge, un appel par seconde. Les références sont des phrases, lues selon la base ; pour HAL, la notice est relue dans HAL (`admin-hal-author?ids=`). Seuls comptent les rôles d'auteur, d'éditeur scientifique et de directeur de publication. Thèses, The Conversation et catalogues étrangers sont laissés de côté.
+- **Fusion** (`HalTodo.merge`) : même identifiant HAL, même DOI, ou même titre avec même type et un an d'écart au plus. Deux communications de même titre restent distinctes.
+- **Écartées** : une publication écartée le reste, quelle que soit la source qui la ramène.
 
 ### Collaborations
 

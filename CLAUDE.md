@@ -27,7 +27,7 @@ Site du laboratoire LAREQUOI : déclaration, suivi et contrôle des publications
 ## Pièges déjà rencontrés
 
 - Une fonction `.mjs` (tâche planifiée) doit importer `@netlify/blobs` directement, sinon Netlify ne l'embarque pas et la tâche échoue la nuit sans le montrer.
-- theses.fr laisse sans réponse les serveurs de Netlify : c'est le navigateur du visiteur qui l'interroge (`assets/theses-core.js`).
+- theses.fr et idref.fr laissent sans réponse les serveurs de Netlify : c'est le navigateur du visiteur qui les interroge (`assets/theses-core.js`, `assets/idref-core.js`).
 - Crossref : une recherche à la fois, une par seconde. OpenAlex sans clé : petit quota par jour et par adresse IP.
 - Viser moins de 10 secondes pour une fonction Netlify, et moins de 30 pour une tâche planifiée (au-delà, elle peut être coupée).
 - Le cache de Netlify n'est pas une sauvegarde : ce qui doit durer va dans Blobs.

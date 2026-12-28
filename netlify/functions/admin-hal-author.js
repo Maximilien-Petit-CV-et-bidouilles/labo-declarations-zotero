@@ -1,6 +1,7 @@
 // netlify/functions/admin-hal-author.js
 // Lecture seule : publications HAL d'un chercheur (pour la page « Publications à examiner »).
 //   GET ?field=authIdPerson_i|authIdFormPerson_s|authIdHal_s &value=<identifiant> [&from=2020]
+//   GET ?ids=hal-1,hal-2 (60 au plus)  : notices données par IdRef
 //   → { total, docs:[{ halId, uri, doi, title, year, type, authors, venue, inColl }] }
 // Réservé aux comptes connectés. Seuls trois champs HAL et des valeurs de forme stricte sont acceptés :
 // rien n'est inséré tel quel dans la requête envoyée à HAL.
@@ -51,6 +52,16 @@ exports.handler = async (event, context) => {
     if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     const qs = (event && event.queryStringParameters) || {};
+    const ids = String(qs.ids || "").split(",").filter(Boolean);
+    if (ids.length) {
+      if (ids.length > 60 || !ids.every((i) => /^[a-z0-9]{2,12}-\d{5,10}$/i.test(i))) return json(400, { error: "bad_request", message: "Identifiants HAL invalides." });
+      const p = new URLSearchParams({ q: `halId_s:(${ids.map((i) => `"${i.toLowerCase()}"`).join(" OR ")})`, wt: "json", fl: FL, rows: "60" });
+      p.append("fq", "docType_s:(ART OR COMM OR COUV OR OUV)");
+      const r = await fetch(API + "?" + p.toString(), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) });
+      if (!r.ok) throw new Error("HAL " + r.status);
+      const docs = (((await r.json()).response || {}).docs || []).map(slim).filter((d) => d.halId && d.title);
+      return json(200, { total: docs.length, truncated: false, docs });
+    }
     const field = String(qs.field || ""), value = String(qs.value || "").trim();
     if (!Object.prototype.hasOwnProperty.call(RULES, field) || !RULES[field].test(value)) {
       return json(400, { error: "bad_request", message: "Identifiant HAL du chercheur invalide." });

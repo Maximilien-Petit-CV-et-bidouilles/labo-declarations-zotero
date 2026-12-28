@@ -10,7 +10,7 @@ const { record } = require("./lib/journal");
 const { openStore } = require("./lib/blobstore");
 
 const tooMany = limiter(60 * 1000, 60);
-const ID_RE = /^(?:(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}|doi:10\.\d{4,9}\/\S{1,200}|oa:W\d{1,12})$/i;
+const ID_RE = /^(?:(?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10}|doi:10\.\d{4,9}\/\S{1,200}|oa:W\d{1,12}|ir:[a-z0-9]{4,16})$/i;
 const PREFIX = "i/";
 const MAX = 5000;
 
@@ -57,7 +57,7 @@ exports.handler = async (event, context) => {
     let body;
     try { body = JSON.parse(event.body || "{}"); } catch (_) { return json(400, { error: "bad_request", message: "Requête illisible." }); }
     const raw = String(body.halId || "").trim();
-    const halId = /^(?:doi|oa):/i.test(raw) ? raw : raw.replace(/v\d+$/i, ""); // « doi: » et « oa: » : clés des publications venues d'OpenAlex
+    const halId = /^(?:doi|oa|ir):/i.test(raw) ? raw : raw.replace(/v\d+$/i, ""); // « doi: », « oa: », « ir: » : publications venues d'OpenAlex ou d'IdRef
     if (!ID_RE.test(halId)) return json(400, { error: "bad_request", message: "Identifiant de publication invalide." });
     if (body.action !== "ignore" && body.action !== "restore") return json(400, { error: "bad_request", message: "Action inconnue." });
 
