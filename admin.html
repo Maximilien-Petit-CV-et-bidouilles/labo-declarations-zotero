@@ -123,20 +123,36 @@
   <a class="skip-link" href="#contenu">Aller au contenu</a>
   <header class="institution-bar">
     <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi.webp" type="image/webp"><img src="/assets/logo-larequoi.png" width="640" height="114" alt="LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ"></picture></a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-principal"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#menu"/></svg>Menu</button>
   </header>
 
-  <nav class="topnav" aria-label="Navigation principale">
-    <a href="/index.html"><span class="icon" aria-hidden="true">🏠</span> Accueil</a>
-    <a href="/publication.html"><span class="icon" aria-hidden="true">📄</span> Publication</a>
-    <a href="/conference.html"><span class="icon" aria-hidden="true">🎤</span> Conférence</a>
-    <a href="/import.html"><span class="icon" aria-hidden="true">📥</span> Import</a>
-    <a href="/cv.html"><span class="icon" aria-hidden="true">🧾</span> CV</a>
-    <a href="/suivi.html"><span class="icon" aria-hidden="true">📊</span> Suivi</a>
-    <a href="/collaborations.html"><span class="icon" aria-hidden="true">🕸️</span> Collaborations</a>
-    <a href="/theses.html"><span class="icon" aria-hidden="true">🎓</span> Thèses</a>
-    <a href="/presse.html"><span class="icon" aria-hidden="true">📰</span> Presse</a>
-    <a href="/controle.html"><span class="icon" aria-hidden="true">✅</span> Contrôle</a>
-    <a href="/admin.html" class="active" aria-current="page"><span class="icon" aria-hidden="true">🔒</span> Admin</a>
+  <nav class="topnav" id="menu-principal" aria-label="Navigation principale">
+    <a href="/index.html" class="nav-home"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#accueil"/></svg><span>Accueil</span></a>
+    <div class="nav-group nav-declarer" role="group" aria-labelledby="nav-declarer">
+      <span class="nav-title" id="nav-declarer">Déclarer</span>
+      <div class="nav-links">
+        <a href="/publication.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#publication"/></svg><span>Publication</span></a>
+        <a href="/conference.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#conference"/></svg><span>Conférence</span></a>
+        <a href="/import.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#import"/></svg><span>Import</span></a>
+      </div>
+    </div>
+    <div class="nav-group nav-consulter" role="group" aria-labelledby="nav-consulter">
+      <span class="nav-title" id="nav-consulter">Consulter</span>
+      <div class="nav-links">
+        <a href="/cv.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#cv"/></svg><span>CV</span></a>
+        <a href="/suivi.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#suivi"/></svg><span>Suivi</span></a>
+        <a href="/collaborations.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#collaborations"/></svg><span>Collaborations</span></a>
+        <a href="/theses.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#theses"/></svg><span>Thèses</span></a>
+        <a href="/presse.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#presse"/></svg><span>Presse</span></a>
+      </div>
+    </div>
+    <div class="nav-group nav-gerer" role="group" aria-labelledby="nav-gerer">
+      <span class="nav-title" id="nav-gerer">Gérer</span>
+      <div class="nav-links">
+        <a href="/controle.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#controle"/></svg><span>Contrôle</span></a>
+        <a href="/admin.html" class="active" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#admin"/></svg><span>Admin</span></a>
+      </div>
+    </div>
   </nav>
 
   <main id="contenu" tabindex="-1">

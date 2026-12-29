@@ -1,14 +1,14 @@
-// Menu mobile : montre l'onglet courant et signale qu'il y a une suite à droite.
+// Menu sur téléphone : le bouton « Menu » déplie et replie la liste des pages.
 (function () {
   var nav = document.querySelector('.topnav');
-  if (!nav) return;
-  function update() {
-    var more = nav.scrollWidth > nav.clientWidth + 4 && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4;
-    nav.classList.toggle('more', more);
+  var btn = document.querySelector('.menu-btn');
+  if (!nav || !btn) return;
+  function set(open) {
+    nav.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
-  nav.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
-  var cur = nav.querySelector('a[aria-current="page"]');
-  if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2);
-  update();
+  btn.addEventListener('click', function () { set(!nav.classList.contains('open')); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); btn.focus(); }
+  });
 })();

@@ -317,6 +317,7 @@ Points connus, mis de côté volontairement : limiteur de débit réparti entre 
 - Thèses : [theses.fr](https://theses.fr/) (Abes), Licence Ouverte 2.0.
 - Revues : [Mir@bel](https://reseau-mirabel.info/), Licence Ouverte.
 - Bibliothèques hébergées dans `assets/vendor/` : Chart.js 4.4.1, docx 8.5.0, PDF.js 5.4.624 (Mozilla, licence Apache 2.0) ; polices Source Sans 3 et Playfair Display (licence OFL).
+- Icônes du menu (`assets/menu-icons.svg`) : [Phosphor Icons](https://phosphoricons.com/), licence MIT.
 - Logo : LAREQUOI — Research Center of ISM, Graduate School of Management, UVSQ.
 
 Tests : `npm test`.

@@ -49,22 +49,58 @@ body.tool .cards b { font-family: 'Playfair Display', Georgia, serif; font-weigh
 body.tool #name { font-family: 'Playfair Display', Georgia, serif; font-size: 1.7rem; font-weight: 400; color: #2c2620; margin: 18px 0 8px; }
 body.tool .sh-head + .bar, body.tool .sh-head + .toolbar { margin-top: 0; }
 
-/* ── menu : défilement horizontal sur mobile, sans barre, avec indice de suite ── */
-.topnav { scrollbar-width: none; overflow-x: auto; }
-.topnav a { flex: 0 0 auto; }
-.topnav::-webkit-scrollbar { display: none; }
-.topnav.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
 body.tool #name:empty { display: none; }
 
 /* ── bandeau : logo institutionnel du laboratoire ── */
-body .institution-bar { background: #fff; color: inherit; height: auto; min-height: 64px; padding: 8px 40px; border-top: 4px solid var(--sh-accent); border-bottom: 1px solid #ece7df; display: flex; align-items: center; justify-content: flex-start; }
+body .institution-bar { background: #fff; color: inherit; height: auto; min-height: 64px; padding: 12px 40px; border-top: 4px solid var(--sh-accent); border-bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 body .institution-bar .brand { display: inline-flex; align-items: center; line-height: 0; }
-body .institution-bar .brand img { height: 48px; width: auto; display: block; }
-@media (max-width: 740px) {
-  body .institution-bar { padding: 6px 16px; min-height: 52px; }
-  body .institution-bar .brand img { height: 38px; }
+body .institution-bar .brand img { height: 44px; width: auto; max-width: 100%; display: block; }
+
+/* ── menu : Accueil puis trois familles (Déclarer, Consulter, Gérer) ── */
+body .topnav { box-shadow: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 14px; padding: 0 40px 12px; overflow: visible; background: #fff; border-bottom: 1px solid #d9d2c8; }
+body .topnav .nav-group { border-radius: 8px; padding: 7px 6px 4px; background: var(--nav-bg); }
+body .topnav .nav-declarer { --nav-c: #8b1a2a; --nav-bg: #f8edef; }
+body .topnav .nav-consulter { --nav-c: #1d3c76; --nav-bg: #eef1f8; }
+body .topnav .nav-gerer { --nav-c: #54613a; --nav-bg: #f1f3ea; }
+body .topnav .nav-title { display: block; padding: 0 8px 3px; font-size: .82rem; font-weight: 700; line-height: 1.4; color: var(--nav-c); }
+body .topnav .nav-links { display: flex; flex-wrap: wrap; gap: 2px; }
+body .topnav a { display: flex; align-items: center; gap: 7px; height: auto; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 5px; font-size: .82rem; font-weight: 600; letter-spacing: .01em; color: #2c2620; text-decoration: none; white-space: nowrap; }
+body .topnav a .icon { display: block; width: 22px; height: 22px; min-width: 0; max-width: none; flex: none; opacity: 1; color: var(--nav-c); }
+body .topnav a:hover { background: #fff; border-color: var(--nav-c); }
+body .topnav a.active { background: #fff; border-color: var(--nav-c); color: var(--nav-c); }
+body .topnav a.nav-home { --nav-c: #4d473d; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 10px; }
+body .topnav a.nav-home.active { --nav-c: #8b1a2a; }
+.menu-btn { display: none; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 7px 11px; border: 1px solid #7d7364; border-radius: 6px; background: #fff; color: #2c2620; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.menu-btn .icon { width: 18px; height: 18px; min-width: 0; flex: none; }
+
+/* écrans moyens : l’icône passe au-dessus du mot pour que les familles tiennent sur moins de lignes */
+@media (min-width: 741px) and (max-width: 1140px) {
+  body .topnav { padding-left: 16px; padding-right: 16px; gap: 8px; }
+  body .topnav .nav-links { gap: 0; }
+  body .topnav a { flex-direction: column; justify-content: center; gap: 3px; padding: 5px 5px; font-size: .76rem; }
 }
-@media print { body .institution-bar { border-top: 0; } }
+
+/* téléphone : le menu se replie derrière le bouton (sans JavaScript, il reste déplié) */
+@media (max-width: 740px) {
+  body .institution-bar { padding: 8px 16px; min-height: 52px; }
+  body .institution-bar .brand { min-width: 0; }
+  body .institution-bar .brand img { height: 34px; object-fit: contain; }
+  body .topnav { flex-direction: column; flex-wrap: nowrap; gap: 8px; padding: 0 12px 14px; }
+  body .topnav .nav-group { padding: 10px 8px; }
+  body .topnav .nav-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  body .topnav a { flex-direction: column; justify-content: center; gap: 5px; padding: 11px 2px; background: #fff; font-size: .78rem; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  body .topnav a .icon { width: 28px; height: 28px; }
+  body .topnav a.active { border-width: 2px; }
+  body .topnav a.nav-home { flex-direction: row; padding: 9px; border-color: #d9d2c8; }
+  body .topnav a.nav-home.active { border-color: var(--nav-c); }
+}
+@media (max-width: 740px) and (scripting: enabled) {
+  .menu-btn { display: inline-flex; }
+  body .topnav { display: none; }
+  body .topnav.open { display: flex; }
+  body .institution-bar { border-bottom: 1px solid #ece7df; }
+}
+@media print { body .institution-bar { border-top: 0; } .menu-btn, body .topnav { display: none !important; } }
 
 /* ── pied de page commun ── */
 .site-footer { border-top: 1px solid #d9d2c8; background: #fff; margin-top: 40px; padding: 22px 40px 26px; font-size: .82rem; color: #6b6457; }
