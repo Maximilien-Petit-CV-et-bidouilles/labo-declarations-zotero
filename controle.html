@@ -687,6 +687,7 @@
       <div class="sh-rule"></div>
     </div>
     <div class="bar"><select id="who" aria-label="Chercheur"><option value="">Tous les chercheurs</option></select><select id="yr" aria-label="Période"><option value="">Toutes les années</option></select><button type="button" id="csv">Télécharger la liste (CSV)</button></div>
+    <div class="load-error" id="loadError" role="alert" hidden><span id="loadErrorText"></span> <button type="button" class="ghost" id="retry">Réessayer</button></div>
     <h2 class="visually-hidden">Résultats du contrôle</h2>
     <div class="cards" id="cards"></div>
     <div id="say" class="visually-hidden" role="status"></div>
@@ -748,11 +749,15 @@
       a.download = 'controle-qualite.csv'; document.body.append(a); a.click(); a.remove();
     });
 
-    (async () => {
+    // panne : message en haut de la page, avec un bouton pour réessayer (comme dans le Suivi)
+    $('retry').addEventListener('click', () => load(true));
+    async function load(again){
+      $('loadError').hidden = true; $('list').textContent = 'Chargement…';
+      let why = 'vérifiez votre connexion.';
       try {
-        const r = await fetch('/.netlify/functions/public-suivi'); if (!r.ok) throw 0;
+        const r = await fetch('/.netlify/functions/public-suivi', again ? { cache: 'no-store' } : {}); if (!r.ok) { why = 'le serveur a renvoyé une erreur.'; throw new Error(r.status); }
         ITEMS = ((await r.json()).items || []).map(it => ({ ...it, creatorsText: it.creatorsText || (it.creators || []).map(CollabCore.creatorLabel).filter(Boolean).join(', ') }));
-      } catch (e) { $('list').textContent = 'Impossible de charger les publications. Rechargez la page.'; return; }
+      } catch (e) { console.error(e); $('loadErrorText').textContent = 'Les publications n’ont pas pu être chargées : ' + why; $('loadError').hidden = false; $('list').textContent = 'Aucune donnée à afficher.'; return; }
       $('yr').insertAdjacentHTML('beforeend', Periode.html()); $('yr').value = 'eval';
       [...new Set(ITEMS.map(QC.yearOf).filter(Boolean))].sort().reverse().forEach(y => $('yr').add(new Option(y)));
       const match = CollabCore.matcher(CHERCHEURS);
@@ -769,7 +774,8 @@
       draw();
       document.querySelectorAll('#list details').forEach(d => { if (open.has(d.querySelector('summary').textContent.replace(/ \(\d+\)$/, ''))) d.open = true; });
       $('revSrc').innerHTML = (m.ok ? 'Contrôle des revues' : 'Contrôle des revues incomplet, Mir@bel ne répond pas') + ' : <a href="https://reseau-mirabel.info/" target="_blank" rel="noopener noreferrer">Mir@bel</a> (Licence Ouverte) et liste FNEGE. Une revue absente de Mir@bel n’est pas signalée.';
-    })();
+    }
+    load();
   </script>
   <script src="/assets/site.js" defer></script>
 </body>

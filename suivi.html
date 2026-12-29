@@ -615,7 +615,7 @@
     .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
     /* ══ AUTEURS ══ */
-    td.auth { max-width: 170px; word-break: break-word; }
+    td.auth { min-width: 150px; max-width: 220px; overflow-wrap: break-word; }   /* un nom n'est coupé que s'il ne tient pas seul sur une ligne */
     .authClamp { display: block; overflow: hidden; text-overflow: ellipsis; }
 
     /* ══ MINI ══ */
@@ -703,7 +703,7 @@
       thead { display: none; }
       table, tbody, tr, td { display: block; width: 100%; }
       tr { border-bottom: 3px solid var(--rule); padding: 10px 0; }
-      td, td.auth { display: flex; gap: 12px; max-width: none; border: 0; padding: 4px 14px; }
+      td, td.auth { display: flex; gap: 12px; min-width: 0; max-width: none; border: 0; padding: 4px 14px; }
       td[data-label]::before { content: attr(data-label); flex: 0 0 105px; color: var(--muted); font-size: .8rem; }
       td.title { display: block; font-weight: 600; font-size: 1rem; }
       td.title::before { content: none !important; }
@@ -881,7 +881,7 @@
             <th scope="col" role="columnheader" style="width:62px" data-sortcol="year" aria-sort="descending"><button type="button" class="thsort" data-sort="year">Année</button></th>
             <th scope="col" role="columnheader" style="width:112px">Type</th>
             <th scope="col" role="columnheader" style="min-width:260px" data-sortcol="title" aria-sort="none"><button type="button" class="thsort" data-sort="title">Titre</button></th>
-            <th scope="col" role="columnheader" style="width:170px" data-sortcol="authors" aria-sort="none"><button type="button" class="thsort" data-sort="authors">Auteur(s)</button></th>
+            <th scope="col" role="columnheader" style="width:190px" data-sortcol="authors" aria-sort="none"><button type="button" class="thsort" data-sort="authors">Auteur(s)</button></th>
             <th scope="col" role="columnheader" style="width:92px" data-sortcol="rank" aria-sort="none"><button type="button" class="thsort" data-sort="rank">Rang FNEGE</button></th>
             <th scope="col" role="columnheader" class="req" style="width:104px">Demande HAL</th>
             <th scope="col" role="columnheader" style="width:112px">Dans HAL ?</th>

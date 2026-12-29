@@ -81,6 +81,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js`, `cv-parse.js` | Scripts des formulaires et pages |
 | `assets/carbon-villes.json`, `assets/fnege.json` | Données (villes GeoNames, classement FNEGE) |
 | `chercheurs.js` | Liste de secours des chercheurs (remplacée à l'exécution, voir plus bas) |
+| `assets/saisie.js` | Formulaires Publication et Conférence : le navigateur demande confirmation avant de quitter une saisie commencée (sans effet sur iPhone, où Safari ignore cette demande) |
 | `hal-status.js`, `controle-qualite.js`, `depot-aide.js`, `hal-bibtex.js` | Modules partagés : statut HAL des notices, contrôle qualité, aide au dépôt, export BibTeX pour X2HAL (règles : doc.hal.science/x2hal ; domaine `shs` par défaut ; X2HAL n'a pas de champ d'affiliation, elle se choisit à l'écran) |
 | `netlify/functions/` | Fonctions serveur (tableau ci-dessous) |
 | `netlify/functions/lib/` | Bibliothèques communes : `guard.js` (anti-abus, réponses JSON, origine), `auth.js` (authentification, `ADMIN_EMAILS`), `journal.js`, `blobstore.js`, `backup-health.js` (état de la sauvegarde), `budget.js` (budget d'écriture), `zotero-item.js` (construction des notices, `sanitizeExtra`), `zotero-create.js` (création sans doublon : clé fixée d'avance), `zotero-all.js` (lecture paginée), `dlab.js` (bloc `[DLAB]`), `tex.js` (lignes `tex.…`), `chercheurs.js` + `chercheurs-seed.json` |

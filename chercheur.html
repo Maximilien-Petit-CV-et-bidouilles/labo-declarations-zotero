@@ -689,6 +689,7 @@
     </div>
     <select id="who" aria-label="Chercheur"><option value="">Choisir un chercheur…</option></select>
     <h2 id="name"></h2>
+    <div class="load-error" id="loadError" role="alert" hidden><span id="loadErrorText"></span> <button type="button" class="ghost" id="retry">Réessayer</button></div>
     <section id="act" hidden aria-labelledby="h-act"><h2 id="h-act">Déclarer</h2><p class="act-links"><a id="act-pub">Déclarer une publication</a><a id="act-conf">Déclarer une communication</a><a id="act-imp">Importer un CV</a></p></section>
     <section id="ids" hidden></section>
     <section id="viz" hidden><h2>Publications par année</h2><div class="chartWrap"><canvas id="chart"></canvas></div></section>
@@ -724,7 +725,10 @@
 
     // Reconnaissance des auteurs : algorithme unique du site (assets/collab-core.js), qui écarte les signatures ambiguës entre homonymes
 
-    async function show(ch){
+    // panne : message sous le nom, avec un bouton pour réessayer (comme dans le Suivi)
+    $('retry').addEventListener('click', () => show(chosen, true));
+    async function show(ch, again){
+      $('loadError').hidden = true;
       $('name').textContent = ch.nom;
       // les anciens membres ne figurent pas dans les formulaires
       [['act-pub', 'publication'], ['act-conf', 'conference'], ['act-imp', 'import']].forEach(([id, page]) => { $(id).href = `/${page}.html?nom=${encodeURIComponent(ch.nom)}`; });
@@ -733,12 +737,12 @@
       $('ids').innerHTML = '<h2>Identifiants</h2><ul>' + ids.map(([l,k]) => `<li>${link(ch[k], l)}</li>`).join('') + '</ul>';
       $('ids').hidden = $('pubs').hidden = false;
       $('pubs').textContent = 'Chargement des publications…';
-      let items;
+      let items, why = 'vérifiez votre connexion.';
       try {
-        const r = await fetch('/.netlify/functions/public-suivi');
-        if (!r.ok) throw new Error(r.status);
+        const r = await fetch('/.netlify/functions/public-suivi', again ? { cache: 'no-store' } : {});
+        if (!r.ok) { why = 'le serveur a renvoyé une erreur.'; throw new Error(r.status); }
         items = (await r.json()).items || [];
-      } catch (e) { $('pubs').textContent = 'Impossible de charger les publications. Rechargez la page.'; return; }
+      } catch (e) { console.error(e); $('loadErrorText').textContent = 'Les publications n’ont pas pu être chargées : ' + why; $('loadError').hidden = false; $('pubs').hidden = true; return; }
 
       const year = it => String(it.date || it.year || '').match(/(19|20)\d\d/)?.[0] || 'Sans date';
       const isMine = CollabCore.forResearcher(CHERCHEURS, ch.nom);

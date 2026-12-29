@@ -191,12 +191,20 @@
   LabSession.linkedName(decl, LAB);
 
   // ───────────── type de publication ─────────────
+  const DOI_HELP = 'Collez un DOI (ou un lien doi.org) puis cliquez sur « Préremplir » : titre, auteurs, revue, ISSN, résumé… seront récupérés.';
+  // réponse de « Préremplir » : sous le champ DOI, là où l'on vient de cliquer (le message du bas de page est hors de l'écran)
+  function doiMsg(message, kind) {
+    const el = $('doi-hint');
+    el.textContent = message || DOI_HELP;
+    el.className = message ? 'status' + (kind ? ' ' + kind : '') : 'small-muted';
+    if (kind) el.scrollIntoView({ block: 'nearest' }); // petit écran : la réponse peut dépasser sous le bord
+  }
   const BLOCKS = { book: 'book-fields', bookSection: 'section-fields', journalArticle: 'article-fields' };
   function togglePubType(t) {
     Object.entries(BLOCKS).forEach(([k, id]) => { $(id).hidden = k !== t; });
     // le DOI ne concerne que les articles de revue
     $('doi-wrap').hidden = t !== 'journalArticle';
-    $('doi-hint').textContent = 'Collez un DOI (ou un lien doi.org) puis cliquez sur « Préremplir » : titre, auteurs, revue, ISSN, résumé… seront récupérés.';
+    doiMsg('');
   }
   pubTypeSelect.addEventListener('change', () => { togglePubType(pubTypeSelect.value); clearAllErrors(); setStatus(''); });
   togglePubType(pubTypeSelect.value);
@@ -343,12 +351,12 @@
     if (!doi) { showErrors([{ name: 'doi', msg: 'Collez d’abord un DOI.' }]); return; }
     if (!/^10\.\d{4,9}\/\S+$/.test(doi)) { showErrors([{ name: 'doi', msg: 'DOI invalide : il commence par « 10. ».' }]); return; }
     const btn = $('doi-prefill');
-    btn.disabled = true; setStatus('⏳ Récupération des informations…');
+    btn.disabled = true; clearError('doi'); setStatus(''); doiMsg('⏳ Récupération des informations…');
     try {
       const m = await fetchDoiMetadata(doi);
       if (m.type && m.type !== 'journalArticle') {
         const nom = { conferencePaper: 'une communication : utilisez plutôt la page « Conférence »', bookSection: 'un chapitre d’ouvrage : choisissez ce type et saisissez la notice à la main', book: 'un livre : choisissez ce type et saisissez la notice à la main' }[m.type];
-        setStatus('ℹ️ Ce DOI correspond à ' + nom + '.', 'err');
+        doiMsg('ℹ️ Ce DOI correspond à ' + nom + '.', 'err');
         return;
       }
       set('doi', m.doi); set('title', m.title);
@@ -359,14 +367,15 @@
       set('articlePublisher', m.publisher); set('articlePlace', m.place);
       if (m.authors.length) resetAuthors(m.authors);
       clearAllErrors();
-      setStatus('✅ Informations récupérées. Vérifiez-les et complétez si besoin.', 'ok');
+      doiMsg('✅ Informations récupérées. Vérifiez-les et complétez si besoin.', 'ok');
       runDuplicateCheck(false);
     } catch (e) {
-      setStatus('❌ Aucune information trouvée pour ce DOI. Vérifiez-le ou saisissez la notice à la main.', 'err');
+      doiMsg('❌ Aucune information trouvée pour ce DOI. Vérifiez-le ou saisissez la notice à la main.', 'err');
     } finally { btn.disabled = false; }
   });
 
   // Entrée dans le champ DOI : préremplir (et non envoyer le formulaire)
+  $('doi').addEventListener('input', () => { if (!$('doi-prefill').disabled) doiMsg(''); });
   $('doi').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); $('doi-prefill').click(); }
   });
@@ -404,6 +413,8 @@
   const dupBox = $('dup');
   let confirmedDup = ''; // signature de la publication pour laquelle l'utilisateur a choisi « envoyer quand même »
   const sig = (i) => (i.doi || '') + '|' + i.title.toLowerCase();
+  const halText = (h, plus) => ({ coll: 'Elle est déjà sur HAL, dans la collection du laboratoire.', hal: 'Elle est déjà sur HAL, mais hors de la collection du laboratoire (le rattachement est à demander au référent HAL).', prob: 'Une notice HAL ressemble à celle-ci : à vérifier.' }[h.s]) + (plus || '') + (/^https:\/\//.test(h.url || '') ? ` <a href="${esc(h.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '');
+  let halSeen = null; // dernière réponse de HAL, rappelée sur l'écran de confirmation : { s: publication, hal }
   function renderDup(d, blocking) {
     const parts = [];
     if (d.zotero.length) {
@@ -412,8 +423,7 @@
         d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}${c.waiting ? ' : en attente de validation' : ''}</li>`).join('') + '</ul>');
     }
     if (d.hal) {
-      const l = { coll: 'Elle est déjà sur HAL, dans la collection du laboratoire.', hal: 'Elle est déjà sur HAL, mais hors de la collection du laboratoire (le rattachement est à demander au référent HAL).', prob: 'Une notice HAL ressemble à celle-ci : à vérifier.' }[d.hal.s];
-      parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + (val('optHal') === 'yes' && d.hal.s !== 'prob' ? ' Inutile alors de demander la création d’une notice HAL.' : '') + '</p>');
+      parts.push('<p class="dup-hal">' + halText(d.hal, val('optHal') === 'yes' && d.hal.s !== 'prob' ? ' Inutile alors de demander la création d’une notice HAL.' : '') + '</p>');
     }
     if (!parts.length) { dupBox.hidden = true; dupBox.innerHTML = ''; return; }
     dupBox.innerHTML = '<div class="dup-inner" role="status">' + parts.join('') +
@@ -427,6 +437,7 @@
   async function runDuplicateCheck(blocking) {
     const info = currentInfo();
     const d = await checkDuplicates(info);
+    halSeen = { s: sig(info), hal: d.hal };
     renderDup(d, blocking && d.zotero.length > 0);
     return d;
   }
@@ -471,7 +482,10 @@
     $('done-note').textContent = res && res.waiting ? 'Elle sera relue par le laboratoire avant d’être ajoutée à Zotero et d’apparaître dans le Suivi.' : 'Elle est enregistrée dans la base Zotero du laboratoire.';
     const link = $('done-link');
     if (res && /^https:\/\//.test(res.url || '')) { link.href = res.url; link.hidden = false; } else link.hidden = true;
+    const hal = halSeen && halSeen.s === sig(currentInfo()) ? halSeen.hal : null;
+    $('done-hal').hidden = !hal; $('done-hal').innerHTML = hal ? halText(hal, val('optHal') === 'yes' && hal.s !== 'prob' ? ' La création d’une notice HAL, demandée dans le formulaire, est donc inutile.' : '') : '';
     form.hidden = true;
+    garde.propre();
     $('done').hidden = false;
     $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('done-new').focus();
@@ -486,8 +500,9 @@
     syncAxes();
     $('languageOtherWrap').hidden = true;
     togglePubType(type); resetAuthors(keep); clearAllErrors(); setStatus('');
-    dupBox.hidden = true; confirmedDup = ''; writeToken = randomToken();
+    dupBox.hidden = true; confirmedDup = ''; halSeen = null; writeToken = randomToken();
     $('done').hidden = true; form.hidden = false;
+    garde.propre();
     form.elements.title.focus();
   }
   $('done-new').addEventListener('click', () => resetForm(false));
@@ -551,6 +566,7 @@
   // ───────────── init ─────────────
   resetAuthors();
   updateKw();
+  const garde = SaisieGarde(form); // confirmation avant de quitter une saisie commencée
   // pré-remplissage depuis la page « Publications à examiner » : /publication.html?doi=10.xxxx/yyyy (article de revue)
   (function fromQuery() {
     let d = '';

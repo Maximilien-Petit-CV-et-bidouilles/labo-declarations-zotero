@@ -35,6 +35,7 @@ axe-core s'installe tout seul dans le dossier temporaire. Les captures d'écran 
 | Contrôle, Collaborations, fiche chercheur, CV | `controle`, `collaborations*`, `homonymes`, `cv_page` |
 | Communication (formulaire) | `conference_carbone` |
 | Formulaires et salle d’attente | `formulaires_attente` |
+| « Préremplir », rappel HAL, quitter une saisie, noms du Suivi, « Réessayer » (Contrôle, fiche) | `saisie_et_pannes` |
 | Lien personnel d’un chercheur | `lien_chercheur` |
 | Notices HAL sur la fiche | `hal_chercheur` |
 | Tout le site | `toutes_les_pages`, `accessibilite_generale` |

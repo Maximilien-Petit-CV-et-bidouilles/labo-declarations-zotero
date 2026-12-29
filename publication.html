@@ -581,6 +581,7 @@
       <h2>✅ Publication déclarée</h2>
       <p id="done-title" class="done-title"></p>
       <p class="small-muted" id="done-note" style="font-style:normal">Elle est enregistrée dans la base Zotero du laboratoire.</p>
+      <p id="done-hal" class="dup-inner" style="margin:12px 0" hidden></p>
       <p><a id="done-link" href="#" target="_blank" rel="noopener" hidden>Voir la notice dans Zotero</a></p>
       <div class="done-actions">
         <button type="button" class="btn-secondary strong" id="done-new">Déclarer une autre publication</button>
@@ -614,7 +615,7 @@
             <input name="doi" id="doi" placeholder="10.xxxx/xxxxx" autocomplete="off" inputmode="url">
             <button type="button" id="doi-prefill" class="btn-secondary" title="Préremplir le formulaire à partir du DOI">⚡ Préremplir</button>
           </div>
-          <span class="small-muted" id="doi-hint" style="display:block;margin-top:5px"></span>
+          <span class="small-muted" id="doi-hint" role="status" style="display:block;margin-top:5px"></span>
         </label>
 
         <label>
@@ -845,6 +846,7 @@
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/assets/session.js"></script>
+  <script src="/assets/saisie.js"></script>
   <script src="/assets/app.js"></script>
   <script>
     // Les liens d'invitation / de récupération Netlify Identity arrivent sur cette page : on les envoie vers auth.html

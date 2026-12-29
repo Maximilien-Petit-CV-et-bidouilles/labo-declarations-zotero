@@ -339,6 +339,9 @@
   const dupBox = $('dup');
   let confirmedDup = '';
   const sig = (i) => i.title.toLowerCase();
+  // La recherche HAL ne distingue pas le type de document : simple mention, jamais bloquante
+  const halText = (h) => ({ coll: 'Un document de même titre figure déjà dans la collection du laboratoire sur HAL (il peut s’agir de l’article tiré de cette communication).', hal: 'Un document de même titre existe sur HAL, hors de la collection du laboratoire (il peut s’agir de l’article tiré de cette communication).', prob: 'Un document HAL a un titre proche : à vérifier (il peut s’agir de l’article tiré de cette communication).' }[h.s]) + (/^https:\/\//.test(h.url || '') ? ` <a href="${esc(h.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '');
+  let halSeen = null; // dernière réponse de HAL, rappelée sur l'écran de confirmation : { s: publication, hal }
   function renderDup(d, blocking) {
     const parts = [];
     if (d.zotero.length) {
@@ -347,9 +350,7 @@
         d.zotero.slice(0, 5).map((c) => `<li>${/^https:\/\//.test(c.url || '') ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.year ? ' (' + esc(c.year) + ')' : ''}${c.waiting ? ' : en attente de validation' : ''}</li>`).join('') + '</ul>');
     }
     if (d.hal) {
-      // La recherche HAL ne distingue pas le type de document : simple mention, jamais bloquante
-      const l = { coll: 'Un document de même titre figure déjà dans la collection du laboratoire sur HAL (il peut s’agir de l’article tiré de cette communication).', hal: 'Un document de même titre existe sur HAL, hors de la collection du laboratoire (il peut s’agir de l’article tiré de cette communication).', prob: 'Un document HAL a un titre proche : à vérifier (il peut s’agir de l’article tiré de cette communication).' }[d.hal.s];
-      parts.push('<p class="dup-hal">' + l + (/^https:\/\//.test(d.hal.url || '') ? ` <a href="${esc(d.hal.url)}" target="_blank" rel="noopener">Voir sur HAL</a>` : '') + '</p>');
+      parts.push('<p class="dup-hal">' + halText(d.hal) + '</p>');
     }
     if (!parts.length) { dupBox.hidden = true; dupBox.innerHTML = ''; return; }
     dupBox.innerHTML = '<div class="dup-inner" role="status">' + parts.join('') +
@@ -361,7 +362,8 @@
     }
   }
   async function runDuplicateCheck(blocking) {
-    const d = await checkDuplicates(currentInfo());
+    const info = currentInfo(), d = await checkDuplicates(info);
+    halSeen = { s: sig(info), hal: d.hal };
     renderDup(d, blocking && d.zotero.length > 0);
     return d;
   }
@@ -421,7 +423,10 @@
     $('done-note').textContent = res && res.waiting ? 'Elle sera relue par le laboratoire avant d’être ajoutée à Zotero et d’apparaître dans le Suivi.' : 'Elle est enregistrée dans la base Zotero du laboratoire.';
     const link = $('done-link');
     if (res && /^https:\/\//.test(res.url || '')) { link.href = res.url; link.hidden = false; } else link.hidden = true;
+    const hal = halSeen && halSeen.s === sig(currentInfo()) ? halSeen.hal : null;
+    $('done-hal').hidden = !hal; $('done-hal').innerHTML = hal ? halText(hal) : '';
     form.hidden = true;
+    garde.propre();
     $('done').hidden = false;
     $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('done-new').focus();
@@ -444,8 +449,9 @@
     $('languageOtherWrap').hidden = val('language') !== 'other';
     $('proc-fields').hidden = true;
     resetAuthors(keep); clearAllErrors(); setStatus('');
-    dupBox.hidden = true; confirmedDup = ''; writeToken = randomToken();
+    dupBox.hidden = true; confirmedDup = ''; halSeen = null; writeToken = randomToken();
     $('done').hidden = true; form.hidden = false;
+    garde.propre();
     form.elements.title.focus();
     updateKw();
   }
@@ -508,4 +514,5 @@
 
   resetAuthors();
   updateKw();
+  const garde = SaisieGarde(form); // confirmation avant de quitter une saisie commencée
 })();
