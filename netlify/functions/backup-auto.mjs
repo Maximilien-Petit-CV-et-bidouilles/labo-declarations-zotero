@@ -26,7 +26,8 @@ export default async function handler() {
   try {
     const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, id = process.env.ZOTERO_LIBRARY_ID;
     if (!apiKey || !type || !id) throw new Error("configuration Zotero incomplète");
-    const r = await all.fetchAll({ apiKey, libraryType: type, libraryId: id }, { timeout: 20000 });
+    // une tâche planifiée est coupée à 30 s : la lecture s'arrête avant, pour que l'échec soit écrit dans le journal
+    const r = await all.fetchAll({ apiKey, libraryType: type, libraryId: id }, { timeout: 10000, budget: 22000 });
     const json = JSON.stringify({ exportedAt: new Date().toISOString(), library: { type, id, version: r.version }, count: r.items.length, complete: r.complete, items: r.items });
     const gz = zlib.gzipSync(Buffer.from(json), { level: 9 });
     const store = blob.openStore(null, "backups");

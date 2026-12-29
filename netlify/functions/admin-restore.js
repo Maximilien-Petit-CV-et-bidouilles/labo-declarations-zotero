@@ -1,6 +1,7 @@
 // netlify/functions/admin-restore.js
 // Page « Restaurer » : compare une sauvegarde à la bibliothèque et récupère des notices supprimées, après validation par un administrateur.
-//   GET                                                     → { library:{ type, id }, items:[…] }   bibliothèque actuelle, corbeille comprise (deleted:1)
+//   GET ?start=0                                            → { library:{ type, id }, items:[…], total, version, next }   bibliothèque actuelle, corbeille comprise (deleted:1), un morceau à la fois :
+//                                                             la page demande next jusqu'à null, et recommence si version ou total a changé (RestoreCore.readAll)
 //   GET ?history=1                                          → { batches:[{ id, at, by, from, items:[{ key, title, fields }], undone }] }   20 dernières remises en état
 //   POST { action:"revert", library, from, items:[{ key, version, itemType, set:{ champ: valeur de la sauvegarde } }] } → { id, results }   remet des valeurs (20 notices au plus)
 //   POST { action:"undo", id }                              → { results }   annule une remise en état
@@ -18,13 +19,14 @@ const { json, limiter, sameSite } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
 const { record } = require("./lib/journal");
 const { openStore } = require("./lib/blobstore");
-const { fetchAll } = require("./lib/zotero-all");
+const { fetchPart, TOO_SLOW } = require("./lib/zotero-all");
 const { KEY_RE, zotero, readItems, writeItems } = require("./lib/corrections");
 
 const { show, canRevert, LABEL } = require("../../assets/restore-core.js");
 
 const SHOWN = 20, TOP = 9999999999999, ID_RE = /^\d{13}-[0-9a-f]{8}$/;
-const MAX_ITEMS = 20, MAX_BYTES = 5500000;
+const MAX_ITEMS = 20, PART = 400, MAX_BYTES = 5000000;      // une réponse de fonction Netlify est limitée à 6 Mo
+const CHANGED = "La bibliothèque vient de changer : comparez à nouveau.";
 const tooMany = limiter(60000, 40);
 const DROP = new Set(["key", "version", "deleted", "dateModified", "lastRead", "md5", "mtime", "filename", "parentItem", "itemType", "creators", "tags", "collections", "relations"]);
 const str = (v, n) => String(v == null ? "" : v).slice(0, n);
@@ -133,12 +135,14 @@ exports.handler = async (event, context) => {
 
     if (method === "GET" && (event.queryStringParameters || {}).history) return json(200, { batches: await history(openStore(event, "restaurations")) });
     if (method === "GET") {
-      const r = await fetchAll({ apiKey: process.env.ZOTERO_API_KEY, libraryType: library.type, libraryId: library.id }, { timeout: 8000, trashed: true });
-      // liste incomplète : des notices sembleraient supprimées à tort
-      if (!r.complete) return json(503, { error: "incomplete", message: "La bibliothèque n'a pas pu être lue en entier : la comparaison serait fausse. Réessayez dans un instant." });
-      const out = { library, items: r.items.map((i) => i.data || i) };
-      if (Buffer.byteLength(JSON.stringify(out)) > MAX_BYTES) return json(413, { error: "too_large", message: "La bibliothèque est trop volumineuse pour être comparée ici." });
-      return json(200, out);
+      const at = String((event.queryStringParameters || {}).start ?? "");
+      if (!/^\d{1,6}$/.test(at)) return json(400, { error: "old_page", message: "Cette page a été mise à jour : rechargez-la, puis comparez à nouveau." });      // page ouverte avant la lecture par morceaux
+      const start = +at, r = await fetchPart({ apiKey: process.env.ZOTERO_API_KEY, libraryType: library.type, libraryId: library.id }, start, PART, { timeout: 8000, budget: 20000, trashed: true });
+      if (r.version === null) return json(409, { error: "changed", message: CHANGED });
+      // morceau trop lourd (longs résumés) : on en renvoie moins, la suite commence plus tôt
+      let items = r.items.map((i) => i.data || i), next = r.next;
+      while (items.length > 1 && Buffer.byteLength(JSON.stringify(items)) > MAX_BYTES) { items = items.slice(0, Math.ceil(items.length / 2)); next = start + items.length; }
+      return json(200, { library, items, total: r.total, version: r.version, next });
     }
 
     let b; try { b = JSON.parse(event.body || "{}"); } catch (_) { b = null; }
@@ -170,6 +174,7 @@ exports.handler = async (event, context) => {
     return answer(res);
   } catch (err) {
     console.error("admin-restore :", err && err.message ? err.message : err);
+    if (err && err.slow) return json(503, { error: "too_slow", message: TOO_SLOW });
     if (err && err.status === 429) return json(429, { error: "rate_limited", message: "Zotero est surchargé : réessayez dans quelques secondes." });
     if (err && (err.status === 401 || err.status === 403)) return json(502, { error: "zotero_forbidden", message: "Zotero refuse l'accès : la clé API du serveur doit être vérifiée." });
     return json(502, { error: "upstream", message: "L'échange avec Zotero a été interrompu. Comparez à nouveau : la page montrera l'état réel." });

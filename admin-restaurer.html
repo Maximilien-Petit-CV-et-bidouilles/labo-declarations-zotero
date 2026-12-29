@@ -327,7 +327,7 @@
         try { text = await textOf(src.blob); } catch (e) { throw /navigateur/.test(e.message) ? e : new Error('Ce fichier est abîmé ou n’est pas une sauvegarde.'); }
         const b = RestoreCore.read(text); if (!b.ok) throw new Error(b.message);
         $('info').textContent = 'Lecture de la bibliothèque Zotero actuelle…';
-        const cur = await api('/.netlify/functions/admin-restore');
+        const cur = await RestoreCore.readAll((at) => api('/.netlify/functions/admin-restore?start=' + at), (n, total) => { if (total > n) $('info').textContent = `Lecture de la bibliothèque Zotero actuelle… ${n.toLocaleString('fr-FR')} sur ${total.toLocaleString('fr-FR')}`; });
         if (cur.library.id !== b.data.library.id || cur.library.type !== b.data.library.type) throw new Error('Cette sauvegarde vient d’une autre bibliothèque Zotero : comparaison impossible.');
         BACKUP = b.data; FROM = src.from; RESULT = RestoreCore.compare(BACKUP.items, cur.items); PICK.clear(); DONE.clear(); FIELDS.clear();
         $('info').textContent = `Sauvegarde du ${fmtDate(BACKUP.at) || 'date inconnue'} : ${many(BACKUP.items.length, 'élément', 'éléments')} (notices et pièces jointes).${BACKUP.complete ? '' : ' Attention : cette sauvegarde était incomplète.'} La comparaison n’a rien modifié.`;

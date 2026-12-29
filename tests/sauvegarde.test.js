@@ -128,7 +128,8 @@ test("admin-backup : sauvegarde immédiate complète", async () => {
   library(130);
   const r = await handler(get(), ctx);
   assert.equal(r.statusCode, 200);
-  const b = JSON.parse(r.body);
+  assert.equal(r.isBase64Encoded, true); assert.match(r.headers["Content-Disposition"], /sauvegarde-zotero-[\d-]+\.json\.gz/);
+  const b = JSON.parse(zlib.gunzipSync(Buffer.from(r.body, "base64")).toString());
   assert.equal(b.count, 130);
   assert.equal(b.complete, true);
 });

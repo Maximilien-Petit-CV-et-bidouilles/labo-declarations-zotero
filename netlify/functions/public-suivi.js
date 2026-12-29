@@ -85,12 +85,13 @@ function json(statusCode, body, keep) {
   return { statusCode, headers, body: JSON.stringify(body) };
 }
 
+const BUDGET = 25000;        // lecture arrêtée au bout de 25 s : la page propose alors de réessayer, au lieu d'attendre la coupure par Netlify
 const TYPES_FILTER = "book || bookSection || journalArticle || conferencePaper";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Une page de notices. Seuls les 4 types utiles sont demandés (les pièces jointes et notes sont exclues),
 // triés par date d'ajout : l'ordre ne change pas quand une notice est modifiée pendant le chargement.
-async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, typed = true }) {
+async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, typed = true, end = Infinity }) {
   const url = new URL(`https://api.zotero.org/${libraryType}/${libraryId}/items`);
   url.searchParams.set("format", "json");
   url.searchParams.set("include", "data");
@@ -102,7 +103,8 @@ async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, t
 
   let r, text;
   for (let attempt = 0; attempt < 3; attempt++) {
-    r = await fetch(url.toString(), { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(15000) });
+    if (Date.now() >= end) throw new Error("Zotero met trop de temps à répondre");
+    r = await fetch(url.toString(), { headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(Math.max(1, Math.min(15000, end - Date.now()))) });
     text = await r.text();
     if (r.ok || (r.status !== 429 && r.status < 500)) break;
     const wait = Math.min(5, parseInt(r.headers.get("Retry-After") || r.headers.get("Backoff") || "1", 10) || 1);
@@ -110,7 +112,7 @@ async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, t
   }
   if (!r.ok) {
     // filtre de types refusé : on retente une fois sans filtre
-    if (typed && r.status === 400) return fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, typed: false });
+    if (typed && r.status === 400) return fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, typed: false, end });
     throw new Error(`Zotero ${r.status}: ${text.slice(0, 300)}`);
   }
 
@@ -125,7 +127,7 @@ async function fetchZoteroPage({ apiKey, libraryType, libraryId, start, limit, t
 async function fetchAllZoteroItems({ apiKey, libraryType, libraryId }) {
   const MAX_ITEMS = 20000;
   const limit = 100;
-  const cfg = { apiKey, libraryType, libraryId };
+  const cfg = { apiKey, libraryType, libraryId, end: Date.now() + BUDGET };
 
   const ahead = fetchZoteroPage({ ...cfg, start: limit, limit });
   ahead.catch(() => {});                                   // son échec ne compte que si cette page est nécessaire

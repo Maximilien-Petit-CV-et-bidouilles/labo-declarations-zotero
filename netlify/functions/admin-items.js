@@ -5,7 +5,7 @@
 
 const { limiter } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
-const { fetchAll } = require("./lib/zotero-all");
+const { fetchAll, TOO_SLOW } = require("./lib/zotero-all");
 const { parseFlags } = require("./lib/dlab");
 const { parseTex } = require("./lib/tex");
 const { motsDuResume, motsCles } = require("./lib/themes");
@@ -30,7 +30,7 @@ exports.handler = async (event, context) => {
     }
 
     // seuls les 4 types de publications sont utiles ici : on ne lit ni pièces jointes ni notes (lecture plus courte)
-    const all = await fetchAll({ apiKey, libraryType, libraryId }, { itemType: "book || bookSection || journalArticle || conferencePaper" });
+    const all = await fetchAll({ apiKey, libraryType, libraryId }, { itemType: "book || bookSection || journalArticle || conferencePaper", timeout: 10000, budget: 20000 });
     const items = mapItems(all.items, libraryType, libraryId);
 
     return json(200, {
@@ -41,6 +41,7 @@ exports.handler = async (event, context) => {
     });
   } catch (err) {
     console.error("admin-items :", err && err.message ? err.message : err);
+    if (err && err.slow) return json(503, { error: "too_slow", message: TOO_SLOW });
     return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };

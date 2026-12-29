@@ -53,7 +53,21 @@
     });
     return out;
   }
-  const api = { read, compare, diff, show, canRevert, LABEL };
+  // Bibliothèque actuelle lue par morceaux : get(start) → { library, items, total, version, next } ; onStep(lues, total) pour l'avancement.
+  // Si elle change pendant la lecture (version ou total différents, réponse 409), ou s'il manque une notice, tout est relu : sinon des notices sembleraient supprimées à tort.
+  async function readAll(get, onStep) {
+    for (let essai = 0; essai < 3; essai++) {
+      const seen = new Map(); let start = 0, first = null, moved = false;
+      while (start != null && !moved) {
+        let p; try { p = await get(start); } catch (e) { if (e && e.status === 409) { moved = true; break; } throw e; }
+        first = first || p; moved = p.version !== first.version || p.total !== first.total || (p.next != null && !(p.next > start));
+        p.items.map(dataOf).forEach((d) => seen.set(d.key, d)); if (onStep && !moved) onStep(seen.size, first.total); start = p.next;
+      }
+      if (!moved && (first.total == null || seen.size === first.total)) return { library: first.library, items: [...seen.values()] };
+    }
+    throw new Error('La bibliothèque change en ce moment, ou n’a pas pu être lue en entier : la comparaison serait fausse. Réessayez dans quelques minutes.');
+  }
+  const api = { read, readAll, compare, diff, show, canRevert, LABEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.RestoreCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -36,7 +36,7 @@ async function world(lib, fn, opt = {}) {
     }
     const q = new URL(u).searchParams, keys = q.get("itemKey"), all = [...lib.values()].filter((d) => (!d.deleted || q.get("includeTrashed")) && (!keys || keys.split(",").includes(d.key)));
     if (opt.race && keys) queueMicrotask(() => opt.race(lib));
-    return ok(all.map((d) => ({ key: d.key, data: { ...d } })), { "Total-Results": String(all.length + (opt.short || 0)) });
+    return ok(all.slice(+q.get("start") || 0).map((d) => ({ key: d.key, data: { ...d } })), { "Total-Results": String(all.length + (opt.short || 0)) });
   };
   delete require.cache[file];
   let ip = 0; const call = async (method, body, h = H) => { const r = await require(file).handler({ httpMethod: method, headers: { ...h, "x-nf-client-connection-ip": "9.9.9." + ip++ }, queryStringParameters: opt.q || {}, body: body && JSON.stringify(body) }, { clientContext: { user: { email: opt.email || "a@b.fr" } } }); return { st: r.statusCode, d: JSON.parse(r.body) }; };
@@ -44,9 +44,9 @@ async function world(lib, fn, opt = {}) {
 }
 const LIB = { type: "users", id: "1" }, map = (l) => new Map(l.map((d) => [d.key, d]));
 
-test("lecture : corbeille comprise ; liste incomplète refusée", async () => {
-  await world(map([it("AAAA2222"), it("BBBB2222", { deleted: 1 })]), async (call) => { const r = await call("GET"); assert.equal(r.st, 200); assert.equal(r.d.items.length, 2); assert.deepEqual(r.d.library, LIB); });
-  await world(map([it("AAAA2222")]), async (call) => assert.equal((await call("GET")).st, 503), { short: 3 });
+test("lecture : corbeille comprise ; page ouverte avant la mise à jour", async () => {
+  await world(map([it("AAAA2222"), it("BBBB2222", { deleted: 1 })]), async (call) => { const r = await call("GET"); assert.equal(r.st, 200); assert.equal(r.d.next, null); assert.equal(r.d.total, 2); assert.equal(r.d.items.length, 2); assert.deepEqual(r.d.library, LIB); }, { q: { start: "0" } });
+  await world(map([it("AAAA2222")]), async (call) => { const r = await call("GET"); assert.equal(r.st, 400); assert.match(r.d.message, /rechargez/); });
 });
 test("récupération : recréée sous la même clé, sortie de la corbeille, jamais remplacée", async () => {
   await world(map([it("BBBB2222", { deleted: 1, version: 7, title: "Corrigé ensuite" }), it("DDDD2222", { title: "Actuel" })]), async (call, w) => {

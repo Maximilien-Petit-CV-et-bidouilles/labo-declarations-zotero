@@ -151,7 +151,7 @@
       <span class="who" id="who">Non connecté</span>
       <button type="button" class="ghost" id="loginBtn">Se connecter</button>
       <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
-      <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde (JSON)</button>
+      <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde</button>
       <span id="autoBackupBox" hidden>
         <label for="autoBackups" class="visually-hidden">Sauvegardes automatiques (une par nuit, au moins 30 conservées)</label>
         <select id="autoBackups" title="Sauvegardes automatiques : une par nuit, les 30 dernières sont conservées"></select>
@@ -698,10 +698,10 @@
         const blob = await r.blob();
         const m = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = m ? m[1] : 'sauvegarde-zotero.json';
+        a.href = URL.createObjectURL(blob); a.download = m ? m[1] : 'sauvegarde-zotero.json.gz';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        setMsg('Sauvegarde téléchargée.', 'ok');
+        setMsg('Sauvegarde téléchargée (fichier compressé .gz : double-cliquez pour l’ouvrir).', 'ok');
       } catch (e) { console.error(e); setMsg(e.message, 'error'); onSessionProblem(e); }
       finally { b.disabled = false; }
     });

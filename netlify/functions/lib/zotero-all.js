@@ -7,9 +7,14 @@
 const API = "https://api.zotero.org";
 const PAGE = 100;
 
+// Durée totale accordée à la lecture (opts.budget, en ms) : au-delà, on s'arrête avec un message clair, avant que Netlify ne coupe la fonction sans rien dire.
+const TOO_SLOW = "Zotero met trop de temps à répondre : réessayez dans quelques minutes.";
+const slow = () => Object.assign(new Error("lecture de Zotero trop longue, arrêtée"), { slow: true });
+const until = (opts) => (opts && opts.budget ? Date.now() + opts.budget : Infinity);
+
 const pause = (ms) => new Promise((res) => setTimeout(res, ms));
 
-async function page(cfg, start, timeout, itemType, trashed) {
+async function page(cfg, start, timeout, itemType, trashed, end = Infinity) {
   const url = new URL(`${API}/${cfg.libraryType}/${cfg.libraryId}/items`);
   url.searchParams.set("format", "json");
   url.searchParams.set("include", "data");
@@ -20,19 +25,22 @@ async function page(cfg, start, timeout, itemType, trashed) {
   if (itemType) url.searchParams.set("itemType", itemType);
   if (trashed) url.searchParams.set("includeTrashed", "1");       // corbeille comprise (page Restaurer)
   let r, text;
+  const rest = (ms) => { if (Date.now() + ms >= end) throw slow(); return pause(ms); };
   for (let essai = 1; ; essai++) {                 // jusqu'à 3 essais sur 429, 5xx ou coupure réseau
+    if (Date.now() >= end) throw slow();
     try {
-      r = await fetch(url.toString(), { headers: { "Zotero-API-Key": cfg.apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(timeout) });
+      r = await fetch(url.toString(), { headers: { "Zotero-API-Key": cfg.apiKey, "Zotero-API-Version": "3" }, signal: AbortSignal.timeout(Math.max(1, Math.min(timeout, end - Date.now()))) });
       text = await r.text();
     } catch (e) {
+      if (Date.now() >= end - 5) throw slow();
       if (essai >= 3) throw e;
-      await pause(500 * essai);
+      await rest(500 * essai);
       continue;
     }
     if (r.ok) break;
     if ((r.status === 429 || r.status >= 500) && essai < 3) {
       const ra = parseInt((r.headers && (r.headers.get("Retry-After") || r.headers.get("Backoff"))) || "", 10);
-      await pause(Math.min(Number.isFinite(ra) ? ra * 1000 : 500 * essai, 4000));
+      await rest(Math.min(Number.isFinite(ra) ? ra * 1000 : 500 * essai, 4000));
       continue;
     }
     throw new Error(`Zotero ${r.status}: ${text.slice(0, 200)}`);
@@ -41,10 +49,10 @@ async function page(cfg, start, timeout, itemType, trashed) {
   return { items: JSON.parse(text), hasMore: (r.headers.get("Link") || "").includes('rel="next"'), total: Number.isFinite(total) ? total : null, version: r.headers.get("Last-Modified-Version") };
 }
 
-async function once(cfg, opts) {
+async function once(cfg, opts, end) {
   const timeout = (opts && opts.timeout) || 15000, max = (opts && opts.max) || 20000;
   const seen = new Map();
-  const read = (at) => page(cfg, at, timeout, opts && opts.itemType, opts && opts.trashed);
+  const read = (at) => page(cfg, at, timeout, opts && opts.itemType, opts && opts.trashed, end);
   const keep = (p) => p.items.forEach((z) => { const k = z && (z.key || (z.data && z.data.key)); if (k) seen.set(k, z); });
   const first = await read(0), total = first.total;
   keep(first);
@@ -64,9 +72,20 @@ async function once(cfg, opts) {
 
 // -> { items, total, version, complete }
 async function fetchAll(cfg, opts) {
-  let r = await once(cfg, opts);
-  if (r.total != null && r.items.length !== r.total) r = await once(cfg, opts);   // 2e lecture : la bibliothèque a pu changer pendant la 1re
+  const t = Date.now(), end = until(opts);
+  let r = await once(cfg, opts, end);
+  if (r.total != null && r.items.length !== r.total && Date.now() + (Date.now() - t) < end) r = await once(cfg, opts, end);   // 2e lecture : la bibliothèque a pu changer pendant la 1re
   return { ...r, complete: r.total == null || r.items.length === r.total };
 }
 
-module.exports = { fetchAll };
+// Un morceau de la bibliothèque (page Restaurer) : `count` notices à partir de `start`, lues ensemble.
+// -> { items, total, version, next } ; next : début du morceau suivant, ou null ; version : null si la bibliothèque a changé pendant la lecture du morceau
+async function fetchPart(cfg, start, count, opts) {
+  const end = until(opts), timeout = (opts && opts.timeout) || 15000, starts = [];
+  for (let s = start; s < start + count; s += PAGE) starts.push(s);
+  const pages = await Promise.all(starts.map((s) => page(cfg, s, timeout, opts && opts.itemType, opts && opts.trashed, end)));
+  const last = pages[pages.length - 1], same = pages.every((p) => p.version === last.version && p.total === last.total);
+  return { items: pages.flatMap((p) => p.items), total: last.total, version: same ? String(last.version || "") : null, next: last.hasMore ? start + count : null };
+}
+
+module.exports = { fetchAll, fetchPart, TOO_SLOW };

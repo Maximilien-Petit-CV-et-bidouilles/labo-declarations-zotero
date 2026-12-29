@@ -16,7 +16,7 @@ with sync_playwright() as p:
                 u=r.request.url
                 if 'identity.netlify.com' in u: return r.fulfill(body=STUB,content_type='application/javascript')
                 if not u.startswith('http://localhost:8806'): ext.add(u[:70]); return r.abort()
-                if '/.netlify/functions/admin-backup' in u: return r.fulfill(body=BK,headers={'Content-Disposition':'attachment; filename="sauvegarde-zotero-2026-12-26.json"','Content-Type':'application/json'})
+                if '/.netlify/functions/admin-backup' in u: return r.fulfill(body=BK,headers={'Content-Disposition':'attachment; filename="sauvegarde-zotero-2026-12-26.json.gz"','Content-Type':'application/json'})
                 if '/.netlify/functions/' in u: return r.fulfill(json={'items':[],'count':0,'results':[]})
                 return r.continue_()
             pg.route('**/*',route); pg.goto(f'http://localhost:8806/{n}.html'); pg.wait_for_timeout(700)

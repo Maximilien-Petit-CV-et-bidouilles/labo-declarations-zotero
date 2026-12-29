@@ -1,6 +1,6 @@
 # Restaurer une sauvegarde : comparaison (automatique ou fichier), récupération des supprimées (tout est simulé)
 from commun import *
-import subprocess,time,json,gzip
+import subprocess,time,json,gzip,re
 from playwright.sync_api import sync_playwright
 U='http://localhost:8830'
 srv=subprocess.Popen(['python3','-m','http.server','8830','--directory',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
@@ -14,7 +14,7 @@ def it(i,**o): return {**{'key':K(i),'version':3,'itemType':'journalArticle','ti
 OLD=[it(i) for i in range(40)]+[it(50,title='Un doublon supprimé exprès',DOI='10.1234/dbl'),{'key':K(60),'itemType':'note','note':'n','parentItem':K(0)},{'key':K(61),'itemType':'attachment','linkMode':'imported_url','title':'PDF','parentItem':K(0)}]
 def backup(lib='1'): return json.dumps({'exportedAt':'2026-12-27T02:30:00Z','library':{'type':'users','id':lib},'count':len(OLD),'complete':True,'items':[{'key':d['key'],'data':d} for d in OLD]})
 def fresh(): return [it(i) for i in range(30,38)]+[it(38,title='Titre <b>corrigé</b> depuis',date='2026'),it(39,deleted=1),it(70,title='Version gardée du doublon',DOI='10.1234/dbl')]
-S={'now':fresh(),'fail':0,'past':[],'rev':True}; posts=[]; urls=[]
+S={'now':fresh(),'fail':0,'past':[],'rev':True}; posts=[]; urls=[]; reads=[]
 with sync_playwright() as p:
     b=p.chromium.launch()
     def page(w=1280):
@@ -28,7 +28,10 @@ with sync_playwright() as p:
             if 'admin-backup?' in u: return r.fulfill(body=gzip.compress(backup().encode()),headers={'Content-Type':'application/gzip'})
             if 'history=1' in u: return r.fulfill(json={'batches':S['past']})
             if 'admin-restore' in u:
-                if r.request.method=='GET': return r.fulfill(json={'library':{'type':'users','id':'1'},'items':S['now']})
+                if r.request.method=='GET':          # par morceaux de 4 notices
+                    at=int(re.search(r'start=(\d+)',u).group(1)); reads.append(at); time.sleep(S.get('lent',0))
+                    if S.get('bouge') and at: S['bouge']-=1; return r.fulfill(status=409,json={'message':'La bibliothèque vient de changer.'})
+                    return r.fulfill(json={'library':{'type':'users','id':'1'},'items':S['now'][at:at+4],'total':len(S['now']),'version':'5','next':at+4 if at+4<len(S['now']) else None})
                 x=json.loads(r.request.post_data); posts.append(x)
                 if x.get('action')=='undo': return r.fulfill(json={'results':[{'key':K(38),'ok':True}]})
                 if x.get('action')=='revert': return r.fulfill(json={'id':'1234567890123-0123abcd' if S['rev'] else None,'results':[{'key':d['key'],'ok':S['rev'],**({} if S['rev'] else {'message':'Modifiée depuis la comparaison : laissée intacte.'})} for d in x['items']]})
@@ -39,6 +42,12 @@ with sync_playwright() as p:
     def compare(pg): pg.click('#go'); pg.wait_for_function("!document.getElementById('go').disabled"); pg.wait_for_timeout(100)
     n=lambda pg,i:pg.inner_text('#'+i)
     def axe(pg): pg.add_script_tag(content=AXE); return [v['id'] for v in pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa']})")['violations']]
+    # grande bibliothèque : avancement affiché, relue si elle change, refus si elle change sans arrêt
+    for w in (1280,375,320):
+        pg=page(w); reads.clear(); S['lent']=.6; pg.click('#go'); pg.wait_for_function("document.getElementById('info').textContent.includes('sur')"); ok(re.search('[48] sur 11',sp(n(pg,'info'))),'avancement %d'%w,n(pg,'info')); ok(pg.evaluate('document.documentElement.scrollWidth')<=w,'sans débordement %d'%w); pg.screenshot(path=OUT+'avancement%d.png'%w)
+        S['lent']=0; pg.wait_for_function("!document.getElementById('go').disabled"); ok(reads==[0,4,8] and n(pg,'nDeleted')=='32','trois morceaux',reads); pg.close()
+    pg=page(); reads.clear(); S['bouge']=1; compare(pg); ok(reads==[0,4,0,4,8] and n(pg,'nDeleted')=='32','relue après un changement',reads)
+    S['bouge']=9; compare(pg); ok(pg.is_hidden('#results') and 'la comparaison serait fausse' in n(pg,'msg'),'change sans arrêt : refus',n(pg,'msg')); pg.screenshot(path=OUT+'refus.png'); S['bouge']=0; ok(not pg.errs,'aucune erreur JS',pg.errs); pg.close(); urls.clear()
     pg=page(); ok(pg.is_hidden('#fileBox') and pg.is_hidden('#results'),'liste des sauvegardes, rien comparé'); compare(pg)
     ok([n(pg,x) for x in ('nDeleted','nModified','nAdded','nSame')]==['32','1','1','8'],'quatre compteurs',[n(pg,x) for x in ('nDeleted','nModified','nAdded','nSame')]); ok(any('lecture=1' in u for u in urls) and not posts,'lue pour comparaison, rien d’écrit')
     t=sp(pg.inner_text('#rows')); ok('Dans la corbeille' in t and 'doublon probable' in t and '1 fichier (PDF ou capture) sera à rajouter' in t and '1 note ou lien joint sera récupéré' in t,'états expliqués',t[:600])
