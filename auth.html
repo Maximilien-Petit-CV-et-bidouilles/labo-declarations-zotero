@@ -46,7 +46,7 @@
       <div class="sh-rule"></div>
     </div>
   <p class="muted">
-    Un lien d’invitation a été détecté. Cette page active l’invitation, puis ouvre la fenêtre qui vous permet de définir votre mot de passe.
+    Cette page active votre invitation, puis ouvre la fenêtre qui vous permet de définir votre mot de passe.
   </p>
 
   <p class="actions">
@@ -93,7 +93,7 @@
       OPEN_LOCK = true;
 
       if (!window.netlifyIdentity) {
-        setStatus("Le module de connexion ne se charge pas (bloqueur de contenu ou protection du navigateur ?).", "err");
+        setStatus("Le module de connexion ne se charge pas (bloqueur de contenu ou protection du navigateur ?).", "err");
         OPEN_LOCK = false;
         return;
       }

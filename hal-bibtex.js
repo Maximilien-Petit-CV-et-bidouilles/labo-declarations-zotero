@@ -65,7 +65,7 @@
   const AUDIENCE = { international: "International", national: "National" };
 
   // Options : domain (« shs » par défaut), defaultLang, tagsAsKeywords, audience, popular, peer (valeurs du lot, vides = non précisé)
-  // Retourne { entry, missing: [champs à compléter], block: [ceux que X2HAL exige] }
+  // Retourne { entry, missing: [champs à compléter], block: [ceux que X2HAL exige], directed: livre sans auteur, avec des directeurs }
   function toBibtex(it, opts = {}) {
     const type = TYPE[it.itemType];
     if (!type) return null;
@@ -80,7 +80,10 @@
     const language = lang(it, opts.defaultLang);
 
     add("title", esc(it.title)); if (!it.title) need("titre");
-    add("author", (authors.length ? authors : editors).join(" and ")); if (!authors.length && !editors.length) need("auteur");
+    // Direction d'ouvrage : le fichier exige un auteur et n'a pas de rôle « éditeur scientifique » ; la fenêtre d'export dit à qui le donner ensuite.
+    // Pour un chapitre, un article ou une communication, les directeurs du volume ne sont pas les auteurs du texte.
+    const directed = type === "book" && !authors.length && editors.length > 0;
+    add("author", (directed ? editors : authors).join(" and ")); if (!directed && !authors.length) need("auteur");
     add("year", year); if (!year) need("année");
     add("x-language", language); if (!language) need("langue");
 
@@ -147,7 +150,7 @@
     add("keywords", kw.join("; "));      // facultatifs en gestion : leur absence n'est pas signalée
 
     const key = "larequoi_" + String(it.key || Math.random().toString(36).slice(2, 10)).replace(/[^A-Za-z0-9_]/g, "");
-    return { entry: `@${type}{${key},\n${f.join(",\n")}\n}`, missing, block };
+    return { entry: `@${type}{${key},\n${f.join(",\n")}\n}`, missing, block, directed };
   }
 
   function download(name, text) {
@@ -163,30 +166,32 @@
   const authorsOf = (it) => (it.creators || []).filter((c) => !c.creatorType || c.creatorType === "author" || c.creatorType === "editor");
   // Ce qu'il vaut mieux corriger dans Zotero avant l'export, notice par notice
   function review(items, opts = {}) {
-    const names = [], place = [], noLang = [], other = [];
+    const names = [], place = [], noLang = [], other = [], directed = [];
     items.forEach((it) => {
       const r = toBibtex(it, opts); if (!r) return;
       const bad = authorsOf(it).map((c) => [c, nameDoubt(c)]).filter((x) => x[1]).map(([c, why]) => `${c.lastName}, ${c.firstName || "?"} (${why})`);
       if (bad.length) names.push([it, bad.join(" ; ")]);
       if (r.block.includes("lieu (ville, pays)")) place.push([it, ""]);
+      if (r.directed) directed.push([it, authorsOf(it).filter((c) => c.creatorType === "editor").map((c) => [c.lastName || c.name, c.firstName].filter(Boolean).join(", ")).join(" ; ")]);
       if (!lang(it, "")) noLang.push([it, ""]);
-      const rest = r.block.filter((b) => b !== "lieu (ville, pays)" && b !== "langue"); if (rest.length) other.push([it, "manque : " + rest.join(", ")]);
+      const rest = r.block.filter((b) => b !== "lieu (ville, pays)" && b !== "langue"); if (rest.length) other.push([it, "manque : " + rest.join(", ")]);
     });
-    return { names, place, lang: noLang, other };
+    return { names, place, lang: noLang, other, directed };
   }
-    function fixes(items, opts, box) {
+  function fixes(items, opts, box) {
     const w = review(items, opts), opened = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.k));
     const part = (k, title) => !w[k].length ? "" : `<details data-k="${k}"${opened.has(k) ? " open" : ""}><summary>${title}\u00a0: ${many(w[k].length, "notice", "notices")}</summary><ul>${w[k].map(([it, why]) => `<li>${link(it)}${why ? `<br><span class="muted">${html(why)}</span>` : ""}</li>`).join("")}</ul></details>`;
     const out = part("names", "Noms d’auteurs à vérifier") + part("place", "Communications sans ville ni pays (obligatoire)") + part("other", "Autre champ obligatoire absent")
       + part("lang", opts.defaultLang ? `Langue absente, exportée en ${opts.defaultLang === "en" ? "anglais" : "français"}` : "Langue absente (obligatoire)");
-    return out ? `<p><b>À corriger de préférence dans Zotero avant l’export</b></p>${out}` : "";
+    const dir = !w.directed.length ? "" : `<p><b>À régler après l’export</b></p>${part("directed", "Directions d’ouvrage")}<p class="muted">Le fichier présente ces personnes comme auteurs. Dans X2HAL ou dans la notice HAL, donnez-leur le rôle «\u00a0Éditeur scientifique\u00a0».</p>`;
+    return (out ? `<p><b>À corriger de préférence dans Zotero avant l’export</b></p>${out}` : "") + dir;
   }
   // X2HAL n'a pas de champ d'affiliation : elle se choisit à l'écran, auteur par auteur
   function affiliations(items) {
     const C = window.CollabCore, L = typeof CHERCHEURS !== "undefined" ? CHERCHEURS : null, found = new Set();
     if (C && L) { const m = C.matcher(L); items.forEach((it) => m(it).forEach((i) => found.add(L[i].nom))); }
     const list = [...found].sort((a, b) => a.localeCompare(b, "fr"));
-    return `<p>Le fichier ne peut pas porter l’affiliation : elle se règle dans X2HAL, à l’étape «\u00a0Générer les affiliations\u00a0». Pour chaque auteur du laboratoire, gardez une seule structure, le <b>LAREQUOI</b> (n°\u00a0<b>442419</b> dans AuréHAL), et supprimez les autres propositions.</p>`
+    return `<p>Le fichier ne peut pas porter l’affiliation : elle se règle dans X2HAL, à l’étape «\u00a0Générer les affiliations\u00a0». Pour chaque auteur du laboratoire, gardez une seule structure, le <b>LAREQUOI</b> (n°\u00a0<b>442419</b> dans AuréHAL), et supprimez les autres propositions.</p>`
       + (list.length ? `<p>Auteurs du laboratoire dans ce lot (${list.length})\u00a0:</p><ul>${list.map((x) => `<li>${html(x)}</li>`).join("")}</ul>` : "")
       + `<p class="muted">Un coauteur extérieur ne doit pas être rattaché au LAREQUOI.</p>`;
   }
@@ -204,7 +209,7 @@
     dlg.innerHTML = `<h3>Export pour X2HAL</h3>
       <p class="muted" id="x2sum"></p>
       <label><input type="checkbox" id="x2prob"> Inclure aussi les « À vérifier » (risque de doublon, X2HAL les signalera)</label>
-      <label><input type="checkbox" id="x2tags" checked> Utiliser les étiquettes Zotero comme mots-clés (sauf classements : FNEGE, axes…)</label>
+      <label><input type="checkbox" id="x2tags" checked> Utiliser les étiquettes Zotero comme mots-clés (sauf classements : FNEGE, axes…)</label>
       <div class="x2grid">
       <label>Domaine HAL
         <select id="x2dom"><option value="shs">Sciences de l’Homme et Société (shs)</option><option value="shs.gestion">Gestion et management (shs.gestion)</option></select></label>
@@ -222,7 +227,7 @@
       <p class="muted">Ces choix valent pour tout le lot. Ce qu’une communication indique déjà est gardé.</p>
       <div id="x2fix"></div>
       <details><summary>À compléter ensuite dans X2HAL</summary><div id="x2miss"></div></details>
-      <details><summary>Affiliations : mettre le LAREQUOI</summary><div id="x2aff"></div></details>
+      <details><summary>Affiliations : mettre le LAREQUOI</summary><div id="x2aff"></div></details>
       <p class="muted">Essayez d’abord sur le
         <a href="https://qlf-x2hal.inria.fr/" target="_blank" rel="noopener">bac à sable</a>.</p>
       <div class="row"><button type="button" id="x2cancel">Fermer</button><button type="button" class="primary" id="x2go">Télécharger</button></div>`;

@@ -53,8 +53,8 @@ function unpatchFor(d, item) {
 
 const upstream = (e) => {
   console.error("admin-corrections : Zotero", e && e.message);
-  if (e && e.status === 429) return json(429, { error: "rate_limited", message: "Zotero est surchargé : réessayez dans quelques secondes." });
-  if (e && (e.status === 401 || e.status === 403)) return json(502, { error: "zotero_forbidden", message: "Zotero refuse l'accès : la clé API du serveur doit être vérifiée." });
+  if (e && e.status === 429) return json(429, { error: "rate_limited", message: "Zotero est surchargé : réessayez dans quelques secondes." });
+  if (e && (e.status === 401 || e.status === 403)) return json(502, { error: "zotero_forbidden", message: "Zotero refuse l'accès : la clé API du serveur doit être vérifiée." });
   return null;
 };
 
@@ -81,7 +81,7 @@ exports.handler = async (event, context) => {
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
     if (method === "POST" && !sameSite(event, true)) return json(403, { error: "origine_refusee", message: "Requête refusée (origine inconnue)." });
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
 
     const st = openStore(event, "corrections");
     if (method === "GET") {
@@ -100,11 +100,11 @@ exports.handler = async (event, context) => {
       const want = new Map();
       for (const i of list) {
         const set = cleanSet(i && i.set), key = String((i && i.key) || "");
-        if (!set || !KEY_RE.test(key) || want.has(key)) return json(400, { error: "bad_request", message: "Correction invalide : rechargez la page." });
+        if (!set || !KEY_RE.test(key) || want.has(key)) return json(400, { error: "bad_request", message: "Correction invalide : rechargez la page." });
         want.set(key, set);
       }
       const h = await readHealth(event);
-      if (h.state !== "ok") return json(409, { error: "no_backup", message: "Aucune correction n'a été faite : la sauvegarde de la nuit manque ou est incomplète." });
+      if (h.state !== "ok") return json(409, { error: "no_backup", message: "Aucune correction n'a été faite : la sauvegarde de la nuit manque ou est incomplète." });
 
       const res = new Map(), objs = [], items = [];
       const cur = await readItems(z, [...want.keys()]);
@@ -113,8 +113,8 @@ exports.handler = async (event, context) => {
         if (!d || d.deleted) { res.set(key, { ok: false, message: "Notice introuvable ou à la corbeille." }); return; }
         if (wrongType(set, d.itemType)) { res.set(key, { ok: false, message: "Champ sans objet pour ce type de notice." }); return; }
         const full = taken(d, set);
-        if (full.includes("firstNames")) { res.set(key, { ok: false, message: "Auteurs modifiés dans Zotero depuis l'ouverture de la page : laissée intacte." }); return; }
-        if (full.length) { res.set(key, { ok: false, message: "Déjà rempli dans Zotero (" + full.map(labelOf).join(", ") + ") : laissée intacte." }); return; }
+        if (full.includes("firstNames")) { res.set(key, { ok: false, message: "Auteurs modifiés dans Zotero depuis l'ouverture de la page : laissée intacte." }); return; }
+        if (full.length) { res.set(key, { ok: false, message: "Déjà rempli dans Zotero (" + full.map(labelOf).join(", ") + ") : laissée intacte." }); return; }
         objs.push({ key, version: d.version, ...patchFor(d, set) });
         const it = { key, title: String(d.title || "").slice(0, 200), fields: set };
         if (set.place && String(d.place || "").trim()) it.before = { place: d.place };
@@ -138,14 +138,16 @@ exports.handler = async (event, context) => {
       const id = String(body.id || "");
       if (!ID_RE.test(id)) return json(400, { error: "bad_request", message: "Lot invalide." });
       const b = await st.get("b/" + id, { type: "json" });
-      if (!b) return json(404, { error: "not_found", message: "Ce lot n'est pas encore disponible : réessayez dans une minute." });
-      const cur = await readItems(z, b.items.map((i) => i.key));
+      if (!b) return json(404, { error: "not_found", message: "Ce lot n'est pas encore disponible : réessayez dans une minute." });
+      // seulement les notices réellement écrites par ce lot : une valeur saisie par quelqu'un d'autre n'est jamais effacée
+      const r = await st.get("r/" + id, { type: "json" }), done = b.items.filter((i) => !(r && Array.isArray(r.ok)) || r.ok.includes(i.key));
+      const cur = await readItems(z, done.map((i) => i.key));
       const res = new Map(), objs = [];
-      b.items.forEach((i) => {
+      done.forEach((i) => {
         const d = cur.get(i.key);
         if (!d || d.deleted) { res.set(i.key, { ok: false, message: "Notice introuvable ou à la corbeille." }); return; }
         const p = unpatchFor(d, i);
-        if (!p) { res.set(i.key, { ok: false, message: "Valeur changée depuis : laissée intacte." }); return; }
+        if (!p) { res.set(i.key, { ok: false, message: "Valeur changée depuis : laissée intacte." }); return; }
         objs.push({ key: i.key, version: d.version, ...p });
       });
       (await writeItems(z, objs)).forEach((v, k) => res.set(k, v));
@@ -164,6 +166,6 @@ exports.handler = async (event, context) => {
   } catch (err) {
     const known = err && err.status ? upstream(err) : null; if (known) return known;
     console.error("admin-corrections :", err && err.message ? err.message : err);
-    return json(502, { error: "upstream", message: "L'échange a été interrompu. Rechargez la page : elle montre l'état réel des notices." });
+    return json(502, { error: "upstream", message: "L'échange a été interrompu. Rechargez la page : elle montre l'état réel des notices." });
   }
 };

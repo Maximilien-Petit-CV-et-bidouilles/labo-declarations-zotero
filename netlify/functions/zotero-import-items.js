@@ -26,12 +26,12 @@ exports.handler = async (event, context) => {
   try {
     if (event.httpMethod !== "POST") return text(405, "Méthode non autorisée.");
     if (!sameSite(event, true)) return text(403, "Requête refusée (origine inconnue).");
-    if ((event.body || "").length > MAX_BODY) return text(413, "Envoi trop volumineux : réduisez la taille du paquet.");
+    if ((event.body || "").length > MAX_BODY) return text(413, "Envoi trop volumineux : réduisez la taille du paquet.");
     let p;
     try { p = JSON.parse(event.body || "{}"); } catch (_) { return text(400, "Requête invalide (JSON illisible)."); }
     if (!p || typeof p !== "object") return text(400, "Requête invalide.");
     if (p.hp) return text(400, "Envoi refusé par la protection anti-robots.");
-    if (tooMany(event)) return text(429, "Trop d'envois en peu de temps. Patientez quelques minutes puis reprenez : les notices déjà créées ne seront pas recréées si vous relancez la vérification des doublons.");
+    if (tooMany(event)) return text(429, "Trop d'envois en peu de temps. Patientez quelques minutes puis reprenez : les notices déjà créées ne seront pas recréées si vous relancez la vérification des doublons.");
 
     const apiKey = process.env.ZOTERO_API_KEY, libType = process.env.ZOTERO_LIBRARY_TYPE, libId = process.env.ZOTERO_LIBRARY_ID;
     if (!apiKey || !libType || !libId) return text(500, "Configuration Zotero manquante côté serveur.");
@@ -65,8 +65,8 @@ exports.handler = async (event, context) => {
       try { made = await createItems(zotero(), map.map((i) => (HEX.test(String(uids[i])) ? uids[i] : `${token}:${i}`)), toSend); }
       catch (e) {
         console.error("import :", e && e.message ? e.message : e);
-        if (e && e.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
-        return text(503, "Zotero n’a pas répondu à temps. Réessayez dans un instant : une notice déjà créée ne le sera pas deux fois.");
+        if (e && e.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
+        return text(503, "Zotero n’a pas répondu à temps. Réessayez dans un instant : une notice déjà créée ne le sera pas deux fois.");
       }
       made.forEach((m, j) => { results[map[j]] = m.ok ? { ok: true, key: m.key, url: zoteroUrl(libType, libId, m.key), ...(m.existing ? { existing: true } : {}) } : { ok: false, error: m.error }; });
     }

@@ -449,7 +449,7 @@
       let html = '';
       if (s.axes.length) html += `<div class="axes">${s.axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('')}</div>`;
       else if (s.suggested.length) {
-        html += `<div class="axes">${s.suggested.map(a => `<span class="chip chip-sug" title="Mots repérés : ${escapeHtml((s.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('')}</div>`
+        html += `<div class="axes">${s.suggested.map(a => `<span class="chip chip-sug" title="Mots repérés : ${escapeHtml((s.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('')}</div>`
           + s.suggested.map(a => `<div class="dnote">${escapeHtml(a)} : ${escapeHtml(fewWords(s.words[a] || []))}</div>`).join('');
       } else html += `<span class="tag">Aucun axe</span>` + (s.dismissed ? '<div class="dnote">Suggestions écartées</div>' : '');
       let acts = '';
@@ -643,7 +643,7 @@
       const txt = !h ? '' : {
         none: 'Aucune sauvegarde automatique n’est enregistrée.',
         late: `La sauvegarde de la nuit n’a pas été faite. La dernière date du ${day}.`,
-        incomplete: `La dernière sauvegarde (${day}) est incomplète : il manque des notices.`,
+        incomplete: `La dernière sauvegarde (${day}) est incomplète : il manque des notices.`,
         drop: `La dernière sauvegarde (${day}) contient ${h.count} éléments, contre ${h.before} auparavant. Si ce n’est pas un ménage voulu, vérifiez la bibliothèque Zotero.`,
       }[h.state] || '';
       box.hidden = !txt;
@@ -664,7 +664,7 @@
           ? names.map(n => { const day = (n.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]; return `<option value="${escapeHtml(n)}">Sauvegarde automatique du ${escapeHtml(day.split('-').reverse().join('/'))}</option>`; }).join('')
           : '<option value="">Aucune sauvegarde automatique pour l’instant</option>';
         dl.disabled = !names.length;
-      } catch (e) { sel.innerHTML = '<option value="">Liste momentanément indisponible : rechargez la page dans une minute</option>'; dl.disabled = true; }
+      } catch (e) { sel.innerHTML = '<option value="">Liste momentanément indisponible : rechargez la page dans une minute</option>'; dl.disabled = true; }
       finally { backupsLoading = false; }
     }
     // nombre de notices en salle d'attente ; en cas d'échec, le lien reste sans nombre
@@ -730,7 +730,7 @@
       });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

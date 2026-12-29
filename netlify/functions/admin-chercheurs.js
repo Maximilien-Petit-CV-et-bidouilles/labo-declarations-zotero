@@ -18,7 +18,7 @@ exports.handler = async (event, context) => {
     if (event.httpMethod !== "GET" && event.httpMethod !== "POST") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
 
     if (event.httpMethod === "GET") {
       const [cur, hist] = await Promise.all([C.getCurrent(event), C.history(event, C.KEEP_VERSIONS)]);
@@ -68,6 +68,6 @@ exports.handler = async (event, context) => {
     return json(200, { ok: true, version: { key: res.version.key, at: res.version.at, by: res.version.by, note: res.version.note, summary: res.version.summary }, list });
   } catch (e) {
     console.error("admin-chercheurs :", e && e.message ? e.message : e);
-    return json(500, { error: "server", message: "Erreur du serveur : réessayez dans un instant." });
+    return json(500, { error: "server", message: "Erreur du serveur : réessayez dans un instant." });
   }
 };

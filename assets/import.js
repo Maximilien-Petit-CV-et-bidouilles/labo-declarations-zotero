@@ -89,7 +89,7 @@
         else if (csv.headers.includes('titre') || csv.headers.includes('title')) { read('CSV'); built = csv.rows.map((r) => P.fromTemplateRow(r)); }
         else if ((built = await fromCv(text))) sourceLabel = 'CV';
         else if (force) { say('load-status', `Aucune publication trouvée${filename ? ' dans ' + filename : ''}. Chaque paragraphe doit commencer par les auteurs, suivis de l’année et du titre.`, 'err'); return; }
-        else { say('load-status', 'Contenu non reconnu : il faut une liste de publications (auteurs, année, titre), un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
+        else { say('load-status', 'Contenu non reconnu : il faut une liste de publications (auteurs, année, titre), un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
       }
       if (sourceLabel === 'CV' && !built.length) { say('load-status', 'Aucune publication sûre dans ce texte. Chaque ligne doit commencer par les auteurs, suivis de l’année et du titre.', 'err'); return; }
       if (!built || !built.length) { say('load-status', 'Aucune notice trouvée dans ce contenu.', 'err'); return; }
@@ -98,10 +98,10 @@
       renderSkipped();
       $('file-lost').hidden = !lost; $('file-lost').textContent = lost ? `${many(lost, 'notice du fichier n’a pas été lue', 'notices du fichier n’ont pas été lues')}. ${sourceLabel === 'BibTeX' ? 'Une accolade' : 'Un guillemet'} manque dans le fichier${sourceLabel === 'CSV HAL' ? '' : ' : le tableau indique où'}. Corrigez-le, puis chargez-le de nouveau.` : '';
       if (byLine()) {
-        say('load-status', picked ? `${rows.length > 1 ? `Complément de vos ${rows.length} publications` : 'Complément de votre publication'} : le tableau ci-dessous se remplit.` : `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
+        say('load-status', picked ? `${rows.length > 1 ? `Complément de vos ${rows.length} publications` : 'Complément de votre publication'} : le tableau ci-dessous se remplit.` : `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
         ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); await searchCv();
       } else { $('cv-search').hidden = true; libReady = true; say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe(); }
-      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : picked ? `${many(rows.length, 'publication reçue', 'publications reçues')} de « Publications à examiner ». Vérifiez l’aperçu, puis importez.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}${lost ? `, ${lost} non lue(s) : voir l’aperçu` : ''}.`, lost ? 'err' : 'ok');
+      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : picked ? `${many(rows.length, 'publication reçue', 'publications reçues')} de « Publications à examiner ». Vérifiez l’aperçu, puis importez.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}${lost ? `, ${lost} non lue(s) : voir l’aperçu` : ''}.`, lost ? 'err' : 'ok');
       renderPreview(); if (byLine()) saveDraft();
       ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); renderBilan();
       if (!byLine()) $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -290,12 +290,12 @@
   function cvState(x) {
     if (!x.cv || !['ok', 'warn'].includes(x.status)) return;
     if (x.cv.pending || !libReady) { x.status = 'wait'; x.selected = false; x.detail = 'Recherche en cours…'; return; }
-    const v = x.cv, base = x.status === 'warn' ? x.detail : '', sh = (v.shared || []).filter((f) => SHARED[f]).map((f) => SHARED[f]), again = sh.length ? `Repris du même colloque : ${sh.join(', ')}.` : '', bad = v.badDoi ? `L’identifiant du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
+    const v = x.cv, base = x.status === 'warn' ? x.detail : '', sh = (v.shared || []).filter((f) => SHARED[f]).map((f) => SHARED[f]), again = sh.length ? `Repris du même colloque : ${sh.join(', ')}.` : '', bad = v.badDoi ? `L’identifiant du CV (${v.badDoi}) mène à une autre publication : il a été retiré.` : '';
     if (v.ignored) { x.status = 'skip'; x.selected = false; x.detail = 'Mise de côté.'; return; }
-    if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `${v.confirmed ? 'Confirmée avec' : 'Reconnue dans'} ${IN(v.found)}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', v.reviewed ? '' : again, bad, base].filter(Boolean).join(' '); return; }
+    if (v.found || v.reviewed) { x.detail = [v.reviewed ? 'Relue.' : `${v.confirmed ? 'Confirmée avec' : 'Reconnue dans'} ${IN(v.found)}.`, v.added.length && !v.reviewed ? 'Ajouté : ' + v.added.join(', ') + '.' : '', v.reviewed ? '' : again, bad, base].filter(Boolean).join(' '); return; }
     x.status = 'read'; x.selected = false;
     const c = v.cands[0], and = (l) => l.join(', ').replace(/, ([^,]+)$/, ' et $1');
-    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} »${otherEdition(x.item, c) ? ` (${c.rec.years[0]}, peut-être une autre édition)` : ''}. Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', again, bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
+    x.detail = [c ? `Proche dans ${IN(c.source)} : « ${String(c.title).slice(0, 90)} »${otherEdition(x.item, c) ? ` (${c.rec.years[0]}, peut-être une autre édition)` : ''}. Est-ce celle-ci ?` : !v.asked.length ? 'Recherche non faite ou sans réponse.' : `Non trouvée dans ${and(v.asked.map(IN))}.`, !c && v.asked.length && v.down.length ? `Sans réponse : ${and(v.down)}.` : '', again, bad, c ? '' : 'Relisez avant de cocher.', base].filter(Boolean).join(' ');
   }
 
   function renderSkipped() {
@@ -336,15 +336,15 @@
     const it = rows[i].item, lg = LANGS.concat(it.language && !LANGS.some((l) => l[0] === it.language) ? [[it.language, it.language]] : []);
     const opts = (l, cur) => l.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
     const v = rows[i].cv, c = rows[i].status === 'read' ? v.cands[0] : null, more = left ? ', suivante' : '';
-    const ask = !c ? '' : `<div class="cand" role="group" aria-label="Publication proche trouvée dans ${esc(IN(c.source))}"><p><b>Est-ce celle-ci ?</b> Trouvée dans ${esc(IN(c.source))}${v.cands.length > 1 ? ` (${v.cands.length} propositions)` : ''}.</p>
-      <p class="t-title">${esc(c.title)}</p><p class="t-sub">${esc([c.who, c.info].filter(Boolean).join(' · '))}${/^https:\/\//.test(c.url || '') ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Voir la notice</a>` : ''}</p>${otherEdition(it, c) ? `<p class="status warn">L’année diffère de celle du CV (${esc(yearIn(it.date))}) : c’est peut-être une autre édition. Son ISBN et son DOI ne seront pas repris.</p>` : ''}
+    const ask = !c ? '' : `<div class="cand" role="group" aria-label="Publication proche trouvée dans ${esc(IN(c.source))}"><p><b>Est-ce celle-ci ?</b> Trouvée dans ${esc(IN(c.source))}${v.cands.length > 1 ? ` (${v.cands.length} propositions)` : ''}.</p>
+      <p class="t-title">${esc(c.title)}</p><p class="t-sub">${esc([c.who, c.info].filter(Boolean).join(' · '))}${/^https:\/\//.test(c.url || '') ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Voir la notice</a>` : ''}</p>${otherEdition(it, c) ? `<p class="status warn">L’année diffère de celle du CV (${esc(yearIn(it.date))}) : c’est peut-être une autre édition. Son ISBN et son DOI ne seront pas repris.</p>` : ''}
       <div class="row"><button type="button" class="btn-primary" data-yes="${i}">Oui, compléter${more}</button><button type="button" class="btn-secondary" data-no="${i}">Non</button></div></div>`;
     return `<tr class="edit-row" id="edit-${i}"><td colspan="6"><p class="t-sub">${sourceLabel === FROM_LIST ? 'Référence trouvée' : 'Texte du CV'} : ${esc(it._raw)}</p>${ask}${rows[i].status === 'err' ? `<p class="status err" role="alert">${esc(rows[i].detail)}</p>` : ''}<div class="edit-grid">
       <label><span>Type</span><select data-e="pubType">${opts(Object.entries(TYPE_LABEL), it.pubType)}</select></label>
       <label><span>Langue</span><select data-e="language">${opts(lg, it.language || '')}</select></label>
       ${fieldsOf(it).map(([f, l, val, w, o]) => { const sh = (v.shared || []).includes(f), ad = wasAdded(rows[i], f) || sh; return `<label class="${w ? 'wide' : ''}${ad ? ' added' : ''}"><span>${l}${ad ? ` <em>${sh ? 'repris du même colloque' : 'ajouté par la recherche'}</em>` : ''}</span>${o ? `<select data-e="${f}">${opts(o, val || '')}</select>` : `<input data-e="${f}" value="${esc(val || '')}" autocomplete="off">`}</label>`; }).join('')}</div>
       <div class="row"><button type="button" class="${c ? 'btn-secondary' : 'btn-primary'}" data-ok="${i}">C’est correct${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-drop="${i}">Ne pas importer${left ? ', suivante' : ''}</button><button type="button" class="btn-secondary" data-cancel="${i}">Fermer</button><span class="hint">${left ? left + ' autre(s) à relire' : 'Dernière à relire'}</span></div>
-      <p class="bad-line"${sourceLabel === FROM_LIST ? ' hidden' : ''}>${rows[i].flagged ? 'Ligne signalée, merci.' : `<button type="button" class="linkbtn" data-bad="${i}">Mal lue ? Signaler cette ligne</button>`}</p></td></tr>`;
+      <p class="bad-line"${sourceLabel === FROM_LIST ? ' hidden' : ''}>${rows[i].flagged ? 'Ligne signalée, merci.' : `<button type="button" class="linkbtn" data-bad="${i}">Mal lue ? Signaler cette ligne</button>`}</p></td></tr>`;
   }
   // ───────────── communications d'un même colloque ─────────────
   // Ville, pays, dates, public, comité, actes : repris des autres communications du CV et de celles de Zotero. Jamais une valeur déjà remplie ni une ligne relue.
@@ -374,7 +374,7 @@
       const r = await fetch('/.netlify/functions/lectures', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: x.item._raw, read: x.item._read || null, fixed: now }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || '');
       x.flagged = true; saveDraft(); out.textContent = 'Ligne signalée, merci.'; const ok = $('edit-' + i) && $('edit-' + i).querySelector('[data-ok]'); if (ok && document.activeElement === btn) ok.focus({ preventScroll: true }); btn.remove();
-    } catch (e) { btn.disabled = false; out.textContent = ' ' + (e.message || 'Envoi impossible : réessayez.'); }
+    } catch (e) { btn.disabled = false; out.textContent = ' ' + (e.message || 'Envoi impossible : réessayez.'); }
   }
   let editing = -1;
   function readEdit(i) {
@@ -561,11 +561,11 @@
       if (!(dup && sure) && QUEUED.has(norm(it.title))) { x.status = 'dup'; x.queued = true; x.detail = 'Déjà envoyée au laboratoire, en attente de validation.'; return; }
       if (dup) {
         x.status = sure ? 'dup' : 'prob'; x.dupLink = dup.zoteroUrl || '';
-        x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
+        x.detail = (sure ? 'Déjà dans Zotero' : 'Notice proche dans Zotero') + ' : « ' + String(dup.title).slice(0, 80) + ' »' + (dup.itemType !== it.pubType ? ' (' + (TYPE_LABEL[dup.itemType] || dup.itemType) + ')' : '');
         x.zkey = dup.key || '';
         if (sure) {
           x.dup = dup; const more = CorrectionsCore.complement(it, dup), l = Object.keys(more);
-          if (l.length && x.suggested) x.detail += '. Compléments proposés.'; else if (l.length && dup.key) { x.more = more; x.detail += '. À compléter : ' + l.map((f) => MORE[f] || f).join(', ') + '.'; }
+          if (l.length && x.suggested) x.detail += '. Compléments proposés.'; else if (l.length && dup.key) { x.more = more; x.detail += '. À compléter : ' + l.map((f) => MORE[f] || f).join(', ') + '.'; }
         }
         return;
       }
@@ -646,11 +646,11 @@
       const part = l.slice(i, i + 50);
       try {
         const r = await fetch('/.netlify/functions/suggestions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: sourceLabel, items: part.map((x) => ({ key: x.dup.key, set: x.more })) }) });
-        const d = await r.json().catch(() => ({})); if (!r.ok) { problem = d.message || 'Envoi impossible : réessayez plus tard.'; break; }
+        const d = await r.json().catch(() => ({})); if (!r.ok) { problem = d.message || 'Envoi impossible : réessayez plus tard.'; break; }
         sent += d.saved || 0; part.forEach((x) => { x.suggested = true; });
-      } catch (_) { problem = 'Connexion impossible : réessayez.'; }
+      } catch (_) { problem = 'Connexion impossible : réessayez.'; }
     }
-    busy = false; say('cv-more-status', problem || (sent ? `${many(sent, 'notice envoyée, à valider', 'notices envoyées, à valider')} dans « Corrections proposées ».` : 'Ces notices ont été complétées entre-temps : rien à envoyer.'), problem ? 'err' : 'ok');
+    busy = false; say('cv-more-status', problem || (sent ? `${many(sent, 'notice envoyée, à valider', 'notices envoyées, à valider')} dans « Corrections proposées ».` : 'Ces notices ont été complétées entre-temps : rien à envoyer.'), problem ? 'err' : 'ok');
     rejudge(null); saveDraft();
   });
 
@@ -668,7 +668,7 @@
     const unread = n((x) => x.status === 'read' && inHal(x) === 'no'), mute = n((x) => inHal(x) === '');
     const word = (k, one, more) => [k, k > 1 ? more : one];
     $('bilan').innerHTML = [word(l.length, 'publication dans ce CV', 'publications dans ce CV'), [n((x) => !x.imported && x.status === 'dup' && !x.queued), 'déjà dans Zotero'], word(n((x) => x.imported && !x.waiting), 'ajoutée à l’instant', 'ajoutées à l’instant'), ...(n((x) => x.waiting || x.queued) ? [word(n((x) => x.waiting || x.queued), 'envoyée pour validation', 'envoyées pour validation')] : []), [wait, (wait > 1 ? 'pas encore importées' : 'pas encore importée') + (read ? `, dont ${read} à relire` : '')],
-      [gone.length, (gone.length > 1 ? 'semblent absentes de HAL' : 'semble absente de HAL') + (unread ? `, et ${many(unread, 'autre', 'autres')} à relire d’abord` : '') + (mute ? ` ; HAL n’a pas répondu pour ${mute}` : '')]].map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('');
+      [gone.length, (gone.length > 1 ? 'semblent absentes de HAL' : 'semble absente de HAL') + (unread ? `, et ${many(unread, 'autre', 'autres')} à relire d’abord` : '') + (mute ? ` ; HAL n’a pas répondu pour ${mute}` : '')]].map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('');
     $('bilan-list').innerHTML = gone.map((x) => `<li>${esc(x.item.title)}${x.item.date ? ' (' + esc(String(x.item.date).slice(0, 4)) + ')' : ''}</li>`).join('');
     $('bilan-hal').hidden = !gone.length; $('bilan-dl').textContent = `Télécharger pour X2HAL (${gone.length})`;
     renderCompare();
@@ -694,11 +694,11 @@
   function renderCompare() {
     if (owner === null) owner = guessOwner(); $('bilan-who').value = owner;
     const say2 = (t) => { $('bilan-cmp').textContent = t; }, box = $('bilan-miss'); box.hidden = true;
-    if (dupFailed) { say2('Zotero n’a pas répondu : comparaison impossible.'); return; }
+    if (dupFailed) { say2('Zotero n’a pas répondu : comparaison impossible.'); return; }
     if (!owner) { say2('Choisissez un nom pour voir ce que Zotero contient en plus de ce CV.'); return; }
     const { miss, types, from } = notInCv(owner), scope = `Comparaison faite sur les ${[...types].map((t) => PLURAL[t]).join(', ').replace(/, ([^,]+)$/, ' et $1')}${isFinite(from) ? `, depuis ${from}` : ''}.`;
     say2((miss.length ? `${many(miss.length, 'publication est', 'publications sont')} dans Zotero à ce nom, mais pas dans ce CV. ` : 'Tout ce que Zotero contient à ce nom est dans ce CV. ') + scope);
-    box.hidden = !miss.length; $('bilan-miss-list').innerHTML = miss.map((z) => `<li>${esc(z.title)}${yearIn(z.date) ? ` (${yearIn(z.date)})` : ''} · ${esc(TYPE_LABEL[z.itemType] || '')}${/^https:\/\//.test(z.zoteroUrl || '') ? ` <a href="${esc(z.zoteroUrl)}" target="_blank" rel="noopener" aria-label="Voir dans Zotero : ${esc(String(z.title).slice(0, 80))}">Voir dans Zotero</a>` : ''}</li>`).join('');
+    box.hidden = !miss.length; $('bilan-miss-list').innerHTML = miss.map((z) => `<li>${esc(z.title)}${yearIn(z.date) ? ` (${yearIn(z.date)})` : ''} · ${esc(TYPE_LABEL[z.itemType] || '')}${/^https:\/\//.test(z.zoteroUrl || '') ? ` <a href="${esc(z.zoteroUrl)}" target="_blank" rel="noopener" aria-label="Voir dans Zotero : ${esc(String(z.title).slice(0, 80))}">Voir dans Zotero</a>` : ''}</li>`).join('');
   }
   // notice au format de l'export X2HAL ; pour un doublon, celle de Zotero, complétée par la ligne du CV
   function forHal(x) {
@@ -814,28 +814,28 @@
 
   // ───────────── entrées ─────────────
   // lecture d'un fichier : UTF-8 si valide, sinon Windows-1252 (export Excel français) ; l'utilisateur est prévenu
-  const WORD_ERR = { navigateur: 'Votre navigateur est trop ancien pour lire un fichier Word. Ouvrez-le, copiez tout son texte et collez-le ci-dessus.', taille: 'Ce fichier Word est trop volumineux. Copiez la partie « publications » et collez-la ci-dessus.' };
+  const WORD_ERR = { navigateur: 'Votre navigateur est trop ancien pour lire un fichier Word. Ouvrez-le, copiez tout son texte et collez-le ci-dessus.', taille: 'Ce fichier Word est trop volumineux. Copiez la partie « publications » et collez-la ci-dessus.' };
   const NOT_READ = { doc: 'Ancien format Word (.doc) ou fichier protégé par un mot de passe. Enregistrez-le au format .docx, sans mot de passe, ou copiez son texte et collez-le ci-dessus.',
-    zip: 'Ce fichier n’est pas un document Word. Formats lus : Word (.docx), PDF, CSV et BibTeX.' };
+    zip: 'Ce fichier n’est pas un document Word. Formats lus : Word (.docx), PDF, CSV et BibTeX.' };
   const COPY = ' Ouvrez-le, sélectionnez tout, copiez, puis collez ci-dessus.';
-  const PDF_ERR = { image: 'Ce PDF ne contient que des images (document numérisé) : aucun texte à lire. Utilisez la version Word du CV, ou un PDF enregistré depuis Word.', police: 'Le texte de ce PDF est illisible pour le site. Utilisez la version Word du CV.',
-    protege: 'Ce PDF est protégé par un mot de passe. Enregistrez-le sans mot de passe, ou copiez son texte et collez-le ci-dessus.', taille: 'Ce PDF est trop long (80 pages au plus). Copiez la partie « publications » et collez-la ci-dessus.',
-    module: 'Le lecteur de PDF n’a pas pu se charger : connexion coupée, ou navigateur trop ancien.' + COPY };
+  const PDF_ERR = { image: 'Ce PDF ne contient que des images (document numérisé) : aucun texte à lire. Utilisez la version Word du CV, ou un PDF enregistré depuis Word.', police: 'Le texte de ce PDF est illisible pour le site. Utilisez la version Word du CV.',
+    protege: 'Ce PDF est protégé par un mot de passe. Enregistrez-le sans mot de passe, ou copiez son texte et collez-le ci-dessus.', taille: 'Ce PDF est trop long (80 pages au plus). Copiez la partie « publications » et collez-la ci-dessus.',
+    module: 'Le lecteur de PDF n’a pas pu se charger : connexion coupée, ou navigateur trop ancien.' + COPY };
   // une ligne vide sépare deux paragraphes, qui ne sont donc jamais recollés
   const cvText = (l) => CvParse.addLinks(l.map((x) => (x ? x.text : '')).join('\n'), l.filter(Boolean)).text;
   async function readFile(f) {
-    if (f.size > 25e6) return { error: 'Fichier trop volumineux (25 Mo au plus). Copiez la partie « publications » et collez-la ci-dessus.' };
+    if (f.size > 25e6) return { error: 'Fichier trop volumineux (25 Mo au plus). Copiez la partie « publications » et collez-la ci-dessus.' };
     const buf = await f.arrayBuffer(), kind = DocxRead.kind(new Uint8Array(buf));
     if (NOT_READ[kind]) return { error: NOT_READ[kind] };
     // Word et PDF : le texte est lu ici, dans le navigateur ; le fichier n'est pas envoyé
     if (kind === 'pdf') {
       say('load-status', 'Lecture du PDF…');
-      try { return { text: cvText(await PdfRead.read(buf, CvParse.hooks)), force: 'cv', warn: ' Lecture d’un PDF : comparez ce nombre avec celui de votre CV. Une ligne oubliée se rattrape dans les lignes écartées.' }; }
-      catch (e) { console.error(e); return { error: PDF_ERR[e && e.code] || 'Ce PDF n’a pas pu être lu : il est peut-être abîmé.' + COPY }; }
+      try { return { text: cvText(await PdfRead.read(buf, CvParse.hooks)), force: 'cv', warn: ' Lecture d’un PDF : comparez ce nombre avec celui de votre CV. Une ligne oubliée se rattrape dans les lignes écartées.' }; }
+      catch (e) { console.error(e); return { error: PDF_ERR[e && e.code] || 'Ce PDF n’a pas pu être lu : il est peut-être abîmé.' + COPY }; }
     }
     if (kind === 'docx') {
       try { return { text: cvText(await DocxRead.read(buf)), force: 'cv', warn: '' }; }
-      catch (e) { console.error(e); return { error: WORD_ERR[e && e.code] || 'Ce fichier Word n’a pas pu être lu : il est peut-être abîmé. Copiez son texte et collez-le ci-dessus.' }; }
+      catch (e) { console.error(e); return { error: WORD_ERR[e && e.code] || 'Ce fichier Word n’a pas pu être lu : il est peut-être abîmé. Copiez son texte et collez-le ci-dessus.' }; }
     }
     try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), warn: '' }; }
     catch (e) {
@@ -884,7 +884,7 @@
       }
       try { d = JSON.parse(localStorage.getItem(PICKED) || 'null'); localStorage.removeItem(PICKED); history.replaceState(null, '', location.pathname); } catch (e) { console.error(e); }
       const l = d && Date.now() - d.at < 36e5 && Array.isArray(d.items) ? d.items.filter((x) => x && x.title) : [];
-      if (l.length) analyse('', '', '', l.slice(0, MAX_ROWS)); else if (!readDraft()) say('load-status', 'La sélection n’est plus disponible : recommencez depuis « Publications à examiner ».', 'err');
+      if (l.length) analyse('', '', '', l.slice(0, MAX_ROWS)); else if (!readDraft()) say('load-status', 'La sélection n’est plus disponible : recommencez depuis « Publications à examiner ».', 'err');
       return;
     }
     try { ids = (new URLSearchParams(location.search).get('hal') || '').split(/[\s,;]+/); } catch (_) { return; }

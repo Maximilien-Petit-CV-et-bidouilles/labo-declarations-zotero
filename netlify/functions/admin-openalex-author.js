@@ -57,7 +57,7 @@ exports.handler = async (event, context) => {
     if (((event && event.httpMethod) || "GET") !== "GET") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     const qs = (event && event.queryStringParameters) || {};
     const orcid = String(qs.orcid || "").trim().toUpperCase();
@@ -96,6 +96,6 @@ exports.handler = async (event, context) => {
     return json(200, { total, truncated: total > PAGES * MAX, docs });
   } catch (err) {
     console.error("admin-openalex-author :", err && err.message ? err.message : err);
-    return json(502, { error: "upstream", message: "OpenAlex ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "OpenAlex ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };

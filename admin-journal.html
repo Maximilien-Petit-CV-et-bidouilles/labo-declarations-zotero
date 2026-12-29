@@ -213,7 +213,7 @@
 
       <section class="controls-block" id="bad" aria-labelledby="h-bad" style="margin-top:28px">
         <h2 id="h-bad" style="padding:18px 18px 0">Lignes de CV mal lues</h2>
-        <p class="muted" style="padding:6px 18px 0">Signalées depuis la page Import avec « Mal lue ? ». Copiez-les pour les transmettre à la personne qui améliore la lecture, puis effacez-les.</p>
+        <p class="muted" style="padding:6px 18px 0">Signalées depuis la page Import avec « Mal lue ? ». Copiez-les pour les transmettre à la personne qui améliore la lecture, puis effacez-les.</p>
         <div class="filters">
           <button type="button" class="primary" id="badCopy" disabled>Tout copier</button>
           <button type="button" class="ghost" id="badDel" disabled>Tout effacer</button>
@@ -353,8 +353,8 @@
       $('badRows').innerHTML = LINES.length ? LINES.map(x => { const d = diff(x); return `<tr>
         <td class="when" data-label="Date et heure">${escapeHtml(fmtDate(x.at))}</td>
         <td data-label="Ligne du CV">${escapeHtml(x.line)}</td>
-        <td data-label="Ce qui a été corrigé">${d.length ? '<ul style="margin:0 0 0 16px">' + d.map(([n, a, b]) => `<li><b>${n}</b> : ${escapeHtml(a || 'vide')} → ${escapeHtml(b || 'vide')}</li>`).join('') + '</ul>' : '<span class="muted">Rien : signalée sans correction.</span>'}</td>
-        <td data-label="Effacer"><button type="button" class="ghost" data-del="${escapeHtml(x.id)}" aria-label="Effacer la ligne : ${escapeHtml(x.line.slice(0, 60))}">Effacer</button></td></tr>`; }).join('')
+        <td data-label="Ce qui a été corrigé">${d.length ? '<ul style="margin:0 0 0 16px">' + d.map(([n, a, b]) => `<li><b>${n}</b> : ${escapeHtml(a || 'vide')} → ${escapeHtml(b || 'vide')}</li>`).join('') + '</ul>' : '<span class="muted">Rien : signalée sans correction.</span>'}</td>
+        <td data-label="Effacer"><button type="button" class="ghost" data-del="${escapeHtml(x.id)}" aria-label="Effacer la ligne : ${escapeHtml(x.line.slice(0, 60))}">Effacer</button></td></tr>`; }).join('')
         : '<tr><td colspan="4" class="muted">Aucune ligne signalée.</td></tr>';
       $('badInfo').textContent = LINES.length + ' ligne(s) signalée(s)'; $('badCopy').disabled = $('badDel').disabled = !LINES.length;
     }
@@ -363,10 +363,10 @@
       try { await api(BAD, { action:'delete', ids }); LINES = LINES.filter(x => !ids.includes(x.id)); renderBad(); $('badInfo').textContent = 'Effacé. ' + $('badInfo').textContent; } catch (e) { problem(e); }
     }
     $('badRows').addEventListener('click', e => { const id = e.target.dataset && e.target.dataset.del; if (id) delBad([id]).then(() => $('h-bad').scrollIntoView({ block:'nearest' })); });
-    $('badDel').addEventListener('click', () => { if (window.confirm(`Effacer ${LINES.length} ligne(s) signalée(s) ? Copiez-les d’abord si vous voulez les transmettre.`)) delBad(LINES.map(x => x.id)); });
+    $('badDel').addEventListener('click', () => { if (window.confirm(`Effacer ${LINES.length} ligne(s) signalée(s) ? Copiez-les d’abord si vous voulez les transmettre.`)) delBad(LINES.map(x => x.id)); });
     $('badCopy').addEventListener('click', async () => {
       const say = o => Object.entries(FIELD).filter(([f]) => o && o[f]).map(([f, n]) => n + ' = ' + o[f]).join(' ; ') || '(rien)';
-      const text = LINES.map((x, i) => `${i + 1}. LIGNE : ${x.line}\n   LU : ${say(x.read)}\n   CORRIGÉ : ${say(x.fixed)}`).join('\n\n');
+      const text = LINES.map((x, i) => `${i + 1}. LIGNE : ${x.line}\n   LU : ${say(x.read)}\n   CORRIGÉ : ${say(x.fixed)}`).join('\n\n');
       try { await navigator.clipboard.writeText(text); $('badInfo').textContent = LINES.length + ' ligne(s) copiée(s).'; }
       catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand && document.execCommand('copy'); t.remove(); $('badInfo').textContent = ok ? LINES.length + ' ligne(s) copiée(s).' : 'Copie refusée par le navigateur.'; }
     });
@@ -384,7 +384,7 @@
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); ROWS = []; NEXT = null; LINES = []; $('badRows').innerHTML = ''; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

@@ -2,6 +2,8 @@
 // Validation et mise en forme d'une notice (même modèle que le formulaire de déclaration) → objet Zotero.
 // Module partagé : un sous-dossier sans index.js n'est pas déployé comme fonction.
 
+const { LIMITS, tooLong, tagsError } = require("../../../assets/limites.js");
+
 const TYPES = ["book", "bookSection", "journalArticle", "conferencePaper"];
 
 // chaîne nettoyée et plafonnée
@@ -81,8 +83,7 @@ function capExtra(text, maxLen) {
 }
 
 // Limites communes au formulaire et à l'import. Une valeur trop longue est refusée avec un message, jamais coupée en silence
-// (seule exception : le résumé d'un import, que la page d'import annonce avant l'envoi).
-const LIMITS = { title: 500, abstract: 10000, authors: 200 };
+// (assets/limites.js ; seules exceptions : le résumé et les mots-clés d'un import, que la page d'import annonce avant l'envoi).
 
 // AAAA-MM ou AAAA-MM-JJ : le mois et le jour doivent exister ; les autres écritures (« juin 2024 ») sont laissées telles quelles
 function impossibleDate(v) {
@@ -94,10 +95,12 @@ function impossibleDate(v) {
 
 // → message d'erreur, ou "" si tout va bien
 function limitError(p, o) {
-  if (s(p.title, 1e6).length > LIMITS.title) return `Titre trop long : ${LIMITS.title} caractères au plus.`;
-  if (Array.isArray(p.authors) && p.authors.length > LIMITS.authors) return `Trop d'auteurs : ${LIMITS.authors} au plus.`;
-  if (!(o && o.clipAbstract) && s(p.abstract, 1e6).length > LIMITS.abstract) return `Résumé trop long : ${LIMITS.abstract} caractères au plus.`;
-  if (impossibleDate(p.date)) return `Date impossible : « ${s(p.date, 40)} ».`;
+  const long = tooLong(p);
+  if (long.length) return long[0].msg;
+  if (Array.isArray(p.authors) && p.authors.length > LIMITS.authors) return `Trop d'auteurs : ${LIMITS.authors} au plus.`;
+  if (!(o && o.clipAbstract) && s(p.abstract, 1e6).length > LIMITS.abstract) return `Résumé trop long : ${LIMITS.abstract} caractères au plus.`;
+  if (!(o && o.clipAbstract)) { const e = tagsError(p.tags); if (e) return e; }
+  if (impossibleDate(p.date)) return `Date impossible : « ${s(p.date, 40)} ».`;
   return "";
 }
 
@@ -111,33 +114,33 @@ function buildItem(p, o) {
   const tooLong = limitError(p, o);
   if (tooLong) return { ok: false, error: tooLong };
   const creators = (Array.isArray(p.authors) ? p.authors : [])
-    .map((a) => ({ creatorType: "author", firstName: s(a && a.firstName, 100), lastName: s(a && a.lastName, 100) }))
+    .map((a) => ({ creatorType: "author", firstName: s(a && a.firstName, LIMITS.name), lastName: s(a && a.lastName, LIMITS.name) }))
     .filter((a) => a.firstName || a.lastName);
   if (!creators.some((a) => a.lastName)) return { ok: false, error: "Au moins un auteur avec un nom est obligatoire." };
-  const tags = (Array.isArray(p.tags) ? p.tags : []).slice(0, 30).map((t) => s(t, 100)).filter(Boolean).map((tag) => ({ tag }));
+  const tags = (Array.isArray(p.tags) ? p.tags : []).slice(0, LIMITS.tags).map((t) => s(t, LIMITS.tag)).filter(Boolean).map((tag) => ({ tag }));
   const common = {
     title, creators, tags,
-    date: s(p.date, 40), language: s(p.language, 20),
+    date: s(p.date, LIMITS.date), language: s(p.language, LIMITS.language),
     abstractNote: s(p.abstract, LIMITS.abstract), extra: sanitizeExtra(s(p.extra, 20000), 4000),
   };
   let item;
   if (p.pubType === "book") {
-    item = { itemType: "book", ...common, publisher: s(p.publisher, 200), place: s(p.place, 200), ISBN: s(p.isbn, 40), series: s(p.series, 200), seriesNumber: s(p.seriesNumber, 40), volume: s(p.volume, 40), edition: s(p.edition, 100), pages: s(p.pages, 60) };
+    item = { itemType: "book", ...common, publisher: s(p.publisher, LIMITS.publisher), place: s(p.place, LIMITS.place), ISBN: s(p.isbn, LIMITS.isbn), series: s(p.series, LIMITS.series), seriesNumber: s(p.seriesNumber, LIMITS.seriesNumber), volume: s(p.volume, LIMITS.volume), edition: s(p.edition, LIMITS.edition), pages: s(p.pages, LIMITS.pages) };
   } else if (p.pubType === "bookSection") {
     item = {
       itemType: "bookSection", ...common,
-      bookTitle: s(p.bookTitle, 500), series: s(p.series, 200), seriesNumber: s(p.seriesNumber, 40),
-      volume: s(p.volume, 40), edition: s(p.edition, 100), publisher: s(p.publisher, 200), place: s(p.place, 200),
-      pages: s(p.pages, 60), ISBN: s(p.isbn, 40),
+      bookTitle: s(p.bookTitle, LIMITS.bookTitle), series: s(p.series, LIMITS.series), seriesNumber: s(p.seriesNumber, LIMITS.seriesNumber),
+      volume: s(p.volume, LIMITS.volume), edition: s(p.edition, LIMITS.edition), publisher: s(p.publisher, LIMITS.publisher), place: s(p.place, LIMITS.place),
+      pages: s(p.pages, LIMITS.pages), ISBN: s(p.isbn, LIMITS.isbn),
     };
   } else if (p.pubType === "journalArticle") {
     item = {
       itemType: "journalArticle", ...common,
-      publicationTitle: s(p.publication, 300), volume: s(p.articleVolume, 40), issue: s(p.articleIssue, 40),
-      pages: s(p.articlePages, 60), DOI: s(p.doi, 200), ISSN: s(p.issn, 20), publisher: s(p.publisher, 200), place: s(p.place, 200),
+      publicationTitle: s(p.publication, LIMITS.publication), volume: s(p.articleVolume, LIMITS.articleVolume), issue: s(p.articleIssue, LIMITS.articleIssue),
+      pages: s(p.articlePages, LIMITS.articlePages), DOI: s(p.doi, LIMITS.doi), ISSN: s(p.issn, LIMITS.issn), publisher: s(p.publisher, LIMITS.publisher), place: s(p.place, LIMITS.place),
     };
   } else {
-    item = { itemType: "conferencePaper", ...common, conferenceName: s(p.conferenceName, 300), proceedingsTitle: s(p.proceedingsTitle, 300), publisher: s(p.publisher, 200), place: s(p.place, 200), pages: s(p.pages, 60), DOI: s(p.doi, 200) };
+    item = { itemType: "conferencePaper", ...common, conferenceName: s(p.conferenceName, LIMITS.conferenceName), proceedingsTitle: s(p.proceedingsTitle, LIMITS.proceedingsTitle), publisher: s(p.publisher, LIMITS.publisher), place: s(p.place, LIMITS.place), pages: s(p.pages, LIMITS.pages), DOI: s(p.doi, LIMITS.doi) };
   }
   return { ok: true, item };
 }

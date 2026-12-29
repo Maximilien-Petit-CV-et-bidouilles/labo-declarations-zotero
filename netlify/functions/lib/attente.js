@@ -7,6 +7,7 @@
 const crypto = require("crypto");
 const { openStore } = require("./blobstore");
 const { s, impossibleDate } = require("./zotero-item");
+const { LIMITS, tooLong } = require("../../../assets/limites.js");
 const { bearer, requireUser } = require("./auth");
 
 const ID = "\\d{13}-[0-9a-f]{8}-\\d{3}", ID_RE = new RegExp(`^${ID}$`), DONE_RE = new RegExp(`^[ra]/(\\d{13})-(${ID})$`);
@@ -99,14 +100,16 @@ async function similar(event, asked) {
 }
 
 // Correction faite par l'administrateur avant d'accepter → { item } ou { error }. Seuls des champs que la notice possède déjà sont acceptés.
-const EDIT = { title: 500, date: 40, publicationTitle: 300, bookTitle: 500, conferenceName: 300, publisher: 200, place: 200, volume: 40, issue: 40, pages: 60, DOI: 200, ISSN: 20, ISBN: 40 };
+const EDIT = { title: LIMITS.title, date: LIMITS.date, publicationTitle: LIMITS.publication, bookTitle: LIMITS.bookTitle, conferenceName: LIMITS.conferenceName, publisher: LIMITS.publisher, place: LIMITS.place, volume: LIMITS.volume, issue: LIMITS.articleIssue, pages: LIMITS.pages, DOI: LIMITS.doi, ISSN: LIMITS.issn, ISBN: LIMITS.isbn };
 function edit(item, change) {
   if (change == null) return { item };
   if (typeof change !== "object" || Array.isArray(change)) return { error: "Correction illisible." };
   const out = { ...item };
   for (const [f, v] of Object.entries(change)) {
     if (f === "creators") {
-      const l = (Array.isArray(v) ? v : []).slice(0, 200).map((a) => ({ creatorType: "author", firstName: s(a && a.firstName, 100), lastName: s(a && a.lastName, 100) })).filter((a) => a.firstName || a.lastName);
+      const long = tooLong({ authors: v }); if (long.length) return { error: long[0].msg };
+      if (Array.isArray(v) && v.length > LIMITS.authors) return { error: `Trop d’auteurs : ${LIMITS.authors} au plus.` };
+      const l = (Array.isArray(v) ? v : []).map((a) => ({ creatorType: "author", firstName: s(a && a.firstName, LIMITS.name), lastName: s(a && a.lastName, LIMITS.name) })).filter((a) => a.firstName || a.lastName);
       if (!l.some((a) => a.lastName)) return { error: "Au moins un auteur avec un nom est obligatoire." }; out.creators = l; continue;
     }
     if (!Object.hasOwn(EDIT, f) || !Object.hasOwn(item, f) || typeof v !== "string") return { error: "Champ non modifiable ici." };

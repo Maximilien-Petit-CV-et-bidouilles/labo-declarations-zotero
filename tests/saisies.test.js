@@ -65,3 +65,21 @@ test("sauvegarde : état « ok », « en retard », « incomplète », « aucune
   assert.equal((await backupHealth(st(false), n("2026-12-27"), at("2026-12-27T12:00:00Z"))).state, "incomplete");
   assert.equal((await backupHealth(st(undefined), n("2026-12-27"), at("2026-12-27T12:00:00Z"))).state, "ok", "anciennes sauvegardes sans information");
 });
+
+test("champs trop longs : refusés avec un message sur le serveur, bloqués à l'import, jamais coupés", () => {
+  const book = { ...base, pubType: "book", publisher: "Presses imaginaires", isbn: "978-2-07-036373-5" }, L = Z.LIMITS;
+  const cases = [["publisher", /^Éditeur trop long/], ["isbn", /^ISBN trop long/], ["place", /^Lieu trop long/], ["series", /^Série trop longue/], ["edition", /^Édition trop longue/], ["pages", /^Pages trop longues/], ["date", /^Date trop longue/]];
+  for (const [f, m] of cases) {
+    assert.equal(Z.buildItem({ ...book, [f]: "x".repeat(L[f]) }).ok, true, f); assert.match(Z.buildItem({ ...book, [f]: "x".repeat(L[f] + 1) }).error, m);
+    assert.match(P.check({ ...book, [f]: "x".repeat(L[f] + 1) }).blocked.join(), new RegExp(m.source.slice(1), "i"));
+  }
+  const isbns = Array(5).fill("978-2-07-036373-5").join(" "); assert.equal(Z.buildItem({ ...book, isbn: isbns }).item.ISBN, isbns);      // plusieurs ISBN : gardés entiers
+  assert.match(Z.buildItem({ ...base, authors: [{ lastName: "x".repeat(201) }] }).error, /Nom d’auteur trop long/);
+  assert.equal(Z.buildItem({ ...base, bookTitle: "x".repeat(900) }).ok, true);                                                          // champ d'un autre type : ignoré
+});
+test("mots-clés : aucun perdu sans le dire", () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => "mot " + i);
+  assert.equal(Z.buildItem({ ...base, tags: many(100) }).item.tags.length, 100); assert.match(Z.buildItem({ ...base, tags: many(101) }).error, /Trop de mots-clés/);
+  assert.match(Z.buildItem({ ...base, tags: ["x".repeat(251)] }).error, /Mot-clé trop long/);
+  assert.equal(Z.buildItem({ ...base, tags: many(101) }, { clipAbstract: true }).item.tags.length, 100); assert.match(P.check({ ...base, tags: many(101) }).missing.join(), /mots-clés trop nombreux/);
+});

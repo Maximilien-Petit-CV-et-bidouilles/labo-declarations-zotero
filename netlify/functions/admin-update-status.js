@@ -22,7 +22,7 @@ exports.handler = async (event, context) => {
 
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
 
     const apiKey = process.env.ZOTERO_API_KEY;
     const libraryType = process.env.ZOTERO_LIBRARY_TYPE;
@@ -74,7 +74,7 @@ exports.handler = async (event, context) => {
 
     const item = JSON.parse(getRaw);
     const version = item && item.data && item.data.version;
-    if (!version) return json(502, { error: "upstream", message: "Réponse Zotero inattendue : réessayez." });
+    if (!version) return json(502, { error: "upstream", message: "Réponse Zotero inattendue : réessayez." });
 
     const current = parseFlags(item.data.extra || "");
     const edits = {};
@@ -98,24 +98,24 @@ exports.handler = async (event, context) => {
     await record(event, auth, {
       action: "status", target: key, label: item.data.title,
       detail: Object.entries(updates).map(([f, v]) => `${f} : ${current[f] || "—"} → ${v}`)
-        .concat(ddrs ? [`ddrs : ${current.ddrs || "auto"} → ${ddrs}`] : [])
-        .concat(axes !== null ? [`axes : ${current.axes || "—"} → ${axes}`] : [])
-        .concat(axesAuto ? [`suggestions d'axes : ${current.axes_auto === "no" ? "écartées" : "actives"} → ${axesAuto === "no" ? "écartées" : "actives"}`] : []).join(" ; "),
+        .concat(ddrs ? [`ddrs : ${current.ddrs || "auto"} → ${ddrs}`] : [])
+        .concat(axes !== null ? [`axes : ${current.axes || "—"} → ${axes}`] : [])
+        .concat(axesAuto ? [`suggestions d'axes : ${current.axes_auto === "no" ? "écartées" : "actives"} → ${axesAuto === "no" ? "écartées" : "actives"}`] : []).join(" ; "),
     });
     return json(200, { ok: true, flags: parseFlags(item.data.extra) });
   } catch (err) {
     console.error("admin-update-status :", err && err.message ? err.message : err);
-    return json(502, { error: "upstream", message: "Erreur lors de l'échange avec Zotero : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Erreur lors de l'échange avec Zotero : réessayez dans quelques instants." });
   }
 };
 
 function zoteroError(step, status, text) {
   console.error(`admin-update-status : Zotero ${step} ${status} : ${String(text || "").slice(0, 300)}`);
-  if (status === 412) return json(409, { error: "conflict", message: "Cette notice a été modifiée ailleurs entre-temps. La liste va être rechargée : recommencez ensuite." });
-  if (status === 404) return json(404, { error: "not_found", message: "Notice introuvable dans Zotero (supprimée ?)." });
-  if (status === 429) return json(429, { error: "rate_limited", message: "Zotero est surchargé : réessayez dans quelques secondes." });
-  if (status === 403 || status === 401) return json(502, { error: "zotero_forbidden", message: "Zotero refuse l'accès : la clé API du serveur doit être vérifiée." });
-  return json(502, { error: "upstream", message: "Zotero a renvoyé une erreur : réessayez dans quelques instants." });
+  if (status === 412) return json(409, { error: "conflict", message: "Cette notice a été modifiée ailleurs entre-temps. La liste va être rechargée : recommencez ensuite." });
+  if (status === 404) return json(404, { error: "not_found", message: "Notice introuvable dans Zotero (supprimée ?)." });
+  if (status === 429) return json(429, { error: "rate_limited", message: "Zotero est surchargé : réessayez dans quelques secondes." });
+  if (status === 403 || status === 401) return json(502, { error: "zotero_forbidden", message: "Zotero refuse l'accès : la clé API du serveur doit être vérifiée." });
+  return json(502, { error: "upstream", message: "Zotero a renvoyé une erreur : réessayez dans quelques instants." });
 }
 
 function normalizeBool(v) {

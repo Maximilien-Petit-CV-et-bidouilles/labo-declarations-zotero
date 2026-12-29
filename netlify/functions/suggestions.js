@@ -14,7 +14,7 @@ const FROM = ["CV", "CSV", "BibTeX", "HAL", "CSV HAL"];
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
   if (!sameSite(event, true)) return json(403, { error: "origine_refusee", message: "Requête refusée (origine inconnue)." });
-  if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de demandes : réessayez dans quelques minutes." });
+  if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de demandes : réessayez dans quelques minutes." });
   let body; try { body = JSON.parse(event.body || "{}"); } catch (_) { body = null; }
   const list = body && Array.isArray(body.items) ? body.items : [];
   if (!list.length || list.length > MAX) return json(400, { error: "bad_request", message: `Entre 1 et ${MAX} notices par envoi.` });
@@ -32,11 +32,13 @@ exports.handler = async (event) => {
       taken(d, set).forEach((f) => { delete set[f]; });
       if (!Object.keys(set).length) continue;
       const old = await st.get(key, { type: "json" }).catch(() => null);
-      await st.setJSON(key, { at, from, set: { ...(old && old.set), ...set } }); saved++;
+      // une valeur déjà proposée n'est jamais remplacée par un envoi suivant : l'administrateur tranche d'abord
+      const kept = (old && old.set) || {}, fresh = Object.keys(set).filter((f) => !(f in kept)); saved++;
+      if (fresh.length) await st.setJSON(key, { at, from, set: { ...set, ...kept } });
     }
     return json(200, { saved, ignored: list.length - saved });
   } catch (e) {
     console.error("suggestions :", e && e.message ? e.message : e);
-    return json(502, { error: "upstream", message: "Les compléments n’ont pas pu être enregistrés : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Les compléments n’ont pas pu être enregistrés : réessayez dans quelques instants." });
   }
 };

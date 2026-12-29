@@ -39,3 +39,11 @@ test("noms à relire dans Zotero", () => {
   ["Jean", "Élise", "Jo", "Marie-Adèle", "W. Gregory", "Alain"].forEach((f) => assert.equal(n(f, "Fictif"), "", f)); assert.equal(nameDoubt({ name: "Collectif" }), "");
   const v = review([art, { ...art, language: "", tags: [], creators: [{ firstName: "Z", lastName: "Morel" }] }]); assert.deepEqual([v.names, v.place, v.lang, v.other].map((l) => l.length), [1, 0, 1, 0]);
 });
+
+test("direction d'ouvrage : signalée ; les directeurs d'un volume ne deviennent jamais auteurs d'un chapitre", () => {
+  const ed = [{ creatorType: "editor", firstName: "Paul", lastName: "Martin" }], livre = { ...art, itemType: "book", publisher: "Presses imaginaires", creators: ed };
+  const r = toBibtex(livre); has(r, "author = {Martin, Paul}"); assert.equal(r.directed, true); assert.ok(!r.block.includes("auteur"));
+  assert.equal(review([livre, art]).directed.length, 1); assert.equal(review([livre]).directed[0][1], "Martin, Paul");
+  assert.equal(toBibtex({ ...livre, creators: [...A, ...ed] }).directed, false);
+  const ch = toBibtex({ ...livre, itemType: "bookSection", bookTitle: "L" }); not(ch, "author ="); assert.ok(ch.block.includes("auteur")); assert.equal(ch.directed, false);
+});

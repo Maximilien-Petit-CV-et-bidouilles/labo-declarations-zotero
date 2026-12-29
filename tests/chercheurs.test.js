@@ -65,7 +65,7 @@ test("résumé des changements", () => {
   const a = [{ nom: "Ann Un" }, { nom: "Bob Deux" }, { nom: "Cat Trois" }];
   const b = [{ nom: "Ann Un", actif: false }, { nom: "Bob Deux", orcid: "x" }, { nom: "Dan Quatre" }];
   const s = L.summarize(a, b);
-  assert.match(s, /ajouté : Dan Quatre/); assert.match(s, /retiré : Cat Trois/); assert.match(s, /archivé : Ann Un/); assert.match(s, /1 fiche/);
+  assert.match(s, /ajouté\s: Dan Quatre/); assert.match(s, /retiré\s: Cat Trois/); assert.match(s, /archivé\s: Ann Un/); assert.match(s, /1 fiche/);
 });
 
 test("fonction publique : liste de secours puis liste enregistrée, jamais d'erreur", async () => {
@@ -109,7 +109,7 @@ test("administration : droits, initialisation, modification, conflit, restaurati
   res = await call(handler, "POST", { action: "save", base: v1, list, note: "arrivée" });
   assert.equal(res.statusCode, 200);
   const v2 = parse(res).version;
-  assert.match(v2.summary, /ajouté : Zoé Nouvelle/);
+  assert.match(v2.summary, /ajouté\s: Zoé Nouvelle/);
   await sleep(5);
 
   // la fonction publique sert la nouvelle liste

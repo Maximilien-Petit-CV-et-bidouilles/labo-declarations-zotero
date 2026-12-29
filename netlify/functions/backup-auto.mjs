@@ -39,13 +39,13 @@ export default async function handler() {
     // conservation (règles dans lib/backup-health.js) ; une panne ici n'efface rien et ne fait pas échouer la sauvegarde
     try { for (const old of await health.toDelete(store, await listed(), KEEP)) await store.delete(old); } catch (e) { console.error("backup-auto (ménage) :", e && e.message); }
 
-    await journal.record(null, WHO, { action: "backup", target: name, detail: `${r.items.length} notices, ${Math.round(gz.length / 1024)} Ko${r.complete ? "" : " — INCOMPLÈTE (écart avec le total Zotero)"}${drop ? ` — BAISSE : ${before} notices auparavant` : ""}` });
+    await journal.record(null, WHO, { action: "backup", target: name, detail: `${r.items.length} notices, ${Math.round(gz.length / 1024)} Ko${r.complete ? "" : " — INCOMPLÈTE (écart avec le total Zotero)"}${drop ? ` — BAISSE : ${before} notices auparavant` : ""}` });
     // ménage de la salle d'attente (refusées depuis plus de 30 jours) ; sans effet sur la sauvegarde s'il échoue
     try { await attente.purge(null); } catch (e) { console.error("backup-auto (salle d'attente) :", e && e.message); }
     return new Response("ok");
   } catch (e) {
     console.error("backup-auto :", e && e.message ? e.message : e);
-    await journal.record(null, WHO, { action: "backup", target: name, detail: "ÉCHEC : " + String(e && e.message ? e.message : e).slice(0, 150) });
+    await journal.record(null, WHO, { action: "backup", target: name, detail: "ÉCHEC : " + String(e && e.message ? e.message : e).slice(0, 150) });
     return new Response("échec", { status: 500 });
   }
 }

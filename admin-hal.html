@@ -357,7 +357,7 @@
         try {
           const r = await fetch(IdrefCore.url(ppn), { signal: AbortSignal.timeout(20000), credentials: 'omit' });
           if (!r.ok) throw new Error('IdRef ' + r.status);
-          const d = IdrefCore.docs(await r.json(), +from, to); if (!d) throw new Error('IdRef : réponse inattendue');
+          const d = IdrefCore.docs(await r.json(), +from, to); if (!d) throw new Error('IdRef : réponse inattendue');
           return d;
         } catch (e) { if (turn) throw e; await wait(2000); }
       }
@@ -537,7 +537,7 @@
       const all = picked(), l = all.slice(0, LOT); if (!l.length) return;
       const items = l.map(d => ({ hal: d.hal || d.inHal || '', doi: d.doi || '', title: d.title, year: d.year, type: d.type, authors: (d.authors || []).slice(0, 60), people: (d.people || []).slice(0, 60), venue: d.venue || '', place: d.place || '', publisher: d.publisher || '', pages: d.pages || '', issue: d.issue || '', isbn: d.isbn || '', srcs: d.links.map(x => x.src) }));
       try { localStorage.setItem('larequoi.selection', JSON.stringify({ at: Date.now(), items })); }
-      catch (e) { console.error(e); setMsg('Votre navigateur refuse de garder la sélection (navigation privée ?). Importez les publications une par une.', 'error'); return; }
+      catch (e) { console.error(e); setMsg('Votre navigateur refuse de garder la sélection (navigation privée ?). Importez les publications une par une.', 'error'); return; }
       const w = window.open('/import.html?selection=1', '_blank'); if (!w) { location.assign('/import.html?selection=1'); return; }
       l.forEach(d => { d.sent = true; PICK.delete(d.halId); });
       setMsg(plural(l.length, 'publication envoyée', 'publications envoyées') + ' vers la page Import, ouverte dans un autre onglet.' + (all.length > l.length ? ` Il en reste ${all.length - l.length} cochée(s)\u00a0: terminez cet import, puis revenez ici pour la suite.` : ''), 'ok'); render();
@@ -591,7 +591,7 @@
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); DOCS = []; $('results').hidden = true; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

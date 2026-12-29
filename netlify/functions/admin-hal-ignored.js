@@ -29,16 +29,16 @@ exports.handler = async (event, context) => {
     if (method !== "GET" && method !== "POST") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     let st;
     try { st = openStore(event, "hal-ignored"); } catch (e) {
       console.error("admin-hal-ignored (stockage) :", e && e.message);
-      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
+      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
     }
     const storageDown = (e) => {
       console.error("admin-hal-ignored (stockage) :", e && e.message);
-      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
+      return json(503, { error: "storage", message: "La mémoire des publications écartées n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
     };
 
     if (method === "GET") {
@@ -79,6 +79,6 @@ exports.handler = async (event, context) => {
     return json(200, { ok: true });
   } catch (err) {
     console.error("admin-hal-ignored :", err && err.message ? err.message : err);
-    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };

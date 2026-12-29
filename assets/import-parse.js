@@ -271,18 +271,19 @@
 
   // ───────────── contrôle des champs ─────────────
   // Renvoie { fatal, missing, blocked } : fatal = champ obligatoire absent ; blocked = valeur refusée ; missing = à compléter (import possible)
-  // Mêmes limites que le serveur (netlify/functions/lib/zotero-item.js)
-  const LIMITS = { title: 500, abstract: 10000, authors: 200 };
+  // Mêmes limites que les formulaires et le serveur (assets/limites.js)
+  const { LIMITS, tooLong, tagsError } = typeof module !== 'undefined' && module.exports ? require('./limites.js') : root.Limites;
   function check(it) {
     const fatal = [], missing = [];
     if (!String(it.title || '').trim()) fatal.push('titre');
     if (!(it.authors || []).some((a) => a.lastName)) fatal.push('auteur');
     // une valeur trop longue ou une date impossible n'est jamais coupée ni corrigée en silence
-    const blocked = (it._badDates || []).map((d) => 'date impossible (« ' + d + ' »)');
-    if (String(it.title || '').length > LIMITS.title) blocked.push('titre trop long (' + LIMITS.title + ' caractères au plus)');
+    const blocked = (it._badDates || []).map((d) => 'date impossible (« ' + d + ' »)');
+    tooLong(it).forEach((x) => blocked.push(x.label.replace(/^(?!ISBN|ISSN|DOI)./, (c) => c.toLowerCase()) + ' (' + x.max + ' caractères au plus)'));
     if ((it.authors || []).length > LIMITS.authors) blocked.push('trop d’auteurs (' + LIMITS.authors + ' au plus)');
     if (String(it.abstract || '').length > LIMITS.abstract) missing.push('résumé trop long (il sera coupé à ' + LIMITS.abstract.toLocaleString('fr-FR') + ' caractères)');
-    if (it._others) missing.push('liste d’auteurs (le fichier indique « and others »)');
+    if (tagsError(it.tags)) missing.push('mots-clés trop nombreux ou trop longs (' + LIMITS.tags + ' gardés au plus, coupés à ' + LIMITS.tag + ' caractères)');
+    if (it._others) missing.push('liste d’auteurs (le fichier indique « and others »)');
     if (it._mixed) missing.push('auteurs (plusieurs noms semblent lus comme un seul : séparez-les par ' + it._mixed + ' dans le fichier)');
     if (!it.date) missing.push('date');
     if (it.pubType === 'journalArticle' && !it.publication) missing.push('revue');

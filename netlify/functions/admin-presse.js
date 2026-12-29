@@ -13,7 +13,7 @@ exports.handler = async (event, context) => {
     if (event.httpMethod !== "GET" && event.httpMethod !== "POST") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
     if (event.httpMethod === "GET") return json(200, { fiches: await P.readAll(event) });
 
     let body;
@@ -28,6 +28,6 @@ exports.handler = async (event, context) => {
     return json(200, { ok: true, fiche: r.rec });
   } catch (e) {
     console.error("admin-presse :", e && e.message ? e.message : e);
-    return json(500, { error: "server", message: "Erreur du serveur : réessayez dans un instant." });
+    return json(500, { error: "server", message: "Erreur du serveur : réessayez dans un instant." });
   }
 };

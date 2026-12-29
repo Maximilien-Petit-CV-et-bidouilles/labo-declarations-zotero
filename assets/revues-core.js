@@ -119,7 +119,7 @@
       const g = ofItem.get(it), j = g && g.mirabel;
       if (j && j.to && y && y > j.to) {
         const nx = j.next;
-        out.push({ code: 'journalended', detail: '«\u00a0' + j.title + '\u00a0» s’arrête en ' + j.to + (nx ? ' ; titre suivant\u00a0: «\u00a0' + nx.title + '\u00a0»' + (nx.issns.length ? ' (ISSN ' + nx.issns.join(', ') + ')' : '') : '') });
+        out.push({ code: 'journalended', detail: '«\u00a0' + j.title + '\u00a0» s’arrête en ' + j.to + (nx ? ' ; titre suivant\u00a0: «\u00a0' + nx.title + '\u00a0»' + (nx.issns.length ? ' (ISSN ' + nx.issns.join(', ') + ')' : '') : '') });
       }
       return out;
     }

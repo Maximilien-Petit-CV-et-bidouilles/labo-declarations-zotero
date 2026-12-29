@@ -854,7 +854,7 @@
         <button type="button" class="stat hstat" data-hal="hal" aria-pressed="false" title="Présente dans HAL, mais pas rattachée au LAREQUOI."><b id="hHal">—</b><span>HAL, hors labo</span></button>
         <button type="button" class="stat hstat" data-hal="prob" aria-pressed="false" title="Une notice HAL lui ressemble : à comparer."><b id="hProb">—</b><span>HAL : à vérifier</span></button>
         <button type="button" class="stat hstat" data-hal="todo" aria-pressed="false" title="Introuvable dans HAL."><b id="hTodo">—</b><span>à déposer</span></button>
-        <button type="button" class="stat hstat" data-hal="abs" aria-pressed="false" hidden title="Publications d’avant 2024 introuvables dans HAL : aucun dépôt n’est demandé."><b id="hAbs">—</b><span>absentes de HAL, avant 2024</span></button>
+        <button type="button" class="stat hstat" data-hal="abs" aria-pressed="false" hidden title="Publications d’avant 2024 introuvables dans HAL : aucun dépôt n’est demandé."><b id="hAbs">—</b><span>absentes de HAL, avant 2024</span></button>
         <button type="button" class="stat hstat" data-hal="err" aria-pressed="false" title="HAL n’a pas répondu pour ces publications. « Rafraîchir » relance la vérification."><b id="hErr">—</b><span>non vérifiées</span></button>
       </div>
       <div class="stats-grid fnege-stats" role="group" aria-label="Rang FNEGE de la revue des articles">
@@ -1538,7 +1538,7 @@
         const axesHtml = axes.length
           ? `<div class="axes">` + axes.map(a => `<span class="chip">${escapeHtml(a)}</span>`).join('') + `</div>`
           : it.axs.suggested.length
-            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) automatiquement : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
+            ? `<div class="axes">` + it.axs.suggested.map(a => `<span class="chip chip-sug" title="Suggestion automatique, non confirmée. Mots repérés : ${escapeHtml((it.axs.words[a] || []).join(', '))}">${escapeHtml(a)} ?</span>`).join('') + `<span class="visually-hidden"> axe(s) suggéré(s) automatiquement : ${escapeHtml(it.axs.suggested.join(', '))}</span></div>`
             : '';
 
         const authorsHtml = authorsCell(it);
@@ -1673,7 +1673,7 @@
 
       try{
         const r = await (ahead || fetch('/.netlify/functions/public-suivi', { cache: 'no-store' }));
-        if (!r.ok) return await failed('erreur serveur', 'Les données n’ont pas pu être chargées : le serveur a renvoyé une erreur.');   // une page d'erreur HTML (502…) n'est plus prise pour un problème de connexion
+        if (!r.ok) return await failed('erreur serveur', 'Les données n’ont pas pu être chargées : le serveur a renvoyé une erreur.');   // une page d'erreur HTML (502…) n'est plus prise pour un problème de connexion
         const data = await r.json();
         done = true;
 
@@ -1688,7 +1688,7 @@
         startHal(fresh);
       } catch(err){
         console.error(err);
-        await failed('réseau', 'Les données n’ont pas pu être chargées : vérifiez votre connexion.');
+        await failed('réseau', 'Les données n’ont pas pu être chargées : vérifiez votre connexion.');
       }
     }
 

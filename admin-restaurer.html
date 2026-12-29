@@ -305,7 +305,7 @@
     async function textOf(blob){
       const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
       if (head[0] !== 0x1f || head[1] !== 0x8b) return blob.text();
-      if (typeof DecompressionStream === 'undefined') throw new Error('Votre navigateur ne sait pas ouvrir ce fichier compressé : mettez-le à jour, ou décompressez le fichier avant.');
+      if (typeof DecompressionStream === 'undefined') throw new Error('Votre navigateur ne sait pas ouvrir ce fichier compressé : mettez-le à jour, ou décompressez le fichier avant.');
       return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
     }
     async function readSource(){
@@ -328,25 +328,25 @@
         const b = RestoreCore.read(text); if (!b.ok) throw new Error(b.message);
         $('info').textContent = 'Lecture de la bibliothèque Zotero actuelle…';
         const cur = await RestoreCore.readAll((at) => api('/.netlify/functions/admin-restore?start=' + at), (n, total) => { if (total > n) $('info').textContent = `Lecture de la bibliothèque Zotero actuelle… ${n.toLocaleString('fr-FR')} sur ${total.toLocaleString('fr-FR')}`; });
-        if (cur.library.id !== b.data.library.id || cur.library.type !== b.data.library.type) throw new Error('Cette sauvegarde vient d’une autre bibliothèque Zotero : comparaison impossible.');
+        if (cur.library.id !== b.data.library.id || cur.library.type !== b.data.library.type) throw new Error('Cette sauvegarde vient d’une autre bibliothèque Zotero : comparaison impossible.');
         BACKUP = b.data; FROM = src.from; RESULT = RestoreCore.compare(BACKUP.items, cur.items); PICK.clear(); DONE.clear(); FIELDS.clear();
-        $('info').textContent = `Sauvegarde du ${fmtDate(BACKUP.at) || 'date inconnue'} : ${many(BACKUP.items.length, 'élément', 'éléments')} (notices et pièces jointes).${BACKUP.complete ? '' : ' Attention : cette sauvegarde était incomplète.'} La comparaison n’a rien modifié.`;
+        $('info').textContent = `Sauvegarde du ${fmtDate(BACKUP.at) || 'date inconnue'} : ${many(BACKUP.items.length, 'élément', 'éléments')} (notices et pièces jointes).${BACKUP.complete ? '' : ' Attention : cette sauvegarde était incomplète.'} La comparaison n’a rien modifié.`;
         $('view').value = 'deleted'; $('results').hidden = false; render();
       } catch (e) { if (e.status) problem(e); else setMsg(e.message, 'error'); $('info').textContent = 'Comparaison non faite.'; }
       finally { BUSY = false; $('go').disabled = false; if (!$('results').hidden) { renderBulk(); renderFields(); } }
     }
 
     const NOTE = {
-      deleted: 'Notices de la sauvegarde qui ne sont plus dans Zotero. Certaines ont pu être supprimées volontairement, comme un doublon : ne cochez que celles à récupérer.',
-      modified: 'Ouvrez une notice et cochez les champs à remettre comme dans la sauvegarde. Les modifications voulues (corrections, demandes traitées) apparaissent aussi : ne cochez que les erreurs.',
+      deleted: 'Notices de la sauvegarde qui ne sont plus dans Zotero. Certaines ont pu être supprimées volontairement, comme un doublon : ne cochez que celles à récupérer.',
+      modified: 'Ouvrez une notice et cochez les champs à remettre comme dans la sauvegarde. Les modifications voulues (corrections, demandes traitées) apparaissent aussi : ne cochez que les erreurs.',
       added: 'Notices créées après la sauvegarde. Elles ne sont jamais touchées.' };
     const pickable = () => RESULT.deleted.filter(x => x.can && !DONE.has(x.data.key));
     function stateOf(x){
       const d = DONE.get(x.data.key);
       if (d) return d.ok ? `<span class="tag ok">${d.how === 'corbeille' ? 'Sortie de la corbeille' : 'Recréée'}</span>${d.message ? `<span class="dnote">${escapeHtml(d.message)}</span>` : ''}` : `<span class="tag warn">Non récupérée</span><span class="dnote">${escapeHtml(d.message)}</span>`;
       const notes = [];
-      if (x.twin) notes.push('Une notice semblable existe déjà dans Zotero : doublon probable.');
-      if (!x.can) notes.push(/^imported/.test(x.data.linkMode || '') ? 'Le fichier n’est pas dans la sauvegarde : impossible à récupérer ici.' : 'Impossible à récupérer ici.');
+      if (x.twin) notes.push('Une notice semblable existe déjà dans Zotero : doublon probable.');
+      if (!x.can) notes.push(/^imported/.test(x.data.linkMode || '') ? 'Le fichier n’est pas dans la sauvegarde : impossible à récupérer ici.' : 'Impossible à récupérer ici.');
       if (x.files) notes.push(`${many(x.files, 'fichier (PDF ou capture) sera à rajouter', 'fichiers (PDF ou captures) seront à rajouter')} à la main.`);
       if (x.kids.length) notes.push(`${many(x.kids.length, 'note ou lien joint sera récupéré', 'notes ou liens joints seront récupérés')} aussi.`);
       return `<span class="tag${x.twin || !x.can ? ' warn' : ''}">${x.state === 'trash' ? 'Dans la corbeille de Zotero' : 'Supprimée définitivement'}</span>${notes.map(t => `<span class="dnote">${escapeHtml(t)}</span>`).join('')}`;
@@ -360,7 +360,7 @@
       $('note').textContent = NOTE[v]; $('bulk').hidden = v !== 'deleted' || !R.deleted.length; document.querySelector('#results table').classList.toggle('nopick', $('bulk').hidden);
       const open = new Set([...document.querySelectorAll('.diff[open]')].map(e => e.dataset.k));
       $('rows').innerHTML = (v === 'deleted' ? R.deleted.map(x => { const k = x.data.key, ok = x.can && !DONE.has(k); return line(x.data, { html: stateOf(x) }, `<td class="pick" data-label="Choisir">${ok ? `<label><input type="checkbox" data-pick="${escapeHtml(k)}"${PICK.has(k) ? ' checked' : ''}><span class="sr">Choisir ${escapeHtml(x.data.title || 'cette notice')}</span></label>` : ''}</td>`); })
-        : v === 'modified' ? R.modified.map(x => line(x.now, { html: modState(x), more: `<details class="diff" data-k="${escapeHtml(x.data.key)}"${open.has(x.data.key) ? ' open' : ''}><summary>Voir l’avant et l’après</summary><dl>${x.diff.map(f => `<dt>${fieldHead(x, f)}</dt><dd><span>Sauvegarde : </span>${escapeHtml(f.before || 'vide')}</dd><dd><span>Aujourd’hui : </span>${escapeHtml(f.now || 'vide')}</dd>${f.can && !f.before ? '<dd><span>Cocher ce champ effacera la valeur d’aujourd’hui.</span></dd>' : ''}${f.can && f.field === 'extra' ? '<dd><span>Ce champ contient aussi le déclarant et le suivi des demandes : tout revient à l’ancien état.</span></dd>' : ''}`).join('')}</dl></details>` }, noPick))
+        : v === 'modified' ? R.modified.map(x => line(x.now, { html: modState(x), more: `<details class="diff" data-k="${escapeHtml(x.data.key)}"${open.has(x.data.key) ? ' open' : ''}><summary>Voir l’avant et l’après</summary><dl>${x.diff.map(f => `<dt>${fieldHead(x, f)}</dt><dd><span>Sauvegarde : </span>${escapeHtml(f.before || 'vide')}</dd><dd><span>Aujourd’hui : </span>${escapeHtml(f.now || 'vide')}</dd>${f.can && !f.before ? '<dd><span>Cocher ce champ effacera la valeur d’aujourd’hui.</span></dd>' : ''}${f.can && f.field === 'extra' ? '<dd><span>Ce champ contient aussi le déclarant et le suivi des demandes : tout revient à l’ancien état.</span></dd>' : ''}`).join('')}</dl></details>` }, noPick))
         : R.added.map(d => line(d, { html: 'Ajoutée le ' + escapeHtml(fmtDate(d.dateAdded) || '—') }, noPick))).join('')
         || `<tr><td colspan="5" class="muted">${v === 'deleted' ? 'Aucune notice supprimée depuis cette sauvegarde.' : v === 'modified' ? 'Aucune notice modifiée.' : 'Aucune notice ajoutée.'}</td></tr>`;
       $('bulk2').hidden = v !== 'modified' || !R.modified.length;
@@ -368,7 +368,7 @@
     }
     function modState(x){
       const d = DONE.get(x.data.key), names = escapeHtml(x.diff.map(f => f.label).join(', '));
-      return d ? `<span class="tag ${d.ok ? 'ok' : 'warn'}">${d.ok ? 'Remise en état' : 'Non remise'}</span><span class="dnote">${escapeHtml(d.ok ? 'Comparez à nouveau pour voir l’état actuel.' : d.message)}</span>` : names + (x.diff.some(f => f.can) ? '' : '<span class="dnote">Rien à remettre ici : corrigez dans Zotero.</span>');
+      return d ? `<span class="tag ${d.ok ? 'ok' : 'warn'}">${d.ok ? 'Remise en état' : 'Non remise'}</span><span class="dnote">${escapeHtml(d.ok ? 'Comparez à nouveau pour voir l’état actuel.' : d.message)}</span>` : names + (x.diff.some(f => f.can) ? '' : '<span class="dnote">Rien à remettre ici : corrigez dans Zotero.</span>');
     }
     const fieldHead = (x, f) => f.can && !DONE.has(x.data.key) ? `<label class="f"><input type="checkbox" data-key="${escapeHtml(x.data.key)}" data-field="${escapeHtml(f.field)}"${(FIELDS.get(x.data.key) || new Set()).has(f.field) ? ' checked' : ''}> Remettre\u00a0: ${escapeHtml(f.label)}</label>` : escapeHtml(f.label);
     const picked2 = () => RESULT.modified.filter(x => !DONE.has(x.data.key) && FIELDS.has(x.data.key));
@@ -380,7 +380,7 @@
     async function revert(){
       const l = picked2(); if (BUSY || !l.length) return;
       const wipes = l.reduce((t, x) => t + x.diff.filter(f => !f.before && FIELDS.get(x.data.key).has(f.field)).length, 0);
-      if (!window.confirm(`Remettre les valeurs cochées dans ${many(l.length, 'notice', 'notices')} ?\n\nLes valeurs actuelles de ces champs seront remplacées.${wipes ? `\nAttention : ${many(wipes, 'champ sera vidé', 'champs seront vidés')}.` : ''}\nVous pourrez annuler depuis cette page.`)) return;
+      if (!window.confirm(`Remettre les valeurs cochées dans ${many(l.length, 'notice', 'notices')} ?\n\nLes valeurs actuelles de ces champs seront remplacées.${wipes ? `\nAttention : ${many(wipes, 'champ sera vidé', 'champs seront vidés')}.` : ''}\nVous pourrez annuler depuis cette page.`)) return;
       BUSY = true; $('go').disabled = true; renderFields(); let stop = null;
       for (let i = 0; i < l.length; i += 20) {
         const part = l.slice(i, i + 20); setMsg(`Remise en état… ${i}/${l.length}`, 'info');
@@ -418,7 +418,7 @@
     async function restore(){
       const list = pickable().filter(x => PICK.has(x.data.key)); if (BUSY || !list.length) return;
       const twins = list.filter(x => x.twin).length;
-      if (!window.confirm(`Récupérer ${many(list.length, 'élément', 'éléments')} dans Zotero ?\n\nAucune notice existante ne sera modifiée.${twins ? `\nAttention : ${many(twins, 'doublon probable', 'doublons probables')} dans la sélection.` : ''}`)) return;
+      if (!window.confirm(`Récupérer ${many(list.length, 'élément', 'éléments')} dans Zotero ?\n\nAucune notice existante ne sera modifiée.${twins ? `\nAttention : ${many(twins, 'doublon probable', 'doublons probables')} dans la sélection.` : ''}`)) return;
       BUSY = true; $('go').disabled = true; renderBulk(); let stop = null, lost = 0;
       // paquets de 20 au plus ; une notice part toujours avec ses notes et liens (au-delà de 19, ils sont annoncés comme laissés de côté)
       const packs = [[]];
@@ -455,7 +455,7 @@
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); BACKUP = RESULT = null; PICK.clear(); PAST = []; renderPast(); $('results').hidden = true; $('rows').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

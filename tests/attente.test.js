@@ -54,7 +54,7 @@ test("liste, compteur, acceptation : notice envoyée telle quelle à Zotero, une
 
 test("correction avant d'accepter : champs de la notice seulement, valeurs contrôlées", async () => {
   reset(); const [a] = await send(["Titre mal écrti"]), go = (edit) => call("POST", { action: "accept", items: [{ id: a.id, edit }] }).then((r) => r.d.results[0]);
-  for (const [e, m] of [[{ title: " " }, /titre/], [{ extra: "x" }, /non modifiable/], [{ itemType: "book" }, /non modifiable/], [{ bookTitle: "x" }, /non modifiable/], [{ date: "2020-13-01" }, /Date impossible/], [{ creators: [] }, /auteur/], [{ volume: "x".repeat(41) }, /trop long/]]) { const r = await go(e); assert.equal(r.ok, false); assert.match(r.error, m); }
+  for (const [e, m] of [[{ title: " " }, /titre/], [{ extra: "x" }, /non modifiable/], [{ itemType: "book" }, /non modifiable/], [{ bookTitle: "x" }, /non modifiable/], [{ date: "2020-13-01" }, /Date impossible/], [{ creators: [] }, /auteur/], [{ volume: "x".repeat(61) }, /trop long/]]) { const r = await go(e); assert.equal(r.ok, false); assert.match(r.error, m); }
   assert.equal(posts.length, 0); assert.equal((await go({ title: "Titre bien écrit", creators: [{ firstName: "Marie", lastName: "Durand-Petit" }] })).ok, true);
   assert.equal(posts[0].title, "Titre bien écrit"); assert.equal(posts[0].creators[0].lastName, "Durand-Petit"); assert.equal(posts[0].extra, a.item.extra);
 });
@@ -174,7 +174,7 @@ test("import : réponse perdue puis nouvel essai, aucune notice en double, même
 test("import : un vrai refus de Zotero n'est jamais présenté comme une réussite", async () => {
   reset(); answer = (res) => res(200, { successful: {}, failed: { 0: { code: 400, message: "champ refusé" } } }); const real = global.fetch;
   global.fetch = async (u, o) => (o.method ? real(u, o) : { ok: true, status: 200, json: async () => [] });
-  try { const r = await importer({ uids: [hex("a")], items: [raw("Notice refusée")] }); assert.equal(r.d.results[0].ok, false); assert.match(r.d.results[0].error, /champ refusé/); } finally { global.fetch = real; }
+  try { const r = await importer({ uids: [hex("a")], items: [raw("Notice refusée")] }); assert.equal(r.d.results[0].ok, false); assert.match(r.d.results[0].error, /Refusée par Zotero/); assert.ok(!JSON.stringify(r.d).includes("champ refusé"), "message brut réservé au journal du serveur"); } finally { global.fetch = real; }
 });
 test("import en attente : une partie des notices renvoyée garde ses rangs, sans doublon ni perte", async () => {
   reset(); await allume(true); const lot = Date.now() + "-0a1b2c3d", T = ["Titre un", "Titre deux", "Titre trois"];
@@ -192,7 +192,8 @@ test("acceptation : refusée par Zotero puis corrigée, elle est vraiment créé
 test("liste : sous 6 Mo quoi qu'il arrive, et un envoi antidaté ne passe pas devant les autres", async () => {
   reset(); const big = (i) => article("漢".repeat(480) + i, { abstract: "漢".repeat(9000), extra: "漢".repeat(3900), authors: Array.from({ length: 20 }, () => ({ firstName: "漢".repeat(90), lastName: "漢".repeat(90) })) });
   await A.put(null, { from: "Import" }, [article("Vraie notice, envoyée la première")]); await new Promise((r) => setTimeout(r, 5));
-  for (let l = 0; l < 13; l++) await A.put(null, { from: "Import", lot: `${Date.now() - 80000000 - l}-0a1b2c3d`, start: 0 }, Array.from({ length: 20 }, (_, i) => big(i)));
+  const t0 = Date.now() - 80000000;      // heure lue une seule fois : sinon deux lots peuvent recevoir le même repère
+  for (let l = 0; l < 13; l++) await A.put(null, { from: "Import", lot: `${t0 - l}-0a1b2c3d`, start: 0 }, Array.from({ length: 20 }, (_, i) => big(i)));
   let r = await require(F("admin-attente.js")).handler({ httpMethod: "GET", headers: { host: "x.fr", authorization: "Bearer t", "x-nf-client-connection-ip": "8.8.8.8" } }, { clientContext: { user: { email: "a@b.fr" } } }), d = JSON.parse(r.body);
   assert.ok(Buffer.byteLength(r.body) < 4.5e6); assert.equal(d.total, 261); assert.equal(d.items[0].item.title, "Vraie notice, envoyée la première"); assert.equal(d.items[1].item.abstractNote, undefined); assert.ok(d.state);
   const id = d.items[1].id; await call("POST", { action: "refuse", ids: [id] }); const back = (await call("POST", { action: "restore", ids: [id] })).d.items[0]; assert.equal(back.item.abstractNote.length, 9000);      // le résumé n'est perdu ni au refus ni à la remise en attente

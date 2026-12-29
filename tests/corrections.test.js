@@ -110,3 +110,10 @@ test("communication : lieu et réponses HAL dans Extra, bloc [DLAB] intact, annu
   await call("POST", { action: "undo", id: r.d.id });
   assert.equal(c.place, "Lyon"); assert.equal(c.extra, src + "\n\ntex.x-audience: National");
 });
+
+test("annulation : une notice que le lot n'a pas pu écrire n'est pas touchée, même si un collègue y a saisi la même valeur", async () => {
+  reset(); between = () => Object.assign(Z.get("EEEEEEEE"), { language: "en", version: 9 });
+  const r = await apply([{ key: "AAAAAAAA", set: { language: "fr" } }, { key: "EEEEEEEE", set: { language: "en" } }]); assert.equal(by(r).EEEEEEEE.ok, false);
+  const u = by(await call("POST", { action: "undo", id: r.d.id }));
+  assert.equal(u.AAAAAAAA.ok, true); assert.equal(Z.get("AAAAAAAA").language, ""); assert.equal(u.EEEEEEEE, undefined); assert.equal(Z.get("EEEEEEEE").language, "en");
+});

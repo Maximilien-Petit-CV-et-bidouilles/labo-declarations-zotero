@@ -36,7 +36,7 @@ function creators(d) {
 
 function toItem(d) {
   const type = TYPES[str(d.docType_s)];
-  if (!type) return { ok: false, reason: "Type HAL non importé (" + (str(d.docType_s) || "inconnu") + ") : seuls articles, ouvrages, chapitres et communications le sont." };
+  if (!type) return { ok: false, reason: "Type HAL non importé (" + (str(d.docType_s) || "inconnu") + ") : seuls articles, ouvrages, chapitres et communications le sont." };
   const date = str(d.year_i) || str(d.producedDate_s || d.publicationDate_s).slice(0, 10);
   const item = {
     pubType: type, halId: str(d.halId_s), title: first(d, ["title_s", "title_t"]), authors: creators(d), date,
