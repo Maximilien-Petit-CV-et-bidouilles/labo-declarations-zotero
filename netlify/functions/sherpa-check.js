@@ -58,15 +58,18 @@ exports.handler = async (event) => {
   const ids = [];
   if (/^\d{4}-?\d{3}[\dX]$/.test(issn)) ids.push(issn.replace(/^(\d{4})-?/, "$1-"));
   if (title) ids.push(title);
+  let down = 0;
   try {
     for (const id of ids) {
       const url = BASE + "?" + new URLSearchParams({ "item-type": "publication", format: "Json", identifier: id });
       const r = await fetch(url, { headers: { Accept: "application/json", "x-api-key": key }, signal: AbortSignal.timeout(8000) });
       if (r.status === 401 || r.status === 403) return json(502, { error: "bad_key" });
-      if (!r.ok) continue;
+      if (!r.ok) { if (r.status !== 404) down = r.status; continue; }
       const j = await r.json();
       if (j.items && j.items.length) return json(200, compact(j.items[0]), "public, max-age=86400");
     }
+    // service en panne ou surchargé : ce n'est pas « revue introuvable », et la réponse n'est pas gardée
+    if (down) { console.error("sherpa-check : réponse", down); return json(502, { error: "sherpa_unavailable" }); }
     return json(200, { found: false }, "public, max-age=3600");
   } catch (e) {
     return json(502, { error: "sherpa_unavailable" });

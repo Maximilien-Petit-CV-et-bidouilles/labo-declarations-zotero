@@ -233,7 +233,7 @@
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const API = '/.netlify/functions/admin-attente', many = (n, one, more) => n + '\u00a0' + (n > 1 ? more : one);
     const TYPE = { journalArticle:'Article', book:'Livre', bookSection:'Chapitre', conferencePaper:'Communication' };
-    const FIELDS = [['title','Titre'],['creators','Auteurs (Nom, Prénom ; Nom, Prénom)'],['date','Date'],['publicationTitle','Revue'],['bookTitle','Titre de l’ouvrage'],['conferenceName','Colloque'],['volume','Volume'],['issue','Numéro'],['pages','Pages'],['publisher','Éditeur'],['place','Lieu'],['DOI','DOI'],['ISSN','ISSN'],['ISBN','ISBN']];
+    const FIELDS = [['title','Titre'],['creators','Auteurs (Nom, Prénom ; Nom, Prénom)'],['date','Date'],['publicationTitle','Revue'],['bookTitle','Titre de l’ouvrage'],['conferenceName','Colloque'],['volume','Volume'],['issue','Numéro'],['pages','Pages'],['publisher','Éditeur'],['place','Lieu'],['DOI','DOI'],['ISSN','ISSN'],['ISBN','ISBN']];
     let ITEMS = [], REFUSED = [], TOTAL = 0, STATE = null, LIB = null, BUSY = false, EDITING = '';
     const GONE = new Set();                    // déjà traitées : le stockage peut mettre une minute à les oublier
     const RECENT = new Map();                  // tout juste créées : il peut mettre une minute à les montrer
@@ -295,7 +295,7 @@
     function twinNote(x){
       const t = TWINS.get(x.id); if (!t) return '';
       const where = t.z.waiting ? 'une autre notice en attente' : 'Zotero', link = /^https:\/\//.test(t.z.url || '') ? ` <a href="${escapeHtml(t.z.url)}" target="_blank" rel="noopener">Voir<span class="sr"> la notice de Zotero (nouvel onglet)</span></a>` : '';
-      return `<p class="note"><span class="tag warn">${t.sure ? 'Doublon' : 'Ressemblance'}</span> ${t.sure ? (t.z.waiting ? 'Identique à ' + where : 'Déjà dans ' + where) : 'Proche d’une notice ' + (t.z.waiting ? 'en attente' : 'de Zotero')} : «\u00a0${escapeHtml(String(t.z.title).slice(0, 120))}\u00a0»${link}</p>`;
+      return `<p class="note"><span class="tag warn">${t.sure ? 'Doublon' : 'Ressemblance'}</span> ${t.sure ? (t.z.waiting ? 'Identique à ' + where : 'Déjà dans ' + where) : 'Proche d’une notice ' + (t.z.waiting ? 'en attente' : 'de Zotero')} : «\u00a0${escapeHtml(String(t.z.title).slice(0, 120))}\u00a0»${link}</p>`;
     }
     // adresse d'un DOI, ou '' s'il est mal formé : une seule notice abîmée ne doit pas empêcher d'afficher les autres
     const doiUrl = (v) => { try { return /^10\./.test(v || '') ? 'https://doi.org/' + encodeURI(v) : ''; } catch (e) { return ''; } };
@@ -306,11 +306,11 @@
       const d = itemOf(x), id = escapeHtml(x.id), title = escapeHtml(d.title), src = d.publicationTitle || d.bookTitle || d.conferenceName || '';
       const more = [src, d.volume && 'vol. ' + d.volume, d.issue && 'n° ' + d.issue, d.pages && 'p. ' + d.pages, d.publisher, d.place, d.date].filter(Boolean).join(', ');
       const open = EDITING === x.id, form = !open ? '' : `<div class="form" role="group" aria-label="Corriger la notice">${FIELDS.filter(([f]) => f in x.item).map(([f, l]) => `<div class="field${['title','creators','publicationTitle','bookTitle','conferenceName'].includes(f) ? ' wide' : ''}"><label for="e-${f}">${l}</label><input id="e-${f}" data-f="${f}" value="${escapeHtml(f === 'creators' ? AttenteCore.people(d.creators) : d[f])}"></div>`).join('')}<div class="actions wide"><button type="button" class="primary" data-save="${id}">Garder ces corrections</button><button type="button" class="ghost" data-cancel="1">Annuler</button></div></div>`;
-      return `<li><input type="checkbox" data-check="${id}" id="c-${id}" ${CHECKED.has(x.id) ? 'checked' : ''} aria-label="Sélectionner : ${title}">
+      return `<li><input type="checkbox" data-check="${id}" id="c-${id}" ${CHECKED.has(x.id) ? 'checked' : ''} aria-label="Sélectionner : ${title}">
         <div class="body"><label for="c-${id}"><span class="tag">${TYPE[d.itemType] || ''}</span> <span class="title">${title}</span></label>
           <p class="mini">${escapeHtml(AttenteCore.people(d.creators))}</p><p class="mini">${escapeHtml(more)}${doiUrl(d.DOI) ? ` · <a href="${escapeHtml(doiUrl(d.DOI))}" target="_blank" rel="noopener">${escapeHtml(d.DOI)}</a>` : ''}</p>${extraNote(d)}${notes(d)}
           ${EDITS.has(x.id) ? '<p class="note"><span class="tag ok">Corrigée</span></p>' : ''}${twinNote(x)}${ERR.has(x.id) ? `<p class="note err">${escapeHtml(ERR.get(x.id))}</p>` : ''}</div>
-        ${open ? '' : `<button type="button" class="ghost rowbtn" data-edit="${id}" aria-label="Corriger : ${title}">Corriger</button>`}${form}</li>`;
+        ${open ? '' : `<button type="button" class="ghost rowbtn" data-edit="${id}" aria-label="Corriger : ${title}">Corriger</button>`}${form}</li>`;
     }
     // une notice impossible à afficher reste sélectionnable, donc refusable
     const safeRow = (x) => { try { return row(x); } catch (e) { console.error(e); const id = escapeHtml(x.id); return `<li><input type="checkbox" data-check="${id}" id="c-${id}" ${CHECKED.has(x.id) ? 'checked' : ''}><div class="body"><label for="c-${id}">Notice illisible\u00a0: ${escapeHtml(String((x.item && x.item.title) || x.id).slice(0, 200))}</label></div></li>`; } };
@@ -332,11 +332,11 @@
       const L = AttenteCore.lots(ITEMS);
       $('lots').innerHTML = L.length ? L.map(l => `<section class="lot" aria-labelledby="h-${l.lot}">
         <div class="lot-head"><h2 id="h-${l.lot}">${escapeHtml(l.by || 'Nom inconnu')}</h2><span class="muted">${escapeHtml([l.from, fmtDate(l.at), many(l.items.length, 'notice', 'notices')].filter(Boolean).join(' · '))}</span>${l.essai ? '<span class="tag warn">Essai : jamais ajouté à Zotero</span>' : ''}
-          ${l.items.length > 1 ? `<button type="button" class="ghost rowbtn" data-all="${l.lot}">${picked(l).length === l.items.length ? 'Tout décocher' : 'Tout cocher'}<span class="sr"> : envoi de ${escapeHtml(l.by || 'nom inconnu')}</span></button>` : ''}</div>
+          ${l.items.length > 1 ? `<button type="button" class="ghost rowbtn" data-all="${l.lot}">${picked(l).length === l.items.length ? 'Tout décocher' : 'Tout cocher'}<span class="sr"> : envoi de ${escapeHtml(l.by || 'nom inconnu')}</span></button>` : ''}</div>
         <ul>${l.items.map(safeRow).join('')}</ul><div class="lot-foot" id="f-${l.lot}">${footer(l)}</div></section>`).join('') : '<p class="panel empty">Aucun envoi en attente.</p>';
-      $('info').textContent = (ITEMS.length ? many(TOTAL, 'notice', 'notices') + ' en attente' : 'Rien à valider') + (TOTAL > ITEMS.length ? `, ${ITEMS.length} sont affichées, les autres suivront` : '') + (LIB ? '.' : '. Zotero n’a pas pu être lu : les doublons ne sont pas vérifiés.');
+      $('info').textContent = (ITEMS.length ? many(TOTAL, 'notice', 'notices') + ' en attente' : 'Rien à valider') + (TOTAL > ITEMS.length ? `, ${ITEMS.length} sont affichées, les autres suivront` : '') + (LIB ? '.' : '. Zotero n’a pas pu être lu : les doublons ne sont pas vérifiés.');
       $('refused').hidden = !REFUSED.length; $('refused-title').textContent = many(REFUSED.length, 'notice refusée', 'notices refusées') + ' depuis 30 jours';
-      $('refused-list').innerHTML = REFUSED.map(x => `<li><div><span class="title">${escapeHtml(x.item.title)}</span><p class="mini">${escapeHtml([x.by, 'refusée le ' + fmtDate(x.refusedAt), x.reason].filter(Boolean).join(' · '))}</p></div><button type="button" class="ghost rowbtn" data-restore="${escapeHtml(x.id)}" aria-label="Remettre en attente : ${escapeHtml(x.item.title)}">Remettre en attente</button></li>`).join('');
+      $('refused-list').innerHTML = REFUSED.map(x => `<li><div><span class="title">${escapeHtml(x.item.title)}</span><p class="mini">${escapeHtml([x.by, 'refusée le ' + fmtDate(x.refusedAt), x.reason].filter(Boolean).join(' · '))}</p></div><button type="button" class="ghost rowbtn" data-restore="${escapeHtml(x.id)}" aria-label="Remettre en attente : ${escapeHtml(x.item.title)}">Remettre en attente</button></li>`).join('');
     }
     function setBusy(on){ BUSY = on; ['refresh','essai','switch'].forEach(id => { $(id).disabled = on; }); if (on) $('lots').querySelectorAll('button').forEach(b => { b.disabled = true; }); }
     async function library(){ try { const r = await fetch('/.netlify/functions/public-suivi'); if (!r.ok) throw new Error('suivi ' + r.status); const d = await r.json(); return Array.isArray(d.items) ? d.items : null; } catch (e) { console.error(e); return null; } }
@@ -432,7 +432,7 @@
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); load(); });
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); ITEMS = []; REFUSED = []; [EDITS, CHECKED, ERR, REASON].forEach(m => m.clear()); $('lots').innerHTML = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
-    } else setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    } else setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
   </script>
   <script src="/assets/site.js" defer></script>
 </body>

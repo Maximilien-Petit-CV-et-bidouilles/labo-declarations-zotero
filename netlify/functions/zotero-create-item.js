@@ -35,7 +35,7 @@ exports.handler = async (event, context) => {
     // Champ piège (nom neutre, invisible pour les personnes). S'il est rempli, on refuse clairement :
     // un robot est arrêté, et une personne dont le navigateur l'aurait rempli automatiquement le sait
     // au lieu de croire que sa déclaration a été enregistrée.
-    if (p.hp) return text(400, "Envoi refusé par la protection anti-robots. Rechargez la page et réessayez ; si le problème persiste, contactez l'administrateur.");
+    if (p.hp) return text(400, "Envoi refusé par la protection anti-robots. Rechargez la page et réessayez ; si le problème persiste, contactez l'administrateur.");
 
     if (tooMany(event)) return text(429, "Trop d'envois en peu de temps. Réessayez dans quelques minutes.");
 
@@ -85,13 +85,13 @@ exports.handler = async (event, context) => {
     }
     if (body && body.failed && body.failed["0"]) {
       console.error("Zotero a refusé la notice :", JSON.stringify(body.failed["0"]));
-      return text(422, "Zotero a refusé la notice : " + s(body.failed["0"].message || "motif inconnu", 200));
+      return text(422, "Zotero a refusé la notice. Vérifiez les champs remplis, puis réessayez ; si le refus persiste, prévenez l'administrateur.");
     }
     console.error("Réponse Zotero inattendue", r.status, raw.slice(0, 300));
-    if (r.status === 412) return text(409, "Cette déclaration a déjà été envoyée : vérifiez qu'elle figure dans le Suivi avant de recommencer.");
-    if (r.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
+    if (r.status === 412) return text(409, "Cette déclaration a déjà été envoyée : vérifiez qu'elle figure dans le Suivi avant de recommencer.");
+    if (r.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
     if (r.status === 429 || r.status >= 500) return text(503, "Zotero est momentanément indisponible. Réessayez dans un instant.");
-    return text(502, "Réponse inattendue de Zotero (code " + r.status + ").");
+    return text(502, "Zotero ne répond pas comme prévu. Réessayez dans quelques instants ; si le problème persiste, prévenez l'administrateur.");
   } catch (e) {
     console.error(e);
     return text(500, "Erreur serveur. Réessayez ou prévenez l'administrateur.");

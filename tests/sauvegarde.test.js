@@ -165,6 +165,6 @@ test("sauvegarde automatique : une bibliothèque lue vide est signalée dans le 
   b.getStore = (o) => { const s = real(o); return o.name !== "backups" ? s : { ...s, async set(k, v, x) { await s.set(k, v); meta[k] = x && x.metadata; }, async getMetadata(k) { return { metadata: meta[k] }; } }; };
   try {
     stores.backups["zotero-2026-01-01.json.gz"] = Buffer.from("x"); meta["zotero-2026-01-01.json.gz"] = OK; library(0); assert.equal((await (await loadAuto()).default()).status, 200);
-    assert.ok(Object.values(stores.journal).some((v) => /BAISSE : 134 notices auparavant/.test(JSON.parse(v).detail))); assert.equal(Object.values(meta).pop().drop, true); assert.ok(stores.backups["zotero-2026-01-01.json.gz"]);
+    assert.ok(Object.values(stores.journal).some((v) => /BAISSE\s: 134 notices auparavant/.test(JSON.parse(v).detail))); assert.equal(Object.values(meta).pop().drop, true); assert.ok(stores.backups["zotero-2026-01-01.json.gz"]);
   } finally { b.getStore = real; }
 });

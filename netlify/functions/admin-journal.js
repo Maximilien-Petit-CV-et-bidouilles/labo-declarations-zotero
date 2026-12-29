@@ -20,7 +20,7 @@ exports.handler = async (event, context) => {
     if (((event && event.httpMethod) || "GET") !== "GET") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     const qs = (event && event.queryStringParameters) || {};
     const limit = Math.min(100, Math.max(1, parseInt(qs.limit, 10) || 50));
@@ -36,11 +36,11 @@ exports.handler = async (event, context) => {
       });
     } catch (e) {
       console.error("admin-journal (stockage) :", e && e.message);
-      return json(503, { error: "storage", message: "Le journal n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
+      return json(503, { error: "storage", message: "Le journal n'est pas disponible pour le moment." + (e && e.name ? " (code : " + e.name + ")" : "") });
     }
     return json(200, res);
   } catch (err) {
     console.error("admin-journal :", err && err.message ? err.message : err);
-    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };

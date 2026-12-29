@@ -14,7 +14,7 @@
     var sum = document.createElement('summary'), table = document.createElement('table');
     sum.textContent = 'Voir les valeurs';
     var hid = document.createElement('span');
-    hid.className = 'visually-hidden'; hid.textContent = ' du graphique « ' + title + ' »';
+    hid.className = 'visually-hidden'; hid.textContent = ' du graphique « ' + title + ' »';
     sum.append(hid);
     var cap = document.createElement('caption');
     cap.className = 'visually-hidden'; cap.textContent = title;
@@ -30,7 +30,7 @@
     table.append(cap, thead, tbody);
     var scroll = document.createElement('div');
     scroll.className = 'chart-data-scroll'; scroll.tabIndex = 0;   // défilable au clavier
-    scroll.setAttribute('role', 'group'); scroll.setAttribute('aria-label', title + ' : valeurs');
+    scroll.setAttribute('role', 'group'); scroll.setAttribute('aria-label', title + ' : valeurs');
     scroll.append(table);
     box.replaceChildren(sum, scroll);          // l'état ouvert / fermé du bloc est conservé
   }

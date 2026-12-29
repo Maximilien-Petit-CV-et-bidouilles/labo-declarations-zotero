@@ -27,7 +27,7 @@ async function verifyViaSite(token) {
 // -> { user, email } ou { error: réponse HTTP prête à renvoyer }
 async function requireUser(event, context) {
   const token = bearer(event);
-  const refuse = () => ({ error: json(401, { error: "unauthorized", message: "Connexion requise ou session expirée : reconnectez-vous." }) });
+  const refuse = () => ({ error: json(401, { error: "unauthorized", message: "Connexion requise ou session expirée : reconnectez-vous." }) });
   if (!token) return refuse();
 
   let user = (context && context.clientContext && context.clientContext.user) || null;
@@ -38,7 +38,7 @@ async function requireUser(event, context) {
   const allow = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (!allow.length) {
     console.error("ADMIN_EMAILS n'est pas défini : back-office fermé.");
-    return { error: json(403, { error: "admin_not_configured", message: "Le back-office n'est pas encore configuré : l'administrateur doit renseigner la variable ADMIN_EMAILS dans Netlify." }) };
+    return { error: json(403, { error: "admin_not_configured", message: "Le back-office n'est pas encore configuré : l'administrateur doit renseigner la variable ADMIN_EMAILS dans Netlify." }) };
   }
   if (!allow.includes(email)) {
     return { error: json(403, { error: "forbidden", message: "Votre compte n'est pas autorisé à utiliser le back-office." }) };

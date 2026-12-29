@@ -669,10 +669,10 @@
         <p id="paste-status" class="status" role="status" aria-live="polite"></p>
         <p class="hint" id="paste-hint">Vous pouvez coller une page entière sans la nettoyer : seules les publications sont gardées. Pour les retrouver, leur titre, leur année et leur premier auteur sont envoyés à HAL, Crossref, OpenAlex, la BnF et le Sudoc. Ce champ accepte aussi du BibTeX, du CSV, ou des identifiants HAL (un par ligne). La relecture en cours est gardée 30 jours dans ce navigateur, sauf si vous touchez « Réinitialiser ».</p>
         <label style="margin-top:14px">
-          <span>Ou charger un fichier : CV Word (.docx) ou PDF, CSV ou BibTeX</span>
+          <span>Ou charger un fichier : CV Word (.docx) ou PDF, CSV ou BibTeX</span>
           <input type="file" id="file" aria-describedby="file-hint" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.csv,.bib,.bibtex,.txt,text/csv,text/plain">
         </label>
-        <p class="hint" id="file-hint">Vous pouvez aussi le faire glisser sur cette page. Un CV Word ou PDF est lu dans votre navigateur : le fichier n’est ni envoyé, ni conservé. Si vous avez les deux, préférez Word : la lecture d’un PDF est moins sûre.</p>
+        <p class="hint" id="file-hint">Vous pouvez aussi le faire glisser sur cette page. Un CV Word ou PDF est lu dans votre navigateur : le fichier n’est ni envoyé, ni conservé. Si vous avez les deux, préférez Word : la lecture d’un PDF est moins sûre.</p>
         <div class="row">
           <button type="button" class="btn-primary" id="analyse">Analyser</button>
           <button type="button" class="btn-secondary" id="template">Télécharger le modèle CSV</button>
@@ -683,7 +683,7 @@
         <details class="help">
           <summary>Formats acceptés</summary>
           <ul>
-            <li><b>CV</b>, en fichier Word (.docx) ou PDF, ou collé depuis Word, un PDF ou une page web : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Le tableau s’affiche tout de suite, puis se remplit pendant la recherche.</li>
+            <li><b>CV</b>, en fichier Word (.docx) ou PDF, ou collé depuis Word, un PDF ou une page web : une référence par ligne, qui commence par les auteurs. Articles, livres, chapitres et communications, dans les présentations courantes. Les thèses, rapports, mandats et prix sont écartés. Le tableau s’affiche tout de suite, puis se remplit pendant la recherche.</li>
             <li><b>BibTeX</b> : <code>@article</code>, <code>@book</code>, <code>@incollection</code>/<code>@inbook</code>, <code>@inproceedings</code>/<code>@conference</code>. Pour les communications, les champs <code>address</code> (Ville,Pays), <code>x-conferencestartdate</code>, <code>x-conferenceenddate</code>, <code>x-audience</code>, <code>x-peerreviewing</code>, <code>x-invitedcommunication</code>, <code>x-proceedings</code> sont repris.</li>
             <li><b>CSV du laboratoire</b> (modèle à télécharger ci-dessus) : une ligne par publication, colonne <code>type</code> = article, livre, chapitre ou communication ; séparateur point-virgule ou virgule ; les auteurs séparés par un point-virgule (« Dupont, Marie; Martin, Paul »).</li>
             <li><b>Export CSV de HAL</b> avec la colonne <code>halId_s</code> (ou une liste d’identifiants HAL) : les métadonnées sont récupérées auprès de HAL. Articles, ouvrages, chapitres et communications sont repris.</li>
@@ -802,7 +802,7 @@
         <div id="bilan-hal" hidden>
           <details class="help"><summary>Publications absentes de HAL</summary><ul id="bilan-list"></ul></details>
           <div class="row"><button type="button" class="btn-secondary" id="bilan-dl">Télécharger pour X2HAL</button></div>
-          <p class="hint" style="margin-top:10px">« Absente » veut dire que son titre n’a pas été trouvé dans HAL. Le fichier se dépose sur <a href="https://x2hal.inria.fr/" target="_blank" rel="noopener">X2HAL</a>, qui demandera le domaine et les mots-clés.</p>
+          <p class="hint" style="margin-top:10px">« Absente » veut dire que son titre n’a pas été trouvé dans HAL. Le fichier se dépose sur <a href="https://x2hal.inria.fr/" target="_blank" rel="noopener">X2HAL</a>, qui demandera le domaine et les mots-clés.</p>
         </div>
         <div class="bilan-cmp">
           <h3>Dans Zotero, mais pas dans ce CV</h3>
@@ -810,7 +810,7 @@
           <p id="bilan-cmp" role="status" aria-live="polite"></p>
           <div id="bilan-miss" hidden>
             <details class="help"><summary>Voir la liste</summary><ul id="bilan-miss-list"></ul></details>
-            <p class="hint">À vérifier : un homonyme, une notice mal attribuée, ou un CV qui n’est pas à jour.</p>
+            <p class="hint">À vérifier : un homonyme, une notice mal attribuée, ou un CV qui n’est pas à jour.</p>
           </div>
         </div>
       </div>
@@ -832,6 +832,7 @@
 
   <script src="/chercheurs.js"></script>
   <script src="/hal-status.js"></script>
+  <script src="/assets/limites.js"></script>
   <script src="/assets/import-parse.js"></script>
   <script src="/assets/collab-core.js"></script>
   <script src="/assets/periode-core.js"></script>

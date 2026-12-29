@@ -235,7 +235,7 @@
       }
       if (SEL.i == null) { box.textContent = 'Sélectionnez un chercheur dans le schéma, dans la liste ou dans le classement pour voir ses collaborations et ses publications.'; return; }
       const n = DATA.nodes[SEL.i], links = Object.entries(n.links).sort((p, q) => q[1] - p[1] || DATA.nodes[p[0]].nom.localeCompare(DATA.nodes[q[0]].nom, 'fr'));
-      box.innerHTML = `<h3>${esc(n.nom)}</h3><p>${plural(n.pubs, 'publication', 'publications')} dans le laboratoire sur la période, ${links.length ? 'cosignées avec :' : 'aucune collaboration interne.'}</p>`
+      box.innerHTML = `<h3>${esc(n.nom)}</h3><p>${plural(n.pubs, 'publication', 'publications')} dans le laboratoire sur la période, ${links.length ? 'cosignées avec :' : 'aucune collaboration interne.'}</p>`
         + (links.length ? '<p>' + links.map(([j, c]) => `<button type="button" class="pairbtn" data-a="${SEL.i}" data-b="${j}">${esc(DATA.nodes[j].nom)} (${c})</button>`).join('') + '</p>' : '')
         + (n.list.length ? `<details><summary>Ses publications (${n.list.length})</summary>${pubsHtml(n.list)}</details>` : '')
         + `<p style="margin-top:10px"><a href="/chercheur.html?nom=${encodeURIComponent(n.nom)}">Voir la fiche de ${esc(n.nom)}</a></p>`;

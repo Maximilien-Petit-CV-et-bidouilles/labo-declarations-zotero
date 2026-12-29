@@ -141,6 +141,6 @@ test("champ Extra : aucun assemblage de marqueurs ne pose un statut réservé au
 });
 test("page Suivi : seules les lignes connues du bloc sont publiées", () => assert.deepEqual(publicFlags("[DLAB]\nhal_create: yes\nmessage: bonjour\ncarbon_kg: 12\n[/DLAB]"), { hal_create: "yes", carbon_kg: "12" }));
 test("demi-caractère Unicode : remplacé avant l'enregistrement, même quand la coupe tombe au milieu d'un caractère", () => {
-  const it = buildItem({ pubType: "journalArticle", title: "T", authors: [{ lastName: "A" }], publication: "x".repeat(299) + "😀", doi: "10.\ud800" }).item;
-  assert.ok(it.DOI.isWellFormed() && it.publicationTitle.isWellFormed()); encodeURI(it.DOI);
+  const it = buildItem({ pubType: "journalArticle", title: "T", authors: [{ lastName: "A" }], abstract: "x".repeat(9999) + "😀", doi: "10.\ud800" }, { clipAbstract: true }).item;
+  assert.ok(it.DOI.isWellFormed() && it.abstractNote.isWellFormed()); encodeURI(it.DOI);
 });

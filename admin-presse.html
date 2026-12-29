@@ -258,12 +258,12 @@
     window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
     if (window.netlifyIdentity){
-      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); if (!OPEN) reload(); });
       window.netlifyIdentity.on('logout', () => { OPEN = ''; $('list').innerHTML = ''; showAuthUI(null); setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

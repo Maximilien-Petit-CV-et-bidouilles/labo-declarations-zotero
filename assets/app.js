@@ -247,6 +247,10 @@
     if (r.ok && r.value) e.target.value = r.value;
   }));
 
+  // champ de la page qui correspond à un champ de la notice : il dépend du type choisi
+  const FIELD_OF = { bookSection: { publisher: 'sectionPublisher', place: 'sectionPlace', date: 'sectionDate', isbn: 'sectionIsbn' }, journalArticle: { publisher: 'articlePublisher', place: 'articlePlace', date: 'articleDate', publication: 'articlePublication', issn: 'articleIssn' } };
+  const fieldOf = (f) => (f === 'language' && val('language') === 'other' ? 'languageOther' : (FIELD_OF[pubTypeSelect.value] || {})[f] || f);
+
   function validate() {
     const errors = []; // { name, msg }
     const t = pubTypeSelect.value;
@@ -256,7 +260,9 @@
     if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
     // jamais de coupure silencieuse : on prévient avant l'envoi (mêmes limites que le serveur)
     const n = (x) => x.toLocaleString('fr-FR');
-    if (val('title').length > 500) errors.push({ name: 'title', msg: `Titre trop long : ${n(val('title').length)} caractères, 500 au plus.` });
+    const p = buildPayload(), badTags = Limites.tagsError(p.tags);
+    Limites.tooLong(p).forEach((x) => { const name = fieldOf(x.field); if (!errors.some((e) => e.name === name)) errors.push({ name, msg: x.msg }); });
+    if (badTags) errors.push({ name: 'keywords', msg: badTags });
     if (val('abstract').length > 10000) errors.push({ name: 'abstract', msg: `Résumé trop long : ${n(val('abstract').length)} caractères, ${n(10000)} au plus.` });
     if (getAuthors().length > 200) errors.push({ name: 'authors', msg: `Trop d’auteurs : ${getAuthors().length}, 200 au plus.` });
     if (val('extra').length > 3000) errors.push({ name: 'extra', msg: `Notes trop longues : ${n(val('extra').length)} caractères, ${n(3000)} au plus.` });
@@ -452,7 +458,7 @@
     return lines.join('\n') + '\n\n' + block;
   }
   const axesOf = () => ['PICMAP', 'MOPTIS', 'OCSO'].filter((a) => form.elements['axis' + a] && form.elements['axis' + a].checked);
-  const keywordsOf = () => [...new Set(val('keywords').split(/[;,\n]/).map((k) => k.trim()).filter(Boolean))].slice(0, 30);
+  const keywordsOf = () => [...new Set(val('keywords').split(/[;,\n]/).map((k) => k.trim()).filter(Boolean))];
 
   function buildPayload() {
     const t = pubTypeSelect.value;

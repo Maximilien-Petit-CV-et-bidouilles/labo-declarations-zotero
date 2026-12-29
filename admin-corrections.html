@@ -364,10 +364,10 @@
         const lang = !String(it.language || '').trim() && QC.titleLang(it.title);
         if (lang) add('language', { language: lang }, LANG[lang], 'mots du titre');
         const seen = rec ? `« ${rec.title} », ${[rec.journal, rec.years[0]].filter(Boolean).join(', ')}` : '';
-        if (found && !it.doi) add('DOI', { DOI: rec.doi }, rec.doi, 'Crossref : ' + seen, { link: CollabCore.doiUrl(rec.doi) });
+        if (found && !it.doi) add('DOI', { DOI: rec.doi }, rec.doi, 'Crossref : ' + seen, { link: CollabCore.doiUrl(rec.doi) });
         else if (mine.DOI) add('DOI', { DOI: mine.DOI }, mine.DOI, cvFrom, { link: CollabCore.doiUrl(mine.DOI), cv: ['DOI'] });
         const b = rec && it.itemType === 'journalArticle' ? CorrectionsCore.biblio(it, rec) : {}, own = ['volume', 'issue', 'pages'].filter(f => mine[f] && !b[f]);
-        const why = Object.keys(b).length ? (found ? 'Crossref, avec le DOI trouvé : ' : 'Crossref, d’après le DOI : ') + seen : '';
+        const why = Object.keys(b).length ? (found ? 'Crossref, avec le DOI trouvé : ' : 'Crossref, d’après le DOI : ') + seen : '';
         own.forEach(f => { b[f] = mine[f]; });
         if (Object.keys(b).length) add('biblio', b, describeAll(b), [why, own.length ? cvFrom + (why ? ' : ' + own.map(f => FIELD[f]).join(', ') : '') : ''].filter(Boolean).join(' ; '), own.length ? { cv: own } : null);
         const names = CorrectionsCore.firstNames(it, PEOPLE, who, rec);
@@ -433,7 +433,7 @@
       const k = pickedKeys().size, over = k > LIMIT, a = $('apply');
       a.disabled = BUSY || !PICKED.size || over || !HEALTH || HEALTH.state !== 'ok';
       a.textContent = PICKED.size ? `Appliquer (${PICKED.size})` : 'Appliquer';
-      $('info').textContent = `${PROPS.length} correction(s) proposée(s) sur ${new Set(PROPS.map(p => p.key)).size} notice(s). ${PICKED.size} cochée(s)` + (over ? `, sur ${k} notices : ${LIMIT} au plus par envoi, décochez-en ${k - LIMIT}.` : '.')
+      $('info').textContent = `${PROPS.length} correction(s) proposée(s) sur ${new Set(PROPS.map(p => p.key)).size} notice(s). ${PICKED.size} cochée(s)` + (over ? `, sur ${k} notices : ${LIMIT} au plus par envoi, décochez-en ${k - LIMIT}.` : '.')
         + (cvOld && $('fPer').value === 'eval' ? ` Dans les archives, ${cvOld} notice(s) ont aussi des compléments venus d’un CV.` : '');
     }
     function setBusy(v){ BUSY = v; ['all', 'none', 'go', 'cancel', 'fField', 'fPer', 'cr'].forEach(i => { $(i).disabled = v; }); document.querySelectorAll('[data-undo], [data-man]').forEach(b => { b.disabled = v; }); if (v) document.querySelectorAll('[data-save]').forEach(b => { b.disabled = true; }); count(); }
@@ -547,7 +547,7 @@
     $('hist').addEventListener('click', e => {
       const id = e.target.dataset && e.target.dataset.undo; if (!id || BUSY) return;
       const b = BATCHES.find(x => x.id === id);
-      if (!window.confirm(`Remettre ${b.items.length} notice(s) à l’état précédent ? Les champs remplis par ce lot seront vidés et les prénoms abrégés remis, sauf s’ils ont été modifiés depuis.`)) return;
+      if (!window.confirm(`Remettre ${b.items.length} notice(s) à l’état précédent ? Les champs remplis par ce lot seront vidés et les prénoms abrégés remis, sauf s’ils ont été modifiés depuis.`)) return;
       send({ action: 'undo', id }, 'Lot annulé', new Map(b.items.map(i => [i.key, i.title])));
     });
     $('loginBtn').addEventListener('click', openLogin);
@@ -559,7 +559,7 @@
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); PROPS = []; BATCHES = []; ITEMS = []; SUG = new Map(); CR = null; DRAFT.clear(); PICKED.clear(); render(); setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

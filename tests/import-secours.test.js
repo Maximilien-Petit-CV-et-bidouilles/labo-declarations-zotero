@@ -162,3 +162,15 @@ test("livres : notices de la même année à une coquille près regroupées, tit
   const P = require(F("livres.js")).__test.parse, pub = (v) => P(sru([book("mxc:", { url: "", title: T, year: 1963 }).replace("Éditions Exemple", v)]), "BnF")[0].publisher;
   assert.equal(pub("Éditions Exemple (Tours, impr. Untel"), "Éditions Exemple"); assert.equal(pub("Éditions Exemple (Tours, Imprimerie Untel)"), "Éditions Exemple"); assert.equal(pub("Exemple (Groupe Autre)"), "Exemple (Groupe Autre"); assert.equal(pub("Impr. nationale"), "Impr. nationale");
 });
+
+test("envois en rafale : une ligne signalée récemment n'est jamais effacée, une proposition n'est jamais remplacée", async () => {
+  const TOP = 9999999999999, line = "Durand M., Un titre mal lu, Revue A, 2020."; S.lectures = {}; let ip = 0; const t0 = Date.now();
+  const post = async (f, body) => { const r = await require(F(f)).handler({ httpMethod: "POST", headers: { host: "x.fr", origin: "https://x.fr", "x-nf-client-connection-ip": "6.6.6." + ip++ }, body: JSON.stringify(body) }, {}); return { st: r.statusCode, d: JSON.parse(r.body) }; };
+  for (let i = 0; i < 200; i++) S.lectures[String(TOP - t0 + 1000 + i) + "-00000000"] = "{}";
+  const before = Object.keys(S.lectures).sort(), r = await post("lectures.js", { line }); assert.equal(r.st, 503); assert.match(r.d.message, /pleine/); assert.deepEqual(Object.keys(S.lectures).sort(), before);
+  delete S.lectures[before[199]]; const old = String(TOP - Date.now() + 100 * 86400000) + "-00000000"; S.lectures[old] = "{}";
+  assert.equal((await post("lectures.js", { line })).st, 200); assert.equal(S.lectures[old], undefined); assert.equal(Object.keys(S.lectures).length, 200);
+  S.suggestions = {}; global.fetch = async () => ({ ok: true, status: 200, json: async () => [{ key: "AAAAAAAA", data: { key: "AAAAAAAA", itemType: "journalArticle", DOI: "", pages: "" } }] });
+  await post("suggestions.js", { from: "CV", items: [{ key: "AAAAAAAA", set: { DOI: "10.1000/vrai" } }] }); await post("suggestions.js", { from: "CV", items: [{ key: "AAAAAAAA", set: { DOI: "10.1000/faux", pages: "4-9" } }] });
+  assert.deepEqual(JSON.parse(S.suggestions.AAAAAAAA).set, { DOI: "10.1000/vrai", pages: "4-9" });
+});

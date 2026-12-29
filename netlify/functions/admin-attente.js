@@ -18,22 +18,22 @@ const A = require("./lib/attente");
 const tooMany = limiter(60 * 1000, 120), bad = (message) => json(400, { error: "bad_request", message });
 const who = (a, b) => ({ firstName: a, lastName: b });
 const ESSAI = [
-  { pubType: "journalArticle", title: "La réunion du lundi comme rituel de gestion : une enquête inventée", authors: [who("Camille", "Modèle"), who("Alix", "Fictif")], date: "2024", publication: "Revue imaginaire de gestion", articleVolume: "12", articleIssue: "3", articlePages: "45-67" },
+  { pubType: "journalArticle", title: "La réunion du lundi comme rituel de gestion : une enquête inventée", authors: [who("Camille", "Modèle"), who("Alix", "Fictif")], date: "2024", publication: "Revue imaginaire de gestion", articleVolume: "12", articleIssue: "3", articlePages: "45-67" },
   { pubType: "book", title: "Petit traité de gestion inventée", authors: [who("Camille", "Modèle")], date: "2022", publisher: "Presses imaginaires", place: "Paris" },
   { pubType: "conferencePaper", title: "Mesurer l’enthousiasme au travail", authors: [who("Camille", "Modèle")], date: "2023-06-14", conferenceName: "3e Colloque inventé de management public", place: "Lyon,France" },
-  { pubType: "journalArticle", title: "La réunion du lundi comme rituel de gestion : une enquête inventée", authors: [who("Alix", "Fictif")], date: "2024", publication: "Revue imaginaire de gestion" },
+  { pubType: "journalArticle", title: "La réunion du lundi comme rituel de gestion : une enquête inventée", authors: [who("Alix", "Fictif")], date: "2024", publication: "Revue imaginaire de gestion" },
 ];
 
 // → { ok, key, url, note } ou { ok:false, error } ; la clé Zotero dépend de l'identifiant de l'envoi : accepter deux fois ne crée qu'une notice (lib/zotero-create.js)
 async function toZotero(z, id, item, change) {
   let r;
   try { [r] = await createItems(z, ["attente:" + id], [item]); }
-  catch (e) { console.error("admin-attente (Zotero) :", e && e.message); return { ok: false, error: e && e.status === 403 ? "Zotero refuse l’écriture : la clé n’a peut-être plus ce droit." : "Zotero ne répond pas pour le moment : la notice reste en attente." }; }
-  if (!r.ok) return r;
+  catch (e) { console.error("admin-attente (Zotero) :", e && e.message); return { ok: false, error: e && e.status === 403 ? "Zotero refuse l’écriture : la clé n’a peut-être plus ce droit." : "Zotero ne répond pas pour le moment : la notice reste en attente." }; }
+  if (!r.ok) return { ok: false, error: r.detail ? "Refusée par Zotero : " + r.detail : r.error };
   // un premier essai avait abouti sans que sa réponse arrive : la notice a peut-être été créée avant la correction
   const plain = (f, v) => (f === "creators" ? JSON.stringify((v || []).map((c) => [c.firstName || "", c.lastName || c.name || ""])) : String(v == null ? "" : v).trim());
   const old = r.existing && Object.keys(change || {}).some((f) => plain(f, r.data[f]) !== plain(f, item[f]));
-  return { ok: true, key: r.key, url: zoteroUrl(process.env.ZOTERO_LIBRARY_TYPE, process.env.ZOTERO_LIBRARY_ID, r.key), ...(old ? { note: `« ${s(r.data.title, 120)} » était déjà dans Zotero, sans votre dernière correction : à corriger dans Zotero.` } : {}) };
+  return { ok: true, key: r.key, url: zoteroUrl(process.env.ZOTERO_LIBRARY_TYPE, process.env.ZOTERO_LIBRARY_ID, r.key), ...(old ? { note: `« ${s(r.data.title, 120)} » était déjà dans Zotero, sans votre dernière correction : à corriger dans Zotero.` } : {}) };
 }
 async function accept(event, auth, list) {
   const { found, accepted } = await A.take(event, list.map((x) => x.id)), z = zotero(), results = [], added = [];
@@ -67,7 +67,7 @@ exports.handler = async (event, context) => {
     if (method !== "GET" && method !== "POST") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context); if (auth.error) return auth.error;
     if (method === "POST" && !sameSite(event, true)) return json(403, { error: "origine_refusee", message: "Requête refusée (origine inconnue)." });
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
     if (method === "GET") return json(200, (event.queryStringParameters || {}).count ? { pending: await A.count(event) } : await Promise.all([A.list(event), A.state(event)]).then(([l, state]) => ({ ...l, state })));
 
     let b; try { b = JSON.parse(event.body || "{}"); } catch (_) { b = null; }
@@ -83,6 +83,6 @@ exports.handler = async (event, context) => {
     return json(200, { items: await A.restore(event, list.map((x) => x.id)) });
   } catch (e) {
     console.error("admin-attente :", e && e.message ? e.message : e);
-    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };

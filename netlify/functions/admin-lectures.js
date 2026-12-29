@@ -14,7 +14,7 @@ exports.handler = async (event, context) => {
     if (method !== "GET" && method !== "POST") return json(405, { error: "method_not_allowed", message: "Méthode non autorisée." });
     const auth = await requireUser(event, context); if (auth.error) return auth.error;
     if (method === "POST" && !sameSite(event, true)) return json(403, { error: "origine_refusee", message: "Requête refusée (origine inconnue)." });
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : patientez une minute." });
     const st = openStore(event, "lectures");
     if (method === "GET") {
       const ids = ((await st.list()).blobs || []).map((b) => b.key).filter((k) => ID_RE.test(k)).sort().slice(0, MAX);
@@ -28,6 +28,6 @@ exports.handler = async (event, context) => {
     return json(200, { deleted: ids.length });
   } catch (e) {
     console.error("admin-lectures :", e && e.message ? e.message : e);
-    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Le stockage ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };

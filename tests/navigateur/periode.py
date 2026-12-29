@@ -2,7 +2,7 @@
 from commun import *
 import subprocess,time,json,re
 from playwright.sync_api import sync_playwright
-U='http://localhost:8871'; srv=subprocess.Popen(['python3','-m','http.server','8871','--directory',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1); res=[]
+U='http://localhost:8874'; srv=subprocess.Popen(['python3','-m','http.server','8874','--directory',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1); res=[]
 STUB=open(ICI+'/admin_hal.py',encoding='utf-8').read().split('STUB="""')[1].split('"""')[0]
 def ok(c,m,i=''): res.append(bool(c)); print('OK  ' if c else 'FAIL',m,'' if c else i)
 sp=lambda t:t.replace('\u00a0',' ')

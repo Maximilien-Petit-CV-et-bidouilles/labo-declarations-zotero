@@ -37,7 +37,7 @@ exports.handler = async (event, context) => {
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
     const listOnly = !!((event && event.queryStringParameters) || {}).list;
-    if (listOnly ? tooManyLists(event) : tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+    if (listOnly ? tooManyLists(event) : tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, id = process.env.ZOTERO_LIBRARY_ID;
     if (!apiKey || !type || !id) return json(500, { error: "config", message: "Configuration Zotero incomplète côté serveur." });
@@ -56,7 +56,7 @@ exports.handler = async (event, context) => {
       if (!AUTO_RE.test(name)) return json(400, { error: "bad_request", message: "Nom de sauvegarde invalide." });
       const buf = await store.get(name, { type: "arrayBuffer" });
       if (!buf) return json(404, { error: "not_found", message: "Cette sauvegarde n'existe plus." });
-      if (buf.byteLength > MAX_GZ) return json(413, { error: "too_large", message: "Cette sauvegarde est trop volumineuse pour un téléchargement direct : exportez-la depuis Zotero." });
+      if (buf.byteLength > MAX_GZ) return json(413, { error: "too_large", message: "Cette sauvegarde est trop volumineuse pour un téléchargement direct : exportez-la depuis Zotero." });
       await record(event, auth, { action: "backup", target: name, detail: qs.lecture ? "lue pour comparaison (page Restaurer)" : "téléchargement d'une sauvegarde automatique" });
       return file("sauvegarde-" + name, Buffer.from(buf));
     }
@@ -73,7 +73,7 @@ exports.handler = async (event, context) => {
       items: all
     }));
     if (gz.length > MAX_GZ) {
-      return json(413, { error: "too_large", message: "La bibliothèque est trop volumineuse pour une sauvegarde en un seul fichier : exportez-la depuis Zotero (Fichier → Exporter la bibliothèque)." });
+      return json(413, { error: "too_large", message: "La bibliothèque est trop volumineuse pour une sauvegarde en un seul fichier : exportez-la depuis Zotero (Fichier → Exporter la bibliothèque)." });
     }
 
     const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date());
@@ -83,7 +83,7 @@ exports.handler = async (event, context) => {
   } catch (err) {
     console.error("admin-backup :", err && err.message ? err.message : err);
     if (err && err.slow) return json(503, { error: "too_slow", message: TOO_SLOW });
-    return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };
 

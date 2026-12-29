@@ -238,7 +238,7 @@
       $('status').textContent = ALL.length ? '' : 'Aucune thèse trouvée.'; $('app').hidden = !ALL.length;
       const old = d.stale && day(d.at);
       $('warn').hidden = d.complete !== false && !old;
-      $('warn').textContent = old ? `theses.fr ne répond pas pour le moment : voici la liste du ${old}.` : d.complete === false ? 'La liste est peut-être incomplète : theses.fr n’a pas répondu à toutes les demandes. Rechargez la page plus tard.' : '';
+      $('warn').textContent = old ? `theses.fr ne répond pas pour le moment : voici la liste du ${old}.` : d.complete === false ? 'La liste est peut-être incomplète : theses.fr n’a pas répondu à toutes les demandes. Rechargez la page plus tard.' : '';
       $('asof').textContent = d.live ? 'Liste lue à l’instant.' : `Liste du ${day(d.at)}.`;
       $('known').textContent = d.known < d.total ? `Recherche faite pour ${d.known} chercheurs sur ${d.total} : les autres n’ont pas d’IdRef renseigné.` : '';
       if (ALL.length) { fill(); apply(); }

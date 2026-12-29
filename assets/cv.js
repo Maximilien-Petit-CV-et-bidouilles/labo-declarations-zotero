@@ -18,7 +18,7 @@
     fr: {
       presentation: 'Présentation', titles: 'Titres et fonctions', degrees: 'Principaux diplômes', publications: 'Productions principales en recherche', theses: 'Direction de thèses', teaching: 'Investissement pédagogique et diffusion de la connaissance',
       journalArticle: 'Articles', book: 'Ouvrages', edited: 'Directions d’ouvrages', bookSection: 'Chapitres d’ouvrages', conferencePaper: 'Communications',
-      done: 'Thèses soutenues', open: 'Thèses en cours', with: 'Codirection avec ', and: ' et ', since: 'depuis ', dir: ['(dir.)', '(dir.)'], in: 'Dans : ', also: 'Également paru ', lang: { fr: 'en français', en: 'en anglais', es: 'en espagnol' }, page: 'p. ', pages: 'p. ', amp: ' et ', paper: 'Communication', phd: 'Thèse de doctorat', phdOpen: 'Thèse de doctorat en cours', inBook: 'Dans ', issue: 'n° ', colon: ' : ',
+      done: 'Thèses soutenues', open: 'Thèses en cours', with: 'Codirection avec ', and: ' et ', since: 'depuis ', dir: ['(dir.)', '(dir.)'], in: 'Dans : ', also: 'Également paru ', lang: { fr: 'en français', en: 'en anglais', es: 'en espagnol' }, page: 'p. ', pages: 'p. ', amp: ' et ', paper: 'Communication', phd: 'Thèse de doctorat', phdOpen: 'Thèse de doctorat en cours', inBook: 'Dans ', issue: 'n° ', colon: ' : ',
       months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
     },
     en: {
@@ -321,7 +321,7 @@
     if (ids.length) h += '<p class="cv-ids">' + ids.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join(' · ') + '</p>';
     content().forEach((s) => { h += `<h3>${esc(s.title)}</h3>` + (s.blocks.length ? blocksHtml(s.blocks) : `<p class="empty" lang="fr">${currentName() ? 'Aucune publication sélectionnée.' : 'Choisissez un chercheur pour charger ses publications.'}</p>`); });
     $('cv').innerHTML = h; $('cv').lang = state.lang;
-    const f = myForm(); $('name-hint').hidden = !f || !state.oneName; if (f) $('name-hint').textContent = `Nom utilisé : « ${f.label} »` + (f.others.length ? `. Autres écritures dans Zotero : ${f.others.map((x) => `« ${x} »`).join(', ')}.` : '.');
+    const f = myForm(); $('name-hint').hidden = !f || !state.oneName; if (f) $('name-hint').textContent = `Nom utilisé : « ${f.label} »` + (f.others.length ? `. Autres écritures dans Zotero : ${f.others.map((x) => `« ${x} »`).join(', ')}.` : '.');
   }
 
   const pick = (id, key, off, runs, extra) => `<li class="${off ? 'off' : ''}"><input type="checkbox" id="${id}" data-key="${esc(key)}" ${off ? '' : 'checked'}><label for="${id}" style="margin:0;font-weight:400">${runsHtml(runs)}</label>${extra || ''}</li>`;
@@ -330,8 +330,8 @@
     st.className = 'status' + (thesesState === 'ko' ? ' err' : '');
     if (!state.withTheses || !rec) st.textContent = '';
     else if (thesesState === 'loading') st.textContent = 'Chargement des thèses…';
-    else if (thesesState === 'ko') st.innerHTML = 'theses.fr ne répond pas pour le moment : le CV est affiché sans les thèses. <button type="button" class="btn-secondary" id="th-retry">Réessayer</button>';
-    else st.textContent = !THESES ? '' : l.length ? `${l.filter((x) => !ex.has(thKey(x.t))).length} thèse(s) sur ${l.length} retenue(s) dans le CV.` : ThesesCore.ppnOf(rec) ? 'Aucune thèse trouvée pour ce nom avec ces années.' : 'Aucune thèse trouvée : ce chercheur n’a pas d’IdRef dans la liste du laboratoire.';
+    else if (thesesState === 'ko') st.innerHTML = 'theses.fr ne répond pas pour le moment : le CV est affiché sans les thèses. <button type="button" class="btn-secondary" id="th-retry">Réessayer</button>';
+    else st.textContent = !THESES ? '' : l.length ? `${l.filter((x) => !ex.has(thKey(x.t))).length} thèse(s) sur ${l.length} retenue(s) dans le CV.` : ThesesCore.ppnOf(rec) ? 'Aucune thèse trouvée pour ce nom avec ces années.' : 'Aucune thèse trouvée : ce chercheur n’a pas d’IdRef dans la liste du laboratoire.';
     $('thSel').hidden = !l.length; $('thSel').innerHTML = l.map((x, i) => pick('t' + i, thKey(x.t), ex.has(thKey(x.t)), thesisLine(x))).join('');
   }
 
@@ -342,7 +342,7 @@
     if (!currentName()) { st.className = 'status'; st.textContent = 'Choisissez un chercheur.'; ul.hidden = true; return; }
     if (!ITEMS) { st.className = 'status'; st.textContent = 'Chargement des publications…'; ul.hidden = true; return; }
     const mine = lines(), ex = dropped(), off = (p) => p.keys.every((k) => ex.has(k)), short = (p) => esc(String(p.it.title || '').slice(0, 80));
-    const extra = (p) => (p.merged ? `<button type="button" data-split="${esc(p.it.key)}" aria-label="Séparer les traductions : ${short(p)}">Séparer</button>` : p.group ? `<button type="button" data-join="${esc(p.group.join(' '))}" aria-label="Regrouper les traductions : ${short(p)}">Regrouper</button>` : '');
+    const extra = (p) => (p.merged ? `<button type="button" data-split="${esc(p.it.key)}" aria-label="Séparer les traductions : ${short(p)}">Séparer</button>` : p.group ? `<button type="button" data-join="${esc(p.group.join(' '))}" aria-label="Regrouper les traductions : ${short(p)}">Regrouper</button>` : '');
     const on = mine.filter((p) => !off(p)).length;
     st.className = 'status ' + (mine.length ? 'ok' : '');
     st.textContent = mine.length ? `${on} publication(s) sur ${mine.length} retenue(s) dans le CV.` : 'Aucune publication trouvée pour ce nom avec ces filtres.';
@@ -427,7 +427,7 @@
   });
   $('txt-clear').addEventListener('click', () => {
     if (!filled(me())) { $('txt-status').className = 'status'; $('txt-status').textContent = 'Il n’y a rien à vider.'; return; }
-    if (!window.confirm(`Vider le contact et les textes${currentName() ? ' de ' + currentName() : ''}, en français et en anglais ? Enregistrez-les d’abord dans un fichier si vous voulez les garder.`)) return;
+    if (!window.confirm(`Vider le contact et les textes${currentName() ? ' de ' + currentName() : ''}, en français et en anglais ? Enregistrez-les d’abord dans un fichier si vous voulez les garder.`)) return;
     state.people[state.who] = blank(); save(); toForm(); renderCv(); $('txt-status').className = 'status ok'; $('txt-status').textContent = 'Textes vidés.';
   });
   $('txt-load').addEventListener('click', () => $('txt-file').click());

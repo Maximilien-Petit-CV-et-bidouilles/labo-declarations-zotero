@@ -524,8 +524,8 @@
     });
     $('hist').addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-restore]'); if (!b) return;
-      if (isDirty() && !confirm('Les modifications non enregistrées seront perdues. Continuer ?')) return;
-      if (!confirm('Restaurer cette version de la liste ?')) return;
+      if (isDirty() && !confirm('Les modifications non enregistrées seront perdues. Continuer ?')) return;
+      if (!confirm('Restaurer cette version de la liste ?')) return;
       persist({ action:'restore', key: b.dataset.restore }, 'Version restaurée.');
     });
     $('oldRun').addEventListener('click', findOld);
@@ -535,7 +535,7 @@
     $('edForm').addEventListener('input', () => { delete $('edWarns').dataset.ok; });
     $('edCancel').addEventListener('click', () => { delete $('edWarns').dataset.ok; closeEditor($('add')); });
     $('save').addEventListener('click', () => persist({ action:'save', list: DRAFT, note: $('note').value.trim() }, 'Liste enregistrée.').then(() => { $('note').value = ''; }));
-    $('discard').addEventListener('click', () => { if (confirm('Abandonner les modifications non enregistrées ?')) { DRAFT = clone(SAVED); render(); } });
+    $('discard').addEventListener('click', () => { if (confirm('Abandonner les modifications non enregistrées ?')) { DRAFT = clone(SAVED); render(); } });
     $('initBtn').addEventListener('click', () => persist({ action:'init' }, 'Liste initialisée.'));
     $('exportJson').addEventListener('click', exportJson);
     $('fSearch').addEventListener('input', render); $('fState').addEventListener('change', render);
@@ -549,7 +549,7 @@
       window.netlifyIdentity.on('logout', () => { showAuthUI(null); SAVED = DRAFT = []; $('oldRes').textContent = $('pasteRes').textContent = $('paste').value = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
-      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
     }
   </script>
   <script src="/assets/site.js" defer></script>

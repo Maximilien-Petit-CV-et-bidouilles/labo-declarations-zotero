@@ -12,7 +12,7 @@ const { parseTex } = require("./lib/tex");
 const { sameSite, limiter } = require("./lib/guard");
 const { publicFlags } = require("./lib/dlab");
 const { motsDuResume, motsCles } = require("./lib/themes");
-const tooMany = limiter(10 * 60 * 1000, 240);
+const tooMany = limiter(10 * 60 * 1000, 240), PANNE = "Les publications ne peuvent pas être lues pour le moment. Réessayez dans quelques instants.";
 
 exports.handler = async (event) => {
   if (!sameSite(event, event.httpMethod === "POST")) return json(403, { error: "origine_refusee" });
@@ -23,7 +23,7 @@ exports.handler = async (event) => {
     const libraryId = process.env.ZOTERO_LIBRARY_ID;
 
     if (!apiKey || !libraryType || !libraryId) {
-      return json(500, { error: "Missing Zotero env vars" });
+      console.error("public-suivi : variables Zotero absentes"); return json(500, { error: "unavailable", message: PANNE });
     }
 
     const qs = event.queryStringParameters || {};
@@ -64,7 +64,7 @@ exports.handler = async (event) => {
       fetchedAt: new Date().toISOString()
     }, qs.fields === "collab" ? 30 : qs.copie === "1" ? 3600 : 0);
   } catch (err) {
-    return json(500, { error: String(err && err.message ? err.message : err) });
+    console.error("public-suivi :", err && err.message ? err.message : err); return json(500, { error: "unavailable", message: PANNE });      // jamais le message de Zotero : cette adresse est publique
   }
 };
 

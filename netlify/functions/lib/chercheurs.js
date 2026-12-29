@@ -42,39 +42,39 @@ const FIELD_RULES = {
     const t = clean(v, 100);
     if (!t) return { ok: true, value: "" };
     const m = t.match(/^(?:https?:\/\/(?:www\.)?idref\.fr\/)?(\d{8}[\dX])\/?$/i);
-    return m ? { ok: true, value: "https://www.idref.fr/" + m[1].toUpperCase() } : { ok: false, message: "IdRef : 9 chiffres, ou l'adresse https://www.idref.fr/…" };
+    return m ? { ok: true, value: "https://www.idref.fr/" + m[1].toUpperCase() } : { ok: false, message: "IdRef : 9 chiffres, ou l'adresse https://www.idref.fr/…" };
   },
   orcid(v) {
     const t = clean(v, 100);
     if (!t) return { ok: true, value: "" };
     const m = t.match(/^(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])\/?$/i);
-    if (!m) return { ok: false, message: "ORCID : format 0000-0000-0000-000X, ou l'adresse https://orcid.org/…" };
+    if (!m) return { ok: false, message: "ORCID : format 0000-0000-0000-000X, ou l'adresse https://orcid.org/…" };
     const id = m[1].toUpperCase();
-    if (!orcidChecksumOk(id)) return { ok: false, message: "ORCID : la clé de contrôle est incorrecte (faute de frappe ?)." };
+    if (!orcidChecksumOk(id)) return { ok: false, message: "ORCID : la clé de contrôle est incorrecte (faute de frappe ?)." };
     return { ok: true, value: "https://orcid.org/" + id };
   },
   idhal(v) {
     const t = clean(v, 100);
     if (!t) return { ok: true, value: "" };
     const m = t.match(/^(?:https?:\/\/(?:cv\.)?hal\.science\/)?([a-z0-9][a-z0-9-]{1,60})\/?$/i);
-    return m ? { ok: true, value: m[1].toLowerCase() } : { ok: false, message: "IdHAL : lettres, chiffres et tirets (ex. prenom-nom), ou l'adresse https://cv.hal.science/…" };
+    return m ? { ok: true, value: m[1].toLowerCase() } : { ok: false, message: "IdHAL : lettres, chiffres et tirets (ex. prenom-nom), ou l'adresse https://cv.hal.science/…" };
   },
   hal(v) {
     const r = httpsUrl(v);
-    if (!r.ok) return { ok: false, message: "HAL : adresse https invalide." };
-    if (r.value && !/^(?:cv\.)?hal\.science$|^halshs\.archives-ouvertes\.fr$|^hal\.archives-ouvertes\.fr$/.test(r.host)) return { ok: false, message: "HAL : l'adresse doit être sur hal.science." };
+    if (!r.ok) return { ok: false, message: "HAL : adresse https invalide." };
+    if (r.value && !/^(?:cv\.)?hal\.science$|^halshs\.archives-ouvertes\.fr$|^hal\.archives-ouvertes\.fr$/.test(r.host)) return { ok: false, message: "HAL : l'adresse doit être sur hal.science." };
     return { ok: true, value: r.value };
   },
   scholar(v) {
     const r = httpsUrl(v);
-    if (!r.ok) return { ok: false, message: "Google Scholar : adresse https invalide." };
-    if (r.value && !/^scholar\.google\.[a-z.]{2,6}$/.test(r.host)) return { ok: false, message: "Google Scholar : l'adresse doit être sur scholar.google.…" };
+    if (!r.ok) return { ok: false, message: "Google Scholar : adresse https invalide." };
+    if (r.value && !/^scholar\.google\.[a-z.]{2,6}$/.test(r.host)) return { ok: false, message: "Google Scholar : l'adresse doit être sur scholar.google.…" };
     return { ok: true, value: r.value };
   },
   cairn(v) {
     const r = httpsUrl(v);
-    if (!r.ok) return { ok: false, message: "Cairn : adresse https invalide." };
-    if (r.value && !/(^|\.)cairn(-int)?\.info$/.test(r.host)) return { ok: false, message: "Cairn : l'adresse doit être sur cairn.info." };
+    if (!r.ok) return { ok: false, message: "Cairn : adresse https invalide." };
+    if (r.value && !/(^|\.)cairn(-int)?\.info$/.test(r.host)) return { ok: false, message: "Cairn : l'adresse doit être sur cairn.info." };
     return { ok: true, value: r.value };
   },
 };
@@ -87,7 +87,7 @@ function normalizeEntry(e, now) {
   const errors = [];
   const src = e && typeof e === "object" ? e : {};
   const nom = clean(src.nom, 100);
-  if (!nom || !hasTwoWords(nom)) errors.push("Nom : indiquez le prénom et le nom.");
+  if (!nom || !hasTwoWords(nom)) errors.push("Nom : indiquez le prénom et le nom.");
   const entry = { nom };
   for (const f of FIELDS) {
     const r = FIELD_RULES[f](src[f]);
@@ -96,7 +96,7 @@ function normalizeEntry(e, now) {
   entry.actif = src.actif !== false && src.actif !== "false" && src.actif !== 0;
   const depart = clean(src.depart, 4);
   const year = (now ? new Date(now) : new Date()).getFullYear();
-  if (depart && !(/^\d{4}$/.test(depart) && +depart >= 1990 && +depart <= year + 1)) errors.push("Année de départ : quatre chiffres (ex. 2024).");
+  if (depart && !(/^\d{4}$/.test(depart) && +depart >= 1990 && +depart <= year + 1)) errors.push("Année de départ : quatre chiffres (ex. 2024).");
   else entry.depart = depart;
   if (entry.actif) entry.depart = "";
   // année d'arrivée : information réservée à l'administration (jamais dans /chercheurs.js ni dans le dépôt) ; clé absente si inconnue
@@ -108,7 +108,7 @@ function normalizeEntry(e, now) {
   for (const v of raw.slice(0, 20)) {
     const t = clean(v, 100);
     if (!t) continue;
-    if (!hasTwoWords(t)) { errors.push("Variante de nom « " + t + " » : indiquez le prénom et le nom."); continue; }
+    if (!hasTwoWords(t)) { errors.push("Variante de nom « " + t + " » : indiquez le prénom et le nom."); continue; }
     if (norm(t) !== norm(nom) && !vs.some((x) => norm(x) === norm(t))) vs.push(t);
   }
   if (vs.length > MAX_VARIANTS) errors.push("Au plus " + MAX_VARIANTS + " variantes de nom par personne.");
@@ -128,7 +128,7 @@ function validateList(input, now) {
     for (const n of [r.entry.nom].concat(r.entry.variantes)) {
       const k = norm(n);
       const pos = list.length;                      // position de cette fiche dans la liste des fiches valides
-      if (seen.has(k) && seen.get(k) !== pos) errors.push("Le nom « " + n + " » est déjà utilisé par " + list[seen.get(k)].nom + ".");
+      if (seen.has(k) && seen.get(k) !== pos) errors.push("Le nom « " + n + " » est déjà utilisé par " + list[seen.get(k)].nom + ".");
       else seen.set(k, pos);
     }
     list.push(r.entry);
@@ -153,10 +153,10 @@ function summarize(before, after) {
   }
   for (const [k, c] of b) if (!a.has(k)) removed.push(c.nom);
   const bits = [];
-  if (added.length) bits.push("ajouté : " + added.join(", "));
-  if (removed.length) bits.push("retiré : " + removed.join(", "));
-  if (archived.length) bits.push("archivé : " + archived.join(", "));
-  if (reactivated.length) bits.push("réactivé : " + reactivated.join(", "));
+  if (added.length) bits.push("ajouté : " + added.join(", "));
+  if (removed.length) bits.push("retiré : " + removed.join(", "));
+  if (archived.length) bits.push("archivé : " + archived.join(", "));
+  if (reactivated.length) bits.push("réactivé : " + reactivated.join(", "));
   if (changed) bits.push(changed + " fiche(s) modifiée(s)");
   return (bits.join(" ; ") || "aucun changement").slice(0, 300);
 }

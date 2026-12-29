@@ -197,7 +197,7 @@
     const sure = /\b10\.\d{4,9}\/|\bhal(?:shs)?-\d{5}/i.test(line);      // un DOI ou un identifiant HAL : c'est une publication, même avec « Prénom Nom » (citation copiée depuis HAL)
     const good = (h, need) => h.authors.length && onlyAuthors(h) && (!h.weak || need || hint || sure || (known && h.authors.some((a) => known(P.norm(a.lastName)))));
     const make = (h, year, rest) => {
-      if (OTHER.test(rest)) return no('Thèse, HDR, rapport ou document de travail : type non géré');
+      if (OTHER.test(rest)) return no('Thèse, HDR, rapport ou document de travail : type non géré');
       const b = withHint(body(rest.trim(), year), rest.trim(), year, hint); if (!b.title || b.title.length < 4) return no('Titre introuvable');
       const doi = ((line.match(/10\.\d{4,9}\/[^\s"<>⟨⟩]+/) || [''])[0]).replace(/[.,;)\]]+$/, '');
       const it = Object.assign({ pubType: 'journalArticle', title: '', authors: h.authors, date: year, language: '', abstract: '', tags: [], doi, halId: P.parseHalId(line), publisher: '', place: '', pages: '', isbn: '', issn: '',

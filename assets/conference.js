@@ -216,8 +216,8 @@
     if (e.impossible) t = 'Trajet de ' + e.km.toLocaleString('fr-FR') + '\u202fkm : ' + ({ train: 'le train', voiture: 'la voiture', commun: 'le bus ou l’autocar' }[e.mode] || 'ce mode') + ' n’est pas envisageable pour cette destination. Choisissez l’avion, ou « Je ne sais pas encore ».';
     else if (e.mode === 'aucun') t = 'Participation à distance : aucune émission de déplacement.';
     else {
-      const trip = 'Trajet Guyancourt → ' + (e.approx ? e.place.replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : val('city')) + ' : environ ' + e.km.toLocaleString('fr-FR') + '\u202fkm à vol d’oiseau. ';
-      if (e.range) t = trip + 'Estimation aller-retour pour ' + who + ' : entre ' + F(e.kg) + ' (' + modeLabel(e.minMode) + ') et ' + F(e.kgMax) + ' (' + modeLabel(e.maxMode) + '). Choisissez le mode de transport pour affiner.';
+      const trip = 'Trajet Guyancourt → ' + (e.approx ? e.place.replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : val('city')) + ' : environ ' + e.km.toLocaleString('fr-FR') + '\u202fkm à vol d’oiseau. ';
+      if (e.range) t = trip + 'Estimation aller-retour pour ' + who + ' : entre ' + F(e.kg) + ' (' + modeLabel(e.minMode) + ') et ' + F(e.kgMax) + ' (' + modeLabel(e.maxMode) + '). Choisissez le mode de transport pour affiner.';
       else t = trip + 'Estimation aller-retour pour ' + who + ' (' + modeLabel(e.mode === 'inconnu' ? e.suggested : e.mode) + ') : ' + F(e.kg) + '.';
       if (e.approx) t += ' Ville non trouvée : position approchée (capitale du pays).';
     }
@@ -275,6 +275,9 @@
     return m ? m[1].toLowerCase() : '';
   }
 
+  // champ de la page qui correspond à un champ de la notice
+  const fieldOf = (f) => ({ proceedingsTitle: 'conferenceName', place: 'city', date: 'startDate', language: 'languageOther' }[f] || f);
+
   function validate() {
     const errors = [];
     REQUIRED.forEach(([n, msg]) => { if (!val(n)) errors.push({ name: n, msg }); });
@@ -283,7 +286,9 @@
     if (!getAuthors().some((a) => a.lastName)) errors.push({ name: 'authors', msg: 'Renseignez au moins un auteur avec son nom.' });
     // jamais de coupure silencieuse : on prévient avant l'envoi (mêmes limites que le serveur)
     const n = (x) => x.toLocaleString('fr-FR');
-    if (val('title').length > 500) errors.push({ name: 'title', msg: `Titre trop long : ${n(val('title').length)} caractères, 500 au plus.` });
+    const p = buildPayload(), badTags = Limites.tagsError(p.tags);
+    Limites.tooLong(p).forEach((x) => { const name = fieldOf(x.field); if (!errors.some((e) => e.name === name)) errors.push({ name, msg: x.msg }); });
+    if (badTags) errors.push({ name: 'keywords', msg: badTags });
     if (val('abstract').length > 10000) errors.push({ name: 'abstract', msg: `Résumé trop long : ${n(val('abstract').length)} caractères, ${n(10000)} au plus.` });
     if (getAuthors().length > 200) errors.push({ name: 'authors', msg: `Trop d’auteurs : ${getAuthors().length}, 200 au plus.` });
     if (val('extra').length > 3000) errors.push({ name: 'extra', msg: `Notes trop longues : ${n(val('extra').length)} caractères, ${n(3000)} au plus.` });
@@ -370,7 +375,7 @@
 
   // ───────────── envoi ─────────────
   const axesOf = () => ['PICMAP', 'MOPTIS', 'OCSO'].filter((a) => form.elements['axis' + a] && form.elements['axis' + a].checked);
-  const keywordsOf = () => [...new Set(val('keywords').split(/[;,\n]/).map((k) => k.trim()).filter(Boolean))].slice(0, 30);
+  const keywordsOf = () => [...new Set(val('keywords').split(/[;,\n]/).map((k) => k.trim()).filter(Boolean))];
 
   // Extra : notes, HAL, Declarant, bloc [DLAB], puis lignes tex.x-… (noms X2HAL / Better BibTeX)
   function buildExtra(c) {

@@ -19,7 +19,7 @@ exports.handler = async (event, context) => {
     // lecture réservée aux comptes connectés (Netlify Identity) : le champ Extra contient les déclarants
     const auth = await requireUser(event, context);
     if (auth.error) return auth.error;
-    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
+    if (tooMany(event)) return json(429, { error: "rate_limited", message: "Trop de requêtes : réessayez dans une minute." });
 
     const apiKey = process.env.ZOTERO_API_KEY;
     const libraryType = process.env.ZOTERO_LIBRARY_TYPE; // 'users' ou 'groups'
@@ -42,7 +42,7 @@ exports.handler = async (event, context) => {
   } catch (err) {
     console.error("admin-items :", err && err.message ? err.message : err);
     if (err && err.slow) return json(503, { error: "too_slow", message: TOO_SLOW });
-    return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
+    return json(502, { error: "upstream", message: "Zotero ne répond pas pour le moment : réessayez dans quelques instants." });
   }
 };
 

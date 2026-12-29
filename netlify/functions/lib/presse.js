@@ -17,7 +17,7 @@ function validate(src) {
   for (const t of o.themes.map(clean)) if (t && !themes.some((x) => x.toLowerCase() === t.toLowerCase())) themes.push(t);
   if (themes.length > MAX_THEMES) return { ok: false, message: "Au plus " + MAX_THEMES + " thèmes par personne." };
   const long = themes.find((t) => t.length > MAX_LEN);
-  if (long) return { ok: false, message: "Thème trop long (" + MAX_LEN + " caractères au plus) : « " + long.slice(0, 40) + "… »" };
+  if (long) return { ok: false, message: "Thème trop long (" + MAX_LEN + " caractères au plus) : « " + long.slice(0, 40) + "… »" };
   if (o.refus.some((f) => !Object.prototype.hasOwnProperty.call(FORMATS, f))) return { ok: false, message: "Format inconnu." };
   return { ok: true, fiche: { themes, refus: Object.keys(FORMATS).filter((f) => o.refus.includes(f)), masque: o.masque } };
 }
@@ -32,7 +32,7 @@ async function readAll(event) {
   const out = {};
   got.forEach((v, i) => {
     const r = validate(v);
-    if (!r.ok) throw new Error("fiche illisible : " + slugs[i]);
+    if (!r.ok) throw new Error("fiche illisible : " + slugs[i]);
     out[slugs[i]] = Object.assign(r.fiche, { at: String(v.at || ""), by: String(v.by || "") });
   });
   return out;
@@ -41,7 +41,7 @@ async function readAll(event) {
 function summary(before, after) {
   const bits = [];
   if (before.themes.join("\n") !== after.themes.join("\n")) bits.push("thèmes modifiés (" + after.themes.length + ")");
-  if (before.refus.join() !== after.refus.join()) bits.push(after.refus.length ? "refuse : " + after.refus.map((f) => FORMATS[f]).join(", ") : "accepte tous les formats");
+  if (before.refus.join() !== after.refus.join()) bits.push(after.refus.length ? "refuse : " + after.refus.map((f) => FORMATS[f]).join(", ") : "accepte tous les formats");
   if (!!before.masque !== after.masque) bits.push(after.masque ? "retiré de la page" : "affiché sur la page");
   return bits.join(" ; ") || "aucun changement";
 }

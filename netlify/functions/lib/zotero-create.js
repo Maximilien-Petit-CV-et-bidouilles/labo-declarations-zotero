@@ -21,8 +21,12 @@ async function createItems(z, seeds, items, timeout) {
     if (done(i)) return { ok: true, key: o.key };
     if (there.has(o.key)) return { ok: true, key: o.key, existing: true, data: there.get(o.key) };
     const bad = has("failed", i);
-    if (bad && !(unread && bad.code === 412)) return { ok: false, error: "Refusée par Zotero : " + String(bad.message || "motif inconnu").slice(0, 200) };
-    return { ok: false, error: "Réponse de Zotero incomplète pour cette notice : réessayez, elle ne sera pas créée deux fois." };
+    if (bad && !(unread && bad.code === 412)) {
+      // detail : message brut de Zotero, pour la page de l'administrateur seulement ; jamais renvoyé par une fonction publique
+      const detail = String(bad.message || "").slice(0, 200); console.error("création refusée :", bad.code, detail);
+      return { ok: false, error: "Refusée par Zotero. Vérifiez les champs de cette notice, puis réessayez.", detail };
+    }
+    return { ok: false, error: "Réponse de Zotero incomplète pour cette notice : réessayez, elle ne sera pas créée deux fois." };
   });
 }
 

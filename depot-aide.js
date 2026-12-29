@@ -82,7 +82,8 @@
       const r = await fetch("/.netlify/functions/sherpa-check?issn=" + encodeURIComponent(it.issn || "") + "&title=" + encodeURIComponent(it.publicationTitle || ""));
       res = r.status === 503 ? { error: "no_key" } : r.ok ? await r.json() : { error: "unavailable" };
     } catch (e) { res = { error: "unavailable" }; }
-    cache.set(id, res); return res;
+    if (!res.error || res.error === "no_key") cache.set(id, res);      // panne passagère : nouvelle demande à la prochaine ouverture
+    return res;
   }
 
   const sel = (id, v) => `<select data-q="${id}">${[["?", "Je ne sais pas"], ["yes", "Oui"], ["no", "Non"]].map(([k, l]) => `<option value="${k}"${k === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
