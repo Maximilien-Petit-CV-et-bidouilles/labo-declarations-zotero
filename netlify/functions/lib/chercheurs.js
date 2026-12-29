@@ -99,6 +99,10 @@ function normalizeEntry(e, now) {
   if (depart && !(/^\d{4}$/.test(depart) && +depart >= 1990 && +depart <= year + 1)) errors.push("Année de départ : quatre chiffres (ex. 2024).");
   else entry.depart = depart;
   if (entry.actif) entry.depart = "";
+  // année d'arrivée : information réservée à l'administration (jamais dans /chercheurs.js ni dans le dépôt) ; clé absente si inconnue
+  const arrivee = clean(src.arrivee, 10);
+  if (arrivee && !(/^\d{4}$/.test(arrivee) && +arrivee >= 1960 && +arrivee <= year + 1)) errors.push("Année d’arrivée : quatre chiffres (ex. 2019).");
+  else if (arrivee) entry.arrivee = arrivee;
   const raw = Array.isArray(src.variantes) ? src.variantes : [];
   const vs = [];
   for (const v of raw.slice(0, 20)) {

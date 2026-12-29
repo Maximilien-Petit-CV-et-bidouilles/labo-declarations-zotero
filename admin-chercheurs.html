@@ -213,6 +213,7 @@
             <div class="field"><label for="f_scholar">Google Scholar</label><input id="f_scholar" type="text" autocomplete="off" aria-describedby="h_scholar"><div class="hint" id="h_scholar">Lien scholar.google.* uniquement.</div></div>
             <div class="field"><label for="f_cairn">Cairn</label><input id="f_cairn" type="text" autocomplete="off" aria-describedby="h_cairn"><div class="hint" id="h_cairn">Lien cairn.info ou cairn-int.info (https).</div></div>
             <div class="field"><label class="check"><input id="f_actif" type="checkbox"> Membre actif du laboratoire</label><div class="hint">Décochez pour archiver : le membre reste reconnu mais n’apparaît plus dans les menus de saisie.</div></div>
+            <div class="field"><label for="f_arrivee">Année d’arrivée au laboratoire</label><input id="f_arrivee" type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="h_arrivee"><div class="hint" id="h_arrivee">Visible des seuls administrateurs. Laisser vide si inconnue.</div></div>
             <div class="field"><label for="f_depart">Année de départ (si archivé)</label><input id="f_depart" type="text" inputmode="numeric" autocomplete="off" maxlength="4"></div>
           </div>
           <div class="btnrow">
@@ -221,6 +222,13 @@
           </div>
         </form>
       </section>
+
+      <details class="panel" style="margin-bottom:16px">
+        <summary>Coller les années d’arrivée</summary>
+        <div class="field" style="margin-top:10px"><label for="paste">Une personne par ligne : nom ; année</label><textarea id="paste" rows="6" style="width:100%; font:inherit; padding:9px 12px" aria-describedby="h_paste"></textarea><div class="hint" id="h_paste">Par exemple « Marie Dupont ; 2019 ». Deux colonnes copiées d’un tableur conviennent aussi. Rien n’est enregistré avant le bouton « Enregistrer ».</div></div>
+        <div class="btnrow"><button type="button" class="ghost" id="pasteOk">Remplir les fiches</button></div>
+        <div id="pasteRes" role="status" aria-live="polite" style="margin-top:8px"></div>
+      </details>
 
       <div class="controls-block">
         <div id="banner" class="banner" hidden></div>
@@ -245,6 +253,7 @@
             <thead><tr>
               <th scope="col">Nom</th>
               <th scope="col">Identifiants renseignés</th>
+              <th scope="col" style="width:90px">Arrivée</th>
               <th scope="col" style="width:150px">Statut</th>
               <th scope="col" style="width:230px">Actions</th>
             </tr></thead>
@@ -252,6 +261,13 @@
           </table>
         </div>
       </div>
+
+      <section class="panel" style="margin-top:16px" aria-labelledby="oldT">
+        <h2 id="oldT" style="font-size:1.1rem; font-family:'Playfair Display',Georgia,serif; font-weight:400">Notices Zotero hors de la période au laboratoire</h2>
+        <p class="hint">Publications dont aucun auteur du laboratoire n’était encore arrivé (ou n’était encore là), et celles de l’année d’arrivée. C’est un indice à vérifier : rien n’est modifié dans Zotero.</p>
+        <div class="btnrow"><button type="button" class="ghost" id="oldRun">Chercher dans Zotero</button></div>
+        <div id="oldRes" role="status" aria-live="polite" style="margin-top:8px"></div>
+      </section>
 
       <section class="controls-block hist" style="margin-top:16px" aria-labelledby="histT">
         <h2 id="histT">Historique des versions</h2>
@@ -275,6 +291,7 @@
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script src="/assets/collab-core.js"></script>
+  <script src="/assets/arrivee-core.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
@@ -303,13 +320,13 @@
       }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
       e.status = status; e.data = data; return e;
     }
-    async function api(body){
+    async function api(body, url){
       const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
       if (!user) throw failure(401);
       const token = await user.jwt();
       const opts = { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' };
       if (body) { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-      let r; try { r = await fetch(API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
+      let r; try { r = await fetch(url || API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw failure(r.status, data);
       return data;
@@ -323,7 +340,7 @@
     const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('fr-FR', { timeZone:'Europe/Paris', dateStyle:'short', timeStyle:'short' }); };
     const clone = (x) => JSON.parse(JSON.stringify(x));
     const sig = (e) => JSON.stringify(e);
-    const emptyEntry = () => ({ nom:'', idref:'', orcid:'', idhal:'', hal:'', scholar:'', cairn:'', actif:true, depart:'', variantes:[] });
+    const emptyEntry = () => ({ nom:'', idref:'', orcid:'', idhal:'', hal:'', scholar:'', cairn:'', actif:true, depart:'', variantes:[] });      // « arrivee » n’existe que si elle est connue
     const isDirty = () => sig(SAVED) !== sig(DRAFT);
 
     function setData(d){
@@ -348,13 +365,14 @@
         return `<tr class="${dirty ? 'dirty' : ''}">
           <td class="td-title" data-label="Nom"><div class="title">${escapeHtml(c.nom)}</div>${(c.variantes || []).length ? `<div class="mini">Aussi : ${escapeHtml(c.variantes.join(' ; '))}</div>` : ''}${dirty ? '<div class="mini">Modifié, non enregistré</div>' : ''}</td>
           <td data-label="Identifiants"><div class="ids">${chips || '<span class="mini">aucun</span>'}</div></td>
+          <td data-label="Arrivée">${c.arrivee ? escapeHtml(c.arrivee) : '<span class="mini">inconnue</span>'}</td>
           <td data-label="Statut"><span class="tag ${off ? 'off' : 'ok'}">${off ? 'Archivé' + (c.depart ? ' (' + escapeHtml(c.depart) + ')' : '') : 'Actif'}</span></td>
           <td data-label="Actions"><div class="actions">
             <button type="button" class="ghost rowbtn" data-edit="${i}" aria-label="Modifier ${escapeHtml(c.nom)}">Modifier</button>
             ${off || !SAVED.some(x => x.nom === c.nom && x.actif !== false) ? '' : `<button type="button" class="ghost rowbtn" data-link="${i}" aria-label="Copier le lien de ${escapeHtml(c.nom)}">Copier le lien</button>`}
             <button type="button" class="ghost rowbtn" data-toggle="${i}" aria-label="${off ? 'Réactiver' : 'Archiver'} ${escapeHtml(c.nom)}">${off ? 'Réactiver' : 'Archiver'}</button>
           </div></td></tr>`;
-      }).join('') : '<tr><td colspan="4" class="muted">Aucun chercheur pour ces critères.</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">Aucun chercheur pour ces critères.</td></tr>';
       const act = DRAFT.filter(c => c.actif !== false).length;
       $('info').textContent = DRAFT.length + ' chercheur(s) : ' + act + ' actif(s), ' + (DRAFT.length - act) + ' archivé(s).';
       const b = $('banner');
@@ -380,7 +398,7 @@
     }
 
     /* ── éditeur ─────────────────────────────────────────────── */
-    const FIELDS = ['nom','idref','orcid','idhal','hal','scholar','cairn','depart'];
+    const FIELDS = ['nom','idref','orcid','idhal','hal','scholar','cairn','arrivee','depart'];
     function openEditor(i){
       EDIT = i; const c = i >= 0 ? DRAFT[i] : emptyEntry();
       $('edTitle').textContent = i >= 0 ? 'Modifier ' + c.nom : 'Ajouter un chercheur';
@@ -440,11 +458,48 @@
     async function reload(keepMsg){
       try { const d = await api(); setData(d); if (!keepMsg) setMsg(''); } catch (e) { problem(e); }
     }
+    // sans les années d’arrivée : ce fichier sert à mettre à jour les listes du dépôt, qui est public
     function exportJson(){
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(DRAFT, null, 2) + '\n'], { type:'application/json' }));
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(DRAFT.map(({ arrivee, ...c }) => c), null, 2) + '\n'], { type:'application/json' }));
       a.download = 'chercheurs-' + new Date().toISOString().slice(0, 10) + '.json';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+
+    async function fillArrivals(){
+      if (BUSY) return;
+      const r = Arrivee.parse($('paste').value, DRAFT), test = clone(DRAFT), out = $('pasteRes');
+      r.found.forEach(x => { test[x.index].arrivee = x.year; });
+      const left = r.rejected.length ? '<div class="warns">Lignes non reprises (nom non reconnu, année absente ou ambiguë) :<br>' + r.rejected.map(escapeHtml).join('<br>') + '</div>' : '';
+      if (!r.found.length) { out.innerHTML = left || 'Aucune ligne à reprendre.'; return; }
+      BUSY = true; $('pasteOk').disabled = true; render();
+      try {
+        DRAFT = (await api({ action:'check', base: BASE, list: test })).list;
+        out.innerHTML = '<p>' + r.found.length + ' fiche(s) remplie(s). Vérifiez la colonne « Arrivée », puis cliquez sur « Enregistrer ».</p>' + left;
+      } catch (e) {
+        if (e.status === 422 && e.data && e.data.errors) out.innerHTML = '<div class="errs">' + e.data.errors.map(escapeHtml).join('<br>') + '</div>'; else problem(e);
+      } finally { BUSY = false; $('pasteOk').disabled = false; render(); }
+    }
+
+    // notices existantes, d'après la liste affichée (lecture seule)
+    async function findOld(){
+      const out = $('oldRes'), btn = $('oldRun');
+      if (!DRAFT.some(c => c.arrivee || c.depart)) { out.textContent = 'Renseignez d’abord des années d’arrivée.'; return; }
+      btn.disabled = true; out.textContent = 'Lecture de la bibliothèque Zotero…';
+      try {
+        const z = await api(undefined, '/.netlify/functions/admin-items');
+        const members = Arrivee.finder(CollabCore, DRAFT);
+        const rows = (z.items || []).map(it => {
+          const who = members(CollabCore.authorsOf(it)), year = CollabCore.yearOf(it);
+          return { it, who, year, s: Arrivee.status(year, who) };
+        }).filter(r => r.s).sort((a, b) => (a.s === 'annee') - (b.s === 'annee') || a.who[0].nom.localeCompare(b.who[0].nom, 'fr') || b.year - a.year);
+        const n = rows.filter(r => r.s !== 'annee').length;
+        const when = (c) => c.nom + (c.arrivee ? ', arrivée ' + c.arrivee : '') + (c.depart ? ', départ ' + c.depart : '');
+        out.innerHTML = '<p><strong>' + n + '</strong> notice(s) hors période, <strong>' + (rows.length - n) + '</strong> de l’année d’arrivée.'
+          + (z.complete === false ? ' La lecture de Zotero est incomplète : relancez.' : '') + '</p>'
+          + '<ul style="padding-left:18px">' + rows.map(r => `<li style="margin-bottom:8px">${/^https:\/\//.test(r.it.zoteroUrl || '') ? `<a href="${escapeHtml(r.it.zoteroUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.it.title || 'Sans titre')}<span class="sr"> (nouvel onglet)</span></a>` : escapeHtml(r.it.title || 'Sans titre')} (${escapeHtml(r.year)}) <span class="tag warn">${Arrivee.LABELS[r.s]}</span><div class="mini">${escapeHtml(r.who.map(when).join(' ; '))}</div></li>`).join('') + '</ul>';
+      } catch (e) { out.textContent = ''; problem(e); }
+      finally { btn.disabled = false; }
     }
 
     // lien personnel : la fiche du chercheur, d'où il déclare avec son nom déjà choisi
@@ -473,6 +528,8 @@
       if (!confirm('Restaurer cette version de la liste ?')) return;
       persist({ action:'restore', key: b.dataset.restore }, 'Version restaurée.');
     });
+    $('oldRun').addEventListener('click', findOld);
+    $('pasteOk').addEventListener('click', fillArrivals);
     $('add').addEventListener('click', () => openEditor(-1));
     $('edForm').addEventListener('submit', validateEditor);
     $('edForm').addEventListener('input', () => { delete $('edWarns').dataset.ok; });
@@ -489,7 +546,7 @@
     if (window.netlifyIdentity){
       window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
       window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); reload(); });
-      window.netlifyIdentity.on('logout', () => { showAuthUI(null); SAVED = DRAFT = []; setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.on('logout', () => { showAuthUI(null); SAVED = DRAFT = []; $('oldRes').textContent = $('pasteRes').textContent = $('paste').value = ''; setMsg('Vous êtes déconnecté.', 'info'); });
       window.netlifyIdentity.init();
     } else {
       setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');

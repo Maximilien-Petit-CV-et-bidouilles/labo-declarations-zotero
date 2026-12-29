@@ -124,7 +124,7 @@
     a.btnlink:hover { background: #6d1421; color: #fff; }
     .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .stats5 { grid-template-columns: repeat(4, 1fr); }
-    .controls2 { display: grid; grid-template-columns: repeat(5, minmax(140px,1fr)) auto; gap: 10px; padding: 16px 18px; align-items: end; }
+    .controls2 { display: grid; grid-template-columns: repeat(6, minmax(130px,1fr)) auto; gap: 10px; padding: 16px 18px; align-items: end; }
     @media (max-width: 1100px) { .controls2 { grid-template-columns: 1fr 1fr 1fr; } }
     @media (max-width: 740px)  { .controls2 { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 480px)  { .controls2 { grid-template-columns: 1fr; } }
@@ -223,6 +223,12 @@
               </select></div>
             <div class="field"><label for="fYear">Année</label>
               <select id="fYear" style="width:100%"><option value="all">Toutes années</option></select></div>
+            <div class="field"><label for="fArr">Arrivée au labo</label>
+              <select id="fArr" style="width:100%">
+                <option value="all">Tout afficher</option>
+                <option value="hide">Masquer hors période</option>
+                <option value="flag">Signalées seulement</option>
+              </select></div>
             <div class="field"><label for="q">Rechercher</label>
               <input id="q" type="search" placeholder="Titre, auteur, revue, DOI…" style="width:100%"></div>
             <button type="button" class="ghost" id="reset">Réinitialiser</button>
@@ -269,6 +275,8 @@
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script src="/chercheurs.js"></script>
   <script src="/assets/periode-core.js"></script>
+  <script src="/assets/collab-core.js"></script>
+  <script src="/assets/arrivee-core.js"></script>
   <script src="/assets/hal-todo-core.js"></script>
   <script src="/assets/idref-core.js"></script>
   <script>
@@ -371,9 +379,11 @@
       const missing = only === 'all' ? people.filter(r => !on.some(k => HAS[k](r))).map(r => r.nom) : [];
       try {
         $('progress').textContent = 'Lecture de la bibliothèque Zotero…';
-        const [z, ign] = await Promise.all([
+        const [z, ign, lab] = await Promise.all([
           api('/.netlify/functions/admin-items'),
-          api('/.netlify/functions/admin-hal-ignored').then(d => { IGNORED_OK = true; return d.ignored || {}; }).catch(e => { if (e.status === 401 || e.status === 403) throw e; IGNORED_OK = false; return {}; })
+          api('/.netlify/functions/admin-hal-ignored').then(d => { IGNORED_OK = true; return d.ignored || {}; }).catch(e => { if (e.status === 401 || e.status === 403) throw e; IGNORED_OK = false; return {}; }),
+          // liste avec les années d'arrivée, réservée aux administrateurs : sans elle, l'analyse continue sans repères
+          api('/.netlify/functions/admin-chercheurs').then(d => d.list || []).catch(e => { if (e.status === 401 || e.status === 403) throw e; console.error(e); return null; })
         ]);
         IGNORED = ign;
         const index = HalTodo.create(Array.isArray(z.items) ? z.items : []);
@@ -414,6 +424,8 @@
           } catch (e) { if (e.status === 401 || e.status === 403) throw e; console.error(e); lost += part.length; }
         }
         DOCS = HalTodo.merge([...got.hal, ...got.oa, ...got.ir]).filter(d => !to || d.year <= to).map(doc => Object.assign(doc, { match: index.classify(doc) }));
+        const members = lab && Arrivee.finder(CollabCore, lab);
+        if (members) DOCS.forEach(d => { d.arr = Arrivee.status(d.year, members(d.authors, d.who)); });
         // croisement avec HAL (par DOI uniquement) : ce qui est déjà déposé se pré-remplit depuis HAL
         let halCross = true;
         const need = DOCS.filter(d => d.doi && !d.hal && d.match.status !== 'known');
@@ -435,13 +447,14 @@
         if (aside) bits.push(`${aside} référence(s) d’IdRef laissée(s) de côté : thèses, articles grand public, catalogues étrangers.`);
         if (!halCross) bits.push('Le croisement avec HAL a échoué : « déjà dans HAL » n’est pas indiqué.');
         if (oa) bits.push('OpenAlex peut attribuer à tort la publication d’un homonyme : vérifiez les auteurs avant de déclarer.');
+        if (!lab) bits.push('Les années d’arrivée n’ont pas pu être lues : aucune publication n’est signalée à ce titre.');
         if (!IGNORED_OK) bits.push('La mémoire des publications écartées est indisponible : « Écarter » ne fonctionnera pas pour le moment.');
         $('progress').textContent = bits.join(' ');
         $('results').hidden = false;
         PICK.clear(); fillYears(); SHOWN = 100;
         if (old) {      // archives : ce qui est sûr et complet est coché d'avance (collection HAL du laboratoire, sans doublon)
-          DOCS.filter(d => group(d) === 'todo' && d.inColl && d.hal).forEach(d => PICK.add(d.halId));
-          $('view').value = 'todo'; ['fWho', 'fType', 'fYear'].forEach(i => { $(i).value = 'all'; }); $('q').value = '';
+          DOCS.filter(d => group(d) === 'todo' && d.inColl && d.hal && !outside(d)).forEach(d => PICK.add(d.halId));
+          $('view').value = 'todo'; ['fWho', 'fType', 'fYear', 'fArr'].forEach(i => { $(i).value = 'all'; }); $('q').value = '';
           $('progress').textContent += ` ${PICK.size} publication(s) de la collection HAL du laboratoire cochée(s) d’avance.`;
         }
         render();
@@ -457,6 +470,7 @@
     const ignoredKey = (d) => d.keys.concat(d.hal || []).map(k => String(k).toLowerCase()).find(k => Object.prototype.hasOwnProperty.call(IGNORED, k));
     const isIgn = (d) => !!ignoredKey(d);
     const group = (d) => isIgn(d) ? 'ignored' : (d.match.status === 'known' ? 'known' : d.match.status === 'probable' ? 'probable' : 'todo');
+    const outside = (d) => d.arr === 'avant' || d.arr === 'apres';
     function fillYears(){
       const ys = [...new Set(DOCS.map(d => d.year).filter(Boolean))].sort((a, b) => b - a);
       const cur = $('fYear').value;
@@ -464,9 +478,10 @@
       $('fYear').value = ys.map(String).includes(cur) ? cur : 'all';
     }
     function filtered(){
-      const g = $('view').value, w = $('fWho').value, t = $('fType').value, y = $('fYear').value, q = norm($('q').value).trim();
+      const g = $('view').value, w = $('fWho').value, t = $('fType').value, y = $('fYear').value, a = $('fArr').value, q = norm($('q').value).trim();
       return DOCS.filter(d => group(d) === g
         && (w === 'all' || d.who.includes(w)) && (t === 'all' || d.type === t) && (y === 'all' || String(d.year) === y)
+        && (a === 'all' || (a === 'hide' ? !outside(d) : !!d.arr))
         && (!q || norm([d.title, d.venue, d.doi, d.hal || '', d.authors.join(' '), d.who.join(' ')].join(' ')).includes(q)))
         .sort((a, b) => (b.year || 0) - (a.year || 0) || a.title.localeCompare(b.title, 'fr'));
     }
@@ -508,7 +523,7 @@
         <td class="pick" data-label="Choisir"><label><input type="checkbox" data-pick="${escapeHtml(d.halId)}"${PICK.has(d.halId) ? ' checked' : ''}><span class="sr">Choisir ${escapeHtml(d.title)}</span></label></td>
         <td data-label="Année">${escapeHtml(d.year || '')}</td>
         <td data-label="Type"><span class="tag">${escapeHtml(TYPES[d.type] || d.type)}</span></td>
-        <td class="td-title" data-label="Publication"><div class="title">${escapeHtml(d.title)}</div>${d.sent ? '<div class="mini"><span class="tag ok">envoyée vers Import</span></div>' : ''}
+        <td class="td-title" data-label="Publication"><div class="title">${escapeHtml(d.title)}</div>${d.arr ? '<div class="mini"><span class="tag warn">' + Arrivee.LABELS[d.arr] + '</span></div>' : ''}${d.sent ? '<div class="mini"><span class="tag ok">envoyée vers Import</span></div>' : ''}
           <div class="mini">${escapeHtml(d.authors.slice(0, 6).join(', '))}${d.authors.length > 6 ? '…' : ''}</div>
           <div class="mini">${escapeHtml(d.venue || d.publisher || '')}${d.doi ? (d.venue ? ' · ' : '') + 'DOI ' + escapeHtml(d.doi) : ''}${d.inColl ? ' · <span class="tag ok">dans la collection HAL du laboratoire</span>' : ''}${d.inHal ? ' · <span class="tag ok">déjà dans HAL</span>' : (!d.hal && d.match.status !== 'known' && d.doi ? ' · <span class="tag warn">absente de HAL</span>' : '')}</div></td>
         <td data-label="Chercheur(s)">${escapeHtml(d.who.join(', '))}</td>
@@ -579,9 +594,9 @@
     $('whoSel').addEventListener('change', renderLinks);
     $('loginBtn').addEventListener('click', openLogin);
     $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
-    ['view','fWho','fType','fYear'].forEach(id => $(id).addEventListener('change', () => { SHOWN = 100; render(); renderLinks(); }));
+    ['view','fWho','fType','fYear','fArr'].forEach(id => $(id).addEventListener('change', () => { SHOWN = 100; render(); renderLinks(); }));
     $('q').addEventListener('input', () => { SHOWN = 100; render(); });
-    $('reset').addEventListener('click', () => { $('view').value = 'todo'; $('fWho').value = 'all'; $('fType').value = 'all'; $('fYear').value = 'all'; $('q').value = ''; SHOWN = 100; render(); });
+    $('reset').addEventListener('click', () => { $('view').value = 'todo'; $('fWho').value = 'all'; $('fType').value = 'all'; $('fYear').value = 'all'; $('fArr').value = 'all'; $('q').value = ''; SHOWN = 100; render(); });
     $('more').addEventListener('click', () => { SHOWN += 100; render(); });
     $('rows').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-act]'); if (b) toggle(b.dataset.id, b.dataset.act, b); });
 
