@@ -62,7 +62,8 @@
         : { kind: "wait", text: `Dépôt du manuscrit accepté possible dès maintenant, avec diffusion différée jusqu’au ${fmt(r.date)} au plus tard (à indiquer dans HAL), d’après ${r.src}.` };
     }
     if (!pub) return { kind: "ask", text: "La date de publication manque dans Zotero : impossible de calculer l’échéance." };
-    if (lawNo) return { kind: "no", text: "Les conditions de la loi ne sont pas réunies (financement public ou accord des coauteurs) et la politique de l’éditeur n’ouvre pas ce dépôt. Voyez avec le référent HAL." };
+    // sans la politique de l'éditeur (pas de clé, panne, revue absente), ne pas dire qu'elle interdit le dépôt
+    if (lawNo) return { kind: "no", text: "Les conditions de la loi ne sont pas réunies (financement public ou accord des coauteurs) " + (sherpa && sherpa.found ? "et la politique de l’éditeur n’ouvre pas ce dépôt" : "et la politique de l’éditeur n’est pas connue ici") + ". Voyez avec le référent HAL." };
     if (!lawYes) return { kind: "ask", text: "Répondez aux deux questions ci-dessus pour savoir si la loi s’applique à ce dépôt." };
     return { kind: "no", text: "Aucune voie de dépôt n’apparaît. Voyez avec le référent HAL." };
   }
@@ -97,12 +98,13 @@
       <label>Recherche financée au moins pour moitié par des fonds publics ? ${sel("funding", st.funding)}</label>
       <label>Accord de tous les coauteurs ? ${sel("coauth", st.coauth)}</label>
       <label>Vous avez le manuscrit accepté (après relecture, avant mise en page) ? ${sel("manuscript", st.manuscript)}</label>` : "";
-    const v = analyse(it, st, st.sherpa && st.sherpa.found ? st.sherpa : null);
+    const v = analyse(it, st, st.sherpa && !st.sherpa.error ? st.sherpa : null);      // null : politique non consultée
     let pol = "";
     if (it.itemType === "journalArticle") {
       const s = st.sherpa;
       if (!s) pol = '<p class="small">Consultation de la politique de l’éditeur…</p>';
-      else if (s.error) pol = `<p class="small">Politique de l’éditeur indisponible ${s.error === "no_key" ? "(clé Open Policy Finder non configurée)" : s.error === "bad_key" ? "(clé refusée par Open Policy Finder)" : ""} : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">consulter Open Policy Finder</a>.</p>`;
+      else if (s.error === "no_key") pol = '<p class="small">La politique de l’éditeur n’est pas encore affichée ici : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">consulter Open Policy Finder</a>.</p>';
+      else if (s.error) pol = `<p class="small">Politique de l’éditeur indisponible ${s.error === "bad_key" ? "(clé refusée par Open Policy Finder)" : ""} : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">consulter Open Policy Finder</a>.</p>`;
       else if (!s.found) pol = '<p class="small">Revue introuvable dans Open Policy Finder : <a href="https://openpolicyfinder.jisc.ac.uk/" target="_blank" rel="noopener">chercher à la main</a>.</p>';
       else pol = `<p><b>${esc(s.title)}</b>${s.publisher ? " (" + esc(s.publisher) + ")" : ""}${s.prohibited ? " — une des politiques interdit l’accès ouvert" : ""}</p><ul>${pathLine(bestAccepted(s), "Manuscrit accepté")}${pathLine(bestPublished(s), "PDF éditeur")}</ul><p class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">Détail sur Open Policy Finder</a></p>`;
     }
