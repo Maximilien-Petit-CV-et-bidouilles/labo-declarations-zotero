@@ -217,7 +217,11 @@
       letter-spacing: .12em;
       text-transform: uppercase;
       color: var(--muted);
+      margin: 0;
     }
+
+    /* ── format attendu, écrit à côté de l’intitulé ── */
+    label .format { display: inline; margin: 0; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
 
     /* ── Labels & Inputs ── */
     label {
@@ -334,7 +338,7 @@
       margin: 4px 0;
     }
 
-    .opts-wrap h2 {
+    .opts-wrap h3 {
       font-family: 'Playfair Display', serif;
       font-size: 1rem;
       font-weight: 400;
@@ -402,6 +406,8 @@
       align-items: stretch;
     }
     .doi-row input { flex: 1; }
+    .doi-field { margin-bottom: 16px; font-size: .84rem; font-weight: 600; color: var(--ink); }
+    .doi-field label { margin: 0; }
 
     /* ── Submit row ── */
     .submit-section {
@@ -612,7 +618,7 @@
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">I.</span>
-          <span class="f-section-title">Identification de la publication</span>
+          <h2 class="f-section-title">Identification de la publication</h2>
         </div>
 
         <label>
@@ -625,14 +631,14 @@
           <span class="small-muted" style="display:block;margin-top:5px">Pour une communication (colloque, congrès, journée d’étude), utilisez la page « Conférence ».</span>
         </label>
 
-        <label id="doi-wrap">
-          <span>DOI (facultatif)</span>
+        <div id="doi-wrap" class="doi-field">
+          <label for="doi"><span>DOI (facultatif)</span></label>
           <div class="doi-row">
             <input name="doi" id="doi" placeholder="10.xxxx/xxxxx" autocomplete="off" inputmode="url">
             <button type="button" id="doi-prefill" class="btn-secondary" title="Préremplir le formulaire à partir du DOI">⚡ Préremplir</button>
           </div>
           <span class="small-muted" id="doi-hint" role="status" style="display:block;margin-top:5px"></span>
-        </label>
+        </div>
 
         <label>
           <span>Titre complet *</span>
@@ -644,7 +650,7 @@
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">II.</span>
-          <span class="f-section-title">Auteur(s)</span>
+          <h2 class="f-section-title">Auteur(s)</h2>
         </div>
 
         <div id="authors-wrap">
@@ -675,21 +681,21 @@
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">III.</span>
-          <span class="f-section-title">Informations bibliographiques</span>
+          <h2 class="f-section-title">Informations bibliographiques</h2>
         </div>
 
         <div id="article-fields">
           <div class="two-cols">
             <label><span>Titre de la revue *</span><input name="articlePublication" aria-required="true" placeholder="Nom de la revue"></label>
-            <label><span>Date de publication *</span><input name="articleDate" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
+            <label><span>Date de publication * <small class="format">(2024 ou 2024-06-15)</small></span><input name="articleDate" aria-required="true" inputmode="numeric"></label>
           </div>
           <div class="two-cols">
             <label><span>Volume</span><input name="articleVolume"></label>
             <label><span>Numéro (issue)</span><input name="articleIssue"></label>
           </div>
           <div class="two-cols">
-            <label><span>Pages</span><input name="articlePages" placeholder="123-145"></label>
-            <label><span>ISSN</span><input name="articleIssn" placeholder="1234-5678" autocomplete="off"></label>
+            <label><span>Pages <small class="format">(ex. 123-145)</small></span><input name="articlePages"></label>
+            <label><span>ISSN <small class="format">(ex. 1234-5678)</small></span><input name="articleIssn" autocomplete="off"></label>
           </div>
           <div class="two-cols">
             <label><span>Éditeur</span><input name="articlePublisher"></label>
@@ -700,7 +706,7 @@
         <div id="section-fields" hidden>
           <label><span>Titre de l’ouvrage *</span><input name="bookTitle" aria-required="true"></label>
           <div class="two-cols">
-            <label><span>Pages</span><input name="pages" placeholder="123-145"></label>
+            <label><span>Pages <small class="format">(ex. 123-145)</small></span><input name="pages"></label>
             <label><span>Édition</span><input name="edition"></label>
           </div>
           <div class="two-cols">
@@ -709,7 +715,7 @@
           </div>
           <div class="two-cols">
             <label><span>Volume</span><input name="volume"></label>
-            <label><span>Date *</span><input name="sectionDate" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
+            <label><span>Date * <small class="format">(2024 ou 2024-06-15)</small></span><input name="sectionDate" aria-required="true" inputmode="numeric"></label>
           </div>
           <div class="two-cols">
             <label><span>Éditeur *</span><input name="sectionPublisher" aria-required="true"></label>
@@ -720,7 +726,7 @@
 
         <div id="book-fields" hidden>
           <div class="two-cols">
-            <label><span>Date de publication *</span><input name="date" aria-required="true" placeholder="2024 ou 2024-06-15" inputmode="numeric"></label>
+            <label><span>Date de publication * <small class="format">(2024 ou 2024-06-15)</small></span><input name="date" aria-required="true" inputmode="numeric"></label>
             <label><span>ISBN</span><input name="isbn" placeholder="978-…" autocomplete="off"></label>
           </div>
           <div class="two-cols">
@@ -762,7 +768,7 @@
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">IV.</span>
-          <span class="f-section-title">Déclarant et options de traitement</span>
+          <h2 class="f-section-title">Déclarant et options de traitement</h2>
         </div>
 
         <div class="two-cols">
@@ -776,7 +782,7 @@
         </div>
 
         <div class="opts-wrap">
-          <h2>Dépôt HAL &amp; communication</h2>
+          <h3>Dépôt HAL &amp; communication</h3>
           <p>Ces réponses sont enregistrées dans la notice Zotero.</p>
 
           <div class="two-cols">
@@ -799,8 +805,8 @@
           </div>
 
           <label>
-            <span>Déjà déposée sur HAL ? Identifiant ou lien (facultatif)</span>
-            <input name="halId" placeholder="hal-01234567 ou https://hal.science/hal-01234567" autocomplete="off">
+            <span>Déjà déposée sur HAL ? Identifiant ou lien (facultatif) <small class="format">ex. hal-01234567 ou lien hal.science</small></span>
+            <input name="halId" autocomplete="off">
           </label>
 
           <fieldset class="axes-set">
@@ -819,7 +825,7 @@
       <div class="f-section">
         <div class="f-section-head">
           <span class="f-section-num">V.</span>
-          <span class="f-section-title">Notes internes</span>
+          <h2 class="f-section-title">Notes internes</h2>
         </div>
         <label>
           <span>Informations complémentaires (facultatif)</span>
@@ -851,6 +857,7 @@
       <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
       <nav aria-label="Informations légales">
         <a href="/aide.html">Aide</a>
+        <a href="/plan.html">Plan du site</a>
         <a href="/mentions-legales.html">Mentions légales</a>
         <a href="/confidentialite.html">Confidentialité</a>
         <a href="/accessibilite.html">Accessibilité</a>

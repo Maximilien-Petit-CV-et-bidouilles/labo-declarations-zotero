@@ -164,3 +164,6 @@ main td.sel input[type=checkbox] { width: 24px; height: 24px; }
 .session-ask .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .session-ask .btn-secondary.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
 .linked-name { display: block; margin-top: 6px; font-size: .85rem; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--muted); }
+
+/* ── « +3 auteurs » (assets/auteurs.js) ── */
+main button.more-auth, body.tool main button.more-auth { display: inline-block; min-height: 24px; padding: 2px 6px; border: 1px solid #7d7364; border-radius: 3px; background: #fff; color: var(--sh-accent); font: inherit; font-size: .8rem; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }

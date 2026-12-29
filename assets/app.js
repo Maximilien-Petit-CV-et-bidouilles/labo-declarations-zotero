@@ -223,7 +223,7 @@
   function errSlot(name) {
     let s = document.getElementById('err-' + name);
     if (s) return s;
-    const target = name === 'authors' ? $('authors-wrap') : form.elements[name] && form.elements[name].closest('label');
+    const target = name === 'authors' ? $('authors-wrap') : form.elements[name] && form.elements[name].closest('label, .doi-field');
     if (!target) return null;
     s = document.createElement('span');
     s.id = 'err-' + name; s.className = 'field-error'; s.setAttribute('role', 'alert');

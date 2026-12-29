@@ -42,6 +42,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |
 | `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, relevé du 28/12/2026), six formats acceptés par défaut (politique du laboratoire). Les changements faits dans `admin-presse.html` s'y ajoutent, contact presse unique. Non référencée par les moteurs de recherche | libre |
 | `aide.html` | Aide pour les chercheurs : quatre pas à pas et questions fréquentes. Pas d’onglet dans le menu : liens sur l’accueil, dans les formulaires (vers le pas à pas voulu) et au bas de chaque page. À relire quand un formulaire change | libre |
+| `plan.html` | Plan du site : la liste de toutes les pages, lien au bas de chaque page (second moyen de naviguer demandé par le RGAA). À compléter quand une page est ajoutée | libre |
 | `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |
 | `admin-hal.html` | Publications des chercheurs (HAL, ou OpenAlex via l'ORCID) absentes de Zotero : propositions, jamais d'écriture automatique | connexion |
@@ -75,6 +76,8 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 |---|---|
 | `*.html` | Les pages (style et script propres à chaque page, plus les fichiers communs ci-dessous) |
 | `assets/site.css`, `assets/page.css`, `assets/site.js` | Style et comportements communs (bandeau, menu, pied de page) |
+| `assets/connexion.js` | Fenêtre de connexion Netlify Identity : en français, utilisable au clavier |
+| `assets/auteurs.js` | Longues listes d’auteurs (Suivi, Admin) : bouton « +N auteurs » |
 | `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js, docx et PDF.js hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
 | `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `reseau-core` (disposition du schéma des collaborations), `ddrs-core` (thème DDRS), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
 | `assets/chart-alt.js` | Alternative textuelle des graphiques (nom accessible et tableau des valeurs) |

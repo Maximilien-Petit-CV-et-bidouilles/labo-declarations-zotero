@@ -84,7 +84,6 @@
     td.right { text-align: right; font-variant-numeric: tabular-nums; }
     .title { font-weight: 600; }
     .mini { color: var(--muted); font-size: .82rem; }
-    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .tag { display: inline-block; padding: 2px 9px; border: 1px solid var(--rule-dark); border-radius: 2px; background: #fff; font-size: .78rem; font-weight: 600; }
     .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
     .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
@@ -285,6 +284,7 @@
       <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
       <nav aria-label="Informations légales">
         <a href="/aide.html">Aide</a>
+        <a href="/plan.html">Plan du site</a>
         <a href="/mentions-legales.html">Mentions légales</a>
         <a href="/confidentialite.html">Confidentialité</a>
         <a href="/accessibilite.html">Accessibilité</a>
@@ -294,6 +294,8 @@
   </footer>
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/assets/connexion.js"></script>
+  <script src="/assets/auteurs.js"></script>
   <script src="/assets/ddrs-core.js"></script>
   <script src="/assets/axes-core.js"></script>
 
@@ -500,6 +502,12 @@
         + ` aria-label="${escapeHtml((done ? 'Remettre à faire' : 'Marquer fait') + ' (' + what + ') : ' + title)}">${done ? 'Remettre à faire' : 'Marquer fait'}</button></div>`;
     }
 
+    // les quatre premiers noms, les autres à la demande (assets/auteurs.js)
+    function authorsCell(text){
+      const n = String(text || '').split(/\s*,\s*/).filter(Boolean).map(escapeHtml);
+      return n.slice(0, 4).join(', ') + moreAuthors(n.slice(4));
+    }
+
     function renderTable(){
       const tbody = $('rows');
       tbody.innerHTML = '';
@@ -521,7 +529,7 @@
           <td class="right" data-label="Année">${escapeHtml(it.year || '')}</td>
           <td data-label="Type"><span class="tag">${escapeHtml(typeLabel(it.itemType))}</span></td>
           <td class="td-title" data-label="Titre"><div class="title">${escapeHtml(it.title || '(sans titre)')}</div>${info}${axesHtml}</td>
-          <td data-label="Auteurs"><div class="clamp" title="${escapeHtml(authors)}">${escapeHtml(authors)}</div></td>
+          <td data-label="Auteurs"><div>${authorsCell(authors)}</div></td>
           <td data-label="HAL">${requestCell(it, 'hal')}</td>
           <td data-label="Communication">${requestCell(it, 'comms')}</td>
           <td data-label="Thème DDRS"><div class="cell">${ddrsCell(it)}</div></td>

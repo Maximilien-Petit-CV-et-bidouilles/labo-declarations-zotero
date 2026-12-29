@@ -15,7 +15,7 @@
   function widget() {
     if (!loading) loading = new Promise((ok, ko) => {
       const s = document.createElement('script'); s.src = WIDGET; s.onerror = () => { loading = null; s.remove(); ko(new Error('module de connexion bloqué')); };
-      s.onload = () => {
+      const pret = () => {
         const w = window.netlifyIdentity; if (!w) { loading = null; ko(new Error('module de connexion absent')); return; }
         let done = false; const end = () => { if (!done) { done = true; ok(w); } };
         w.on('init', end);
@@ -24,6 +24,8 @@
         if (!document.getElementById('netlify-identity-widget')) w.init();
         if (w.currentUser()) end(); setTimeout(end, 5000);
       };
+      // puis l’habillage de la fenêtre (français, clavier) ; la connexion reste possible sans lui
+      s.onload = () => { const c = document.createElement('script'); c.src = '/assets/connexion.js'; c.onload = c.onerror = pret; document.head.append(c); };
       document.head.append(s);
     });
     return loading;

@@ -43,7 +43,7 @@
     .who { color: var(--muted); }
     #lastUpdate { color: var(--muted); font-size: .85rem; }
 
-    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid #7d7364; border-radius: 2px; background: var(--field-bg); color: var(--text); }
     input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
     button { cursor: pointer; font-weight: 600; }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -143,7 +143,7 @@
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
     @media (max-width: 740px) { .grid2 { grid-template-columns: 1fr; } }
     .editor .field input[type=text], .editor .field input[type=url], .editor .field textarea { width: 100%; }
-    .editor textarea { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    .editor textarea { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid #7d7364; border-radius: 2px; background: var(--field-bg); color: var(--text); }
     .hint { color: var(--muted); font-size: .8rem; margin-top: 3px; }
     .errs { margin: 10px 0; padding: 9px 14px 9px 30px; background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); }
     .warns { margin: 10px 0; padding: 9px 14px 9px 30px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); }
@@ -220,7 +220,7 @@
         <div id="edWarns" class="warns" role="status" hidden></div>
         <form id="edForm" novalidate>
           <div class="grid2">
-            <div class="field"><label for="f_nom">Nom complet (prénom puis nom)</label><input id="f_nom" type="text" autocomplete="off" required aria-describedby="h_nom"><div class="hint" id="h_nom">Tel qu’il apparaît dans les menus, par exemple « Marie Dupont ».</div></div>
+            <div class="field"><label for="f_nom">Nom complet (prénom puis nom), obligatoire</label><input id="f_nom" type="text" autocomplete="off" required aria-describedby="h_nom"><div class="hint" id="h_nom">Tel qu’il apparaît dans les menus, par exemple « Marie Dupont ».</div></div>
             <div class="field"><label for="f_variantes">Anciens noms ou autres orthographes (un par ligne, 5 maximum)</label><textarea id="f_variantes" rows="3" aria-describedby="h_var"></textarea><div class="hint" id="h_var">Sert à reconnaître les signatures d’avant un changement de nom.</div></div>
             <div class="field"><label for="f_idref">IdRef</label><input id="f_idref" type="text" inputmode="text" autocomplete="off" aria-describedby="h_idref"><div class="hint" id="h_idref">Numéro (9 caractères) ou lien idref.fr.</div></div>
             <div class="field"><label for="f_orcid">ORCID</label><input id="f_orcid" type="text" autocomplete="off" aria-describedby="h_orcid"><div class="hint" id="h_orcid">0000-0000-0000-0000, avec clé de contrôle vérifiée.</div></div>
@@ -297,6 +297,7 @@
       <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
       <nav aria-label="Informations légales">
         <a href="/aide.html">Aide</a>
+        <a href="/plan.html">Plan du site</a>
         <a href="/mentions-legales.html">Mentions légales</a>
         <a href="/confidentialite.html">Confidentialité</a>
         <a href="/accessibilite.html">Accessibilité</a>
@@ -306,6 +307,7 @@
   </footer>
 
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/assets/connexion.js"></script>
   <script src="/assets/collab-core.js"></script>
   <script src="/assets/arrivee-core.js"></script>
   <script>
