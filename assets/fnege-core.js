@@ -14,7 +14,7 @@
     let t = String(v || '')
       .replace(/\([^)]*\)/g, ' ')                       // « (formerly …) »
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase().replace(/&/g, ' and ')
+      .toLowerCase().replace(/&(amp;)?/g, ' and ').replace(/\bet\b/g, 'and')      // « Communication & management » = « Communication et management »
       .replace(/[^a-z0-9@ ]/g, ' ').replace(/\s+/g, ' ').trim();
     t = t.replace(/^(the|le|la|les|l|el|die|der|das) /, '');
     return t;

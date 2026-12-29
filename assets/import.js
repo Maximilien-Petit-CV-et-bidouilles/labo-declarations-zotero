@@ -79,14 +79,14 @@
     try {
       const kind = picked ? 'picked' : force || detect(text);
       if (kind === 'empty') { say('load-status', 'Le contenu est vide.', 'err'); return; }
-      let built;
+      let built, lost = 0;
       if (picked) { sourceLabel = FROM_LIST; built = await fromSelection(picked); }
-      else if (kind === 'bibtex') { sourceLabel = 'BibTeX'; built = readBib(text); }
+      else if (kind === 'bibtex') { sourceLabel = 'BibTeX'; const l = P.readBibtex(text); lost = l.reduce((n, e) => n + (e.broken || 0), 0); built = l.map((e) => P.fromBibtex(e)); }
       else if (kind === 'halids') { sourceLabel = 'HAL'; built = await fromHal(text.split(/\r?\n/).map((l) => P.parseHalId(l)).filter(Boolean)); }
       else {
-        const csv = force ? { headers: [], rows: [] } : P.parseCSV(text);
-        if (csv.headers.includes('halid_s')) { sourceLabel = 'CSV HAL'; built = await fromHal(csv.rows.map((r) => P.parseHalId(r.halid_s)).filter(Boolean)); }
-        else if (csv.headers.includes('titre') || csv.headers.includes('title')) { sourceLabel = 'CSV'; built = csv.rows.map((r) => P.fromTemplateRow(r)); }
+        const csv = force ? { headers: [], rows: [] } : P.parseCSV(text), read = (label) => { sourceLabel = label; lost = csv.lost; };
+        if (csv.headers.includes('halid_s')) { read('CSV HAL'); built = await fromHal(csv.rows.map((r) => P.parseHalId(r.halid_s)).filter(Boolean)); }
+        else if (csv.headers.includes('titre') || csv.headers.includes('title')) { read('CSV'); built = csv.rows.map((r) => P.fromTemplateRow(r)); }
         else if ((built = await fromCv(text))) sourceLabel = 'CV';
         else if (force) { say('load-status', `Aucune publication trouvée${filename ? ' dans ' + filename : ''}. Chaque paragraphe doit commencer par les auteurs, suivis de l’année et du titre.`, 'err'); return; }
         else { say('load-status', 'Contenu non reconnu : il faut une liste de publications (auteurs, année, titre), un fichier BibTeX, le CSV du laboratoire (colonnes « type » et « titre ») ou un export HAL (colonne halId_s). Le modèle CSV est téléchargeable ci-dessus.', 'err'); return; }
@@ -96,11 +96,12 @@
       if (built.length > MAX_ROWS) { say('load-status', `Fichier trop long : ${built.length} notices (${MAX_ROWS} au plus). Découpez-le en plusieurs fichiers.`, 'err'); return; }
       rows = built.map((b, i) => ({ n: i + 1, ok: b.ok, item: b.item || null, reason: b.reason || '', cv: b.cv || null, label: b.label || (b.item && b.item.title) || '', src: b.item ? b.item._src : '', status: '', detail: '', dupLink: '', selected: false, result: null }));
       renderSkipped();
+      $('file-lost').hidden = !lost; $('file-lost').textContent = lost ? `${many(lost, 'notice du fichier n’a pas été lue', 'notices du fichier n’ont pas été lues')}. ${sourceLabel === 'BibTeX' ? 'Une accolade' : 'Un guillemet'} manque dans le fichier${sourceLabel === 'CSV HAL' ? '' : ' : le tableau indique où'}. Corrigez-le, puis chargez-le de nouveau.` : '';
       if (byLine()) {
         say('load-status', picked ? `${rows.length > 1 ? `Complément de vos ${rows.length} publications` : 'Complément de votre publication'} : le tableau ci-dessous se remplit.` : `${many(rows.length, 'publication lue', 'publications lues')} : recherche en cours, le tableau ci-dessous se remplit.`);
         ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); await searchCv();
       } else { $('cv-search').hidden = true; libReady = true; say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe(); }
-      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : picked ? `${many(rows.length, 'publication reçue', 'publications reçues')} de « Publications à examiner ». Vérifiez l’aperçu, puis importez.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}.`, 'ok');
+      say('load-status', sourceLabel === 'CV' ? `${many(rows.length, 'publication lue', 'publications lues')}${filename ? ' dans ' + filename : ''}, ${many(skipped.length, 'ligne écartée', 'lignes écartées')}.` : picked ? `${many(rows.length, 'publication reçue', 'publications reçues')} de « Publications à examiner ». Vérifiez l’aperçu, puis importez.` : `${rows.length} notice(s) lues${filename ? ' dans ' + filename : ''}${lost ? `, ${lost} non lue(s) : voir l’aperçu` : ''}.`, lost ? 'err' : 'ok');
       renderPreview(); if (byLine()) saveDraft();
       ['card-settings', 'card-preview', 'card-go'].forEach((id) => ($(id).hidden = false)); renderBilan();
       if (!byLine()) $('card-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -108,10 +109,6 @@
       console.error(e);
       say('load-status', 'Impossible de lire ce contenu : ' + (e && e.message ? e.message : e), 'err');
     } finally { busy = false; $('analyse').disabled = false; if (rows.length) updateCounts(); else listMode(false); }
-  }
-
-  function readBib(text) {
-    return P.readBibtex(text).map((e) => P.fromBibtex(e));
   }
 
   function fromHalItem(x) {

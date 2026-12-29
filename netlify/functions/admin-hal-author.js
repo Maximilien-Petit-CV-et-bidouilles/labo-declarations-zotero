@@ -2,7 +2,7 @@
 // Lecture seule : publications HAL d'un chercheur (pour la page « Publications à examiner »).
 //   GET ?field=authIdPerson_i|authIdFormPerson_s|authIdHal_s &value=<identifiant> [&from=2020][&to=2023]
 //   GET ?ids=hal-1,hal-2 (60 au plus)  : notices données par IdRef
-//   → { total, docs:[{ halId, uri, doi, title, year, type, authors, venue, inColl }] }
+//   → { total, docs:[{ halId, uri, doi, title, year, titles, type, authors, venue, inColl }] }
 // Réservé aux comptes connectés. Seuls trois champs HAL et des valeurs de forme stricte sont acceptés :
 // rien n'est inséré tel quel dans la requête envoyée à HAL.
 const { limiter } = require("./lib/guard");
@@ -35,7 +35,7 @@ function slim(d) {
     halId: String(d.halId_s || ""),
     uri: safeUri(d.uri_s),
     doi: String(first(d.doiId_s)).toLowerCase(),
-    title: String(first(d.title_s)),
+    title: String(first(d.title_s)), titles: [...new Set([].concat(d.title_s || []).map(String))].slice(1, 6),      // titles : autres langues
     year: safeYear(d.producedDateY_i),
     type: String(d.docType_s || ""),
     authors: [].concat(d.authFullName_s || []).map(String).slice(0, 40),

@@ -22,11 +22,13 @@ const safeUri = (v) => {
   try { const u = new URL(String(v || "")); return u.protocol === "https:" && /(^|\.)(hal\.science|archives-ouvertes\.fr|ccsd\.cnrs\.fr|hal\.[a-z0-9-]+\.fr|theses\.hal\.science)$/.test(u.hostname) && !/[\s"'<>]/.test(u.href) ? u.href : ""; } catch (_) { return ""; }
 };
 const safeYear = (v) => { const n = Number.parseInt(first(v), 10); return Number.isInteger(n) && n > 1000 && n < 3000 ? n : null; };
+// autres titres de la notice (français, anglais…) : Zotero n'en a qu'un, pas toujours le premier de HAL
+const others = (v) => [...new Set([].concat(v || []).map(String))].slice(1, 6);
 const slim = (d) => ({
   id: d.halId_s || "",
   uri: safeUri(d.uri_s),
   doi: String(first(d.doiId_s)).toLowerCase(),
-  title: first(d.title_s),
+  title: first(d.title_s), ...(others(d.title_s).length ? { titles: others(d.title_s) } : {}),
   year: safeYear(d.producedDateY_i),
   type: d.docType_s || "",
   authors: [].concat(d.authLastName_s || []).map((x) => String(x)).slice(0, 40),
@@ -96,7 +98,7 @@ async function lookup(items) {
     await Promise.all(todo.slice(i, i + 5).map(async (it) => {
       const phrase = esc(it.title).split(/\s+/).slice(0, 10).join(" ");
       try {
-        const { docs } = await query("", { q: 'title_t:"' + phrase + '"~2', rows: "3" });
+        const { docs } = await query("", { q: 'title_t:"' + phrase + '"~2', rows: "10" });
         if (docs.length) out[it.k] = { via: "title", candidates: docs };
       } catch (e) { out[it.k] = { via: "error" }; }   // HAL n'a pas répondu : on le signale (le client affichera « non vérifiée », jamais « à déposer »)
     }));

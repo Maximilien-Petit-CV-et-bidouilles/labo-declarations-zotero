@@ -80,7 +80,7 @@ test("accès : selon l'année de l'article, et résumé pour la revue", async ()
 test("Contrôle : ISSN d'une autre revue, ISSN proposé, revue arrêtée, chiffre faux ; rien sans anomalie", async () => {
   const items = [art("Revue française de gestion", "1206-1697"), art("Management & Avenir", ""), art("Management & Prospective (Gestion 2000)", "0773-0543", 2024), art("Management & Prospective (Gestion 2000)", "0773-0543", 2020),
     art("Santé Publique", "0995-3914"), art("Innovations", "1267-4982"), art("Vie & sciences de l'entreprise", "2262-5322"), art("Revue inconnue de tous", "")];
-  const q = V.query(items, fn); assert.ok(q.issns.includes("1768-5958"), "ISSN trouvé dans la liste FNEGE"); assert.deepEqual(q.titres, ["Revue inconnue de tous", "Vie & sciences de l'entreprise"], "ISSN faux : recherche par le nom");
+  const q = V.query(items, fn); assert.ok(q.issns.includes("1768-5958"), "ISSN trouvé dans la liste FNEGE"); assert.deepEqual(q.titres, ["Revue inconnue de tous"], "sans ISSN connu : recherche par le nom"); assert.ok(q.issns.some((i) => fn.match(art("Vie et sciences de l'entreprise", "")).journal.i.includes(i)), "ISSN faux, « & » pour « et » : ISSN de la liste FNEGE");
   mirabel(); const rev = V.build(items, await journals({ issn: q.issns.join(",") }), fn);
   const res = new Map(QC.check(items, items, rev).map((r) => [r.it, r.codes]));
   const has = (i, c) => (res.get(items[i]) || []).find((x) => x.code === c);

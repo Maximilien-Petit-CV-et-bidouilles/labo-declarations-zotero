@@ -1,5 +1,5 @@
 // assets/hal-todo-core.js — page « Publications à examiner » : rapprochement HAL ↔ Zotero (sans réseau, testable).
-// HalTodo.create(zoteroItems) → { classify(doc) }  ;  doc = { halId, doi, title, year }
+// HalTodo.create(zoteroItems) → { classify(doc) }  ;  doc = { halId, doi, title, titles (autres langues), year, type }
 // Résultat : { status: 'known'|'probable'|'todo', via?: 'halid'|'doi'|'title'|'similar', item? }
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -12,6 +12,12 @@
   const normHal = (h) => String(h || '').trim().toLowerCase().replace(/v\d+$/, '');
   const words = (n) => new Set(n.split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
   const HAL_IN_TEXT = /\b((?:hal|halshs|tel|medihal|inserm|pasteur|cel|dumas|ird|cirad|emse|inria|in2p3)-\d{5,10})(?:v\d+)?\b/gi;
+
+  // type HAL → types Zotero compatibles ; un type inconnu ne contredit rien
+  const SAME_TYPE = { ART: ['journalArticle'], COMM: ['conferencePaper'], POSTER: ['conferencePaper'], COUV: ['bookSection'], OUV: ['book'], DOUV: ['book'] };
+  const typeOk = (doc, it) => !it.itemType || !SAME_TYPE[doc.type] || SAME_TYPE[doc.type].includes(it.itemType);
+  const near = (a, b) => !a || !b || Math.abs(a - b) <= 1;
+  const titlesOf = (d) => [...new Set([d && d.title].concat((d && d.titles) || []).map(normTitle).filter(Boolean))];
 
   const yearOf = (it) => +((String((it && it.date) || '').match(/\b(?:19|20)\d\d\b/) || [0])[0]);
 
@@ -52,13 +58,19 @@
     function classify(doc) {
       const id = normHal(doc && doc.halId); if (id && byHal.has(id)) return { status: 'known', via: 'halid', item: byHal.get(id) };
       const d = normDoi(doc && doc.doi); if (d && byDoi.has(d)) return { status: 'known', via: 'doi', item: byDoi.get(d) };
-      const n = normTitle(doc && doc.title);
-      if (n && byTitle.has(n)) {
+      // la meilleure réponse parmi les titres de la notice
+      const RANK = { known: 2, probable: 1, todo: 0 };
+      return titlesOf(doc).map((n) => byName(doc, n)).reduce((a, b) => (RANK[b.status] > RANK[a.status] ? b : a), { status: 'todo' });
+    }
+    function byName(doc, n) {
+      if (byTitle.has(n)) {
         // titre passe-partout (« Introduction », « Éditorial ») : ce n'est la même publication que si l'année concorde
-        const same = n.length >= 15 ? byTitle.get(n) : list.filter((c) => c.n === n).map((c) => c.it).find((it) => !doc.year || !yearOf(it) || yearOf(it) === +doc.year);
-        return same ? { status: 'known', via: 'title', item: same } : { status: 'todo' };
+        const long = n.length >= 15, all = list.filter((c) => c.n === n).map((c) => c.it).filter((it) => long || !doc.year || !yearOf(it) || yearOf(it) === +doc.year);
+        const same = all.find((it) => typeOk(doc, it) && near(+doc.year, yearOf(it)));
+        // un article et la communication dont il est tiré ont souvent le même titre : à vérifier, pas « déjà dans Zotero »
+        return same ? { status: 'known', via: 'title', item: same } : all.length ? { status: 'probable', via: 'title', item: all[0], differs: typeOk(doc, all[0]) ? 'year' : 'type' } : { status: 'todo' };
       }
-      if (n) { const s = similar(n, words(n)); if (s) return { status: 'probable', via: 'similar', item: s }; }
+      const s = similar(n, words(n)); if (s) return { status: 'probable', via: 'similar', item: s };
       return { status: 'todo' };
     }
     return { classify, size: list.length };
@@ -76,21 +88,26 @@
 
   // Une même publication trouvée dans plusieurs bases → une seule ligne.
   // docs : [{ halId (clé), hal, doi, uri, title, year, type, authors, venue, inColl, src, who }], de la source la plus sûre à la moins sûre.
-  // Rapprochées par identifiant HAL, par DOI, ou par titre (même type, un an d'écart au plus). Deux communications de même titre restent distinctes.
+  // Rapprochées par identifiant HAL, par DOI, ou par titre (même type, un an d'écart au plus). Si un titre n'est que le début de l'autre, il faut aussi un auteur commun et pas deux revues différentes. Deux communications de même titre restent distinctes.
   // → même forme, avec keys (toutes les clés), links [{ src, uri }] ; sans date et seule de son espèce, une référence est laissée de côté.
+  // « A. Passant » et « PASSANT Adrien » : tous les mots entiers du nom le plus court sont dans l'autre
+  const nameWords = (v) => normTitle(v).split(' ').filter((w) => w.length > 1);
+  const samePerson = (a, b) => { const x = nameWords(a), y = nameWords(b), [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.length > 0 && s.every((w) => l.includes(w)); };
+  const kin = (g, d) => (!normTitle(g.venue) || !normTitle(d.venue) || normTitle(g.venue) === normTitle(d.venue))
+    && ((d.who || []).some((w) => g.who.includes(w)) || (d.authors || []).some((a) => g.authors.some((b) => samePerson(a, b))));
   function merge(docs) {
     const out = [], byHal = new Map(), byDoi = new Map();
-    const near = (a, b) => !a || !b || Math.abs(a - b) <= 1;
     docs.forEach((d) => {
-      const n = normTitle(d.title), doi = normDoi(d.doi), hal = normHal(d.hal);
+      const n = normTitle(d.title), mine = titlesOf(d), doi = normDoi(d.doi), hal = normHal(d.hal);
       let g = (hal && byHal.get(hal)) || (doi && byDoi.get(doi));
       if (!g && n.length >= 15 && d.type !== 'COMM') g = out.find((x) => x.type === d.type && near(x.year, d.year) && !(doi && x.doi && x.doi !== doi) && !(hal && x.hal && x.hal !== hal)
-        && x.names.some((m) => m === n || (Math.min(m.length, n.length) >= 20 && (m.startsWith(n + ' ') || n.startsWith(m + ' ')))));
-      if (!g) { g = { ...d, hal, doi, who: [], keys: [], links: [], names: [], authors: d.authors || [] }; out.push(g); }
+        && (mine.some((m) => x.names.includes(m)) || (kin(x, d) && x.names.some((m) => Math.min(m.length, n.length) >= 20 && (m.startsWith(n + ' ') || n.startsWith(m + ' '))))));
+      if (!g) { g = { ...d, hal, doi, who: [], keys: [], links: [], names: [], titles: [], authors: d.authors || [] }; out.push(g); }
       (d.who || []).forEach((w) => { if (!g.who.includes(w)) g.who.push(w); });
       if (!g.keys.includes(d.halId)) g.keys.push(d.halId);
       if (!g.links.some((l) => l.src === d.src)) g.links.push({ src: d.src, uri: d.uri });
-      if (n && !g.names.includes(n)) g.names.push(n);
+      mine.forEach((m) => { if (!g.names.includes(m)) g.names.push(m); });
+      [d.title].concat(d.titles || []).forEach((t) => { if (t && t !== g.title && !g.titles.includes(t)) g.titles.push(t); });
       if (!g.hal) g.hal = hal; if (!g.doi) g.doi = doi; if (!g.year) g.year = d.year; if (!g.venue) g.venue = d.venue || ''; if (!g.type) g.type = d.type;
       if (!(g.people || []).length && (d.people || []).length) g.people = d.people;
       ['place', 'publisher', 'pages', 'issue', 'isbn'].forEach((f) => { if (!g[f] && d[f]) g[f] = d[f]; });

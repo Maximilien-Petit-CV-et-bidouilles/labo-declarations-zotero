@@ -27,6 +27,17 @@
     }).filter((a) => a.lastName || a.firstName);
   }
 
+  // Plusieurs auteurs lus comme un seul, faute de séparateur : « Dupont Jean, Martin Paul » (CSV) ou « Dupont, Jean, Martin, Paul »
+  function mixedAuthors(text, sep) {
+    const parts = String(text || '').split(sep === 'and' ? /\s+and\s+/i : /;|\n/).map((p) => p.trim()).filter(Boolean);
+    return parts.some((p) => {
+      const l = p.split(',').map((x) => x.trim()).filter((x) => x && !/^(jr|sr|i{1,3}|iv)\.?$/i.test(x)), two = (x) => x.split(/\s+/).length > 1;
+      if (l.length > 2) return true;
+      if (sep === 'and') return false;
+      return /\s(et|and|&)\s/i.test(p) || (l.length === 2 && l.every(two) && !PARTICLES.has(l[0].split(/\s+/)[0].toLowerCase()));
+    });
+  }
+
   // ───────────── pays ─────────────
   const ISO = ('AF ZA AL DZ DE AD AO AG SA AR AM AU AT AZ BS BH BD BB BE BZ BJ BT BY MM BO BA BW BR BN BG BF BI KH CM CA CV CL CN CY CO KM CG CD KR KP CR CI HR CU DK DJ DM EG AE EC ER ES EE SZ US ET FJ FI FR GA GM GE GH GR GD GT GN GW GQ GY HT HN HU IN ID IQ IR IE IS IL IT JM JP JO KZ KE KG KI KW LA LS LV LB LR LY LI LT LU MK MG MY MW MV ML MT MA MH MU MR MX FM MD MC MN ME MZ NA NR NP NI NE NG NO NZ OM UG UZ PK PW PS PA PG PY NL PE PH PL PT QA CF DO CZ RO GB RU RW KN LC VC WS SM ST SN RS SC SL SG SK SI SB SO SD SS LK SE CH SR SY TJ TW TZ TD TH TL TG TO TT TN TM TR TV UA UY VU VA VE VN YE ZM ZW HK MO ' +
     'GP MQ GF RE YT NC PF PM WF BL MF PR GU VI AS MP AW AI BM KY FK FO GI GL GG JE IM MS PN SH TC VG CW SX BQ AX NU NF CK TK').split(' ');
@@ -81,28 +92,32 @@
 
   // ───────────── CSV ─────────────
   // Détecte le séparateur (; , tabulation), gère les guillemets, le BOM et les retours à la ligne dans les cellules.
+  // Un guillemet non refermé avale les lignes suivantes : elles sont comptées (lost), et la ligne fautive est marquée (_broken : nombre de lignes avalées).
   function parseCSV(text) {
     let t = String(text || '').replace(/^\uFEFF/, '');
-    if (!t.trim()) return { headers: [], rows: [] };
+    if (!t.trim()) return { headers: [], rows: [], lost: 0 };
     const head = t.split(/\r?\n/, 1)[0];
     const counts = { ';': (head.match(/;/g) || []).length, ',': (head.match(/,/g) || []).length, '\t': (head.match(/\t/g) || []).length };
     const sep = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-    const rows = []; let row = [], cell = '', q = false;
+    const rows = []; let row = [], cell = '', q = false, from = 0; const raw = new Map(), end = (i) => { row.push(cell); raw.set(row, t.slice(from, i)); rows.push(row); row = []; cell = ''; };
     for (let i = 0; i < t.length; i++) {
       const c = t[i];
       if (q) {
         if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
       } else if (c === '"') q = true;
       else if (c === sep) { row.push(cell); cell = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; end(i); from = i + 1; }
       else cell += c;
     }
-    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    const open = q; if (cell !== '' || row.length) end(t.length);
     const nonEmpty = rows.filter((r) => r.some((c) => String(c).trim() !== ''));
-    if (!nonEmpty.length) return { headers: [], rows: [] };
+    if (!nonEmpty.length) return { headers: [], rows: [], lost: 0 };
     const headers = nonEmpty[0].map((h) => norm(h).replace(/ /g, '_'));
-    const out = nonEmpty.slice(1).map((r, k) => { const o = { _line: k + 2 }; headers.forEach((h, i) => { if (h) o[h] = String(r[i] == null ? '' : r[i]).trim(); }); return o; });
-    return { headers, rows: out };
+    // dans une cellule sur plusieurs lignes, une ligne qui a autant de colonnes que le tableau, ou qui commence par un type de notice, est une notice avalée (une ligne au bon nombre de colonnes est normale)
+    const eaten = (r) => raw.get(r).split(/\r\n|\n|\r/).slice(1).filter((l) => { const n = l.split(sep).length - 1; return n >= 3 && (CSV_TYPES[norm(l.split(sep)[0]).replace(/ /g, '')] || (n >= headers.length - 1 && r.length !== headers.length)); }).length;
+    let lost = 0; const last = rows[rows.length - 1];
+    const out = nonEmpty.slice(1).map((r, k) => { const o = { _line: k + 2 }, n = eaten(r); lost += n; if (n || (open && r === last)) o._broken = n; headers.forEach((h, i) => { if (h) o[h] = String(r[i] == null ? '' : r[i]).trim(); }); return o; });
+    return { headers, rows: out, lost };
   }
 
   // ───────────── LaTeX → texte ─────────────
@@ -129,7 +144,8 @@
   }
 
   // ───────────── BibTeX ─────────────
-  // Retourne [{ type, key, fields:{nom:valeur}, line }]
+  // Retourne [{ type, key, fields:{nom:valeur}, line, broken }] ; broken : une accolade manque, l'entrée a avalé ce nombre d'entrées suivantes (0 : aucune)
+  const NEXT_ENTRY = /^[ \t]*@(?:article|book|booklet|inbook|incollection|inproceedings|conference|proceedings|manual|mastersthesis|phdthesis|thesis|techreport|report|online|unpublished|misc)\s*[{(]/gim;
   function readBibtex(text) {
     const src = String(text || '').replace(/^\uFEFF/, '');
     const out = []; const re = /@([A-Za-z]+)\s*[{(]/g; let m;
@@ -157,7 +173,8 @@
         else { const e = rest.slice(k).search(/[,\s}]/); const len = e < 0 ? rest.length - k : e; val = rest.slice(k, k + len); fre.lastIndex = k + len; }
         fields[fm[1].toLowerCase()] = val.trim();
       }
-      out.push({ type, key, fields, line: src.slice(0, m.index).split('\n').length });
+      const eaten = (body.match(NEXT_ENTRY) || []).length, broken = eaten || depth > 0 ? { broken: eaten } : {};
+      out.push({ type, key, fields, ...broken, line: src.slice(0, m.index).split('\n').length });
     }
     return out;
   }
@@ -172,7 +189,9 @@
   const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
   // Entrée BibTeX → modèle de notice. conf : champs spécifiques aux communications (null sinon)
+  const after = (n) => (n ? (n > 1 ? ' : les ' + n + ' notices suivantes n’ont pas été lues' : ' : la notice suivante n’a pas été lue') : '');
   function fromBibtex(e) {
+    if (e.broken != null) return { ok: false, line: e.line, label: e.key || '@' + e.type, reason: 'Accolade manquante dans cette entrée (ligne ' + e.line + ')' + after(e.broken) + '.' };
     const f = {}; Object.keys(e.fields).forEach((k) => { f[k] = latex(e.fields[k]); });
     const pubType = BIB_TYPES[e.type];
     if (!pubType) return { ok: false, line: e.line, label: e.key || '@' + e.type, reason: 'Type BibTeX non géré (@' + e.type + ').' };
@@ -188,7 +207,7 @@
       doi: String(f.doi || '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, ''), halId: parseHalId(f['hal_id'] || f.halid || f.url || ''),
       publisher: f.publisher || '', place: '', pages: (f.pages || '').replace(/\s*[-–—]+\s*/g, '-'), isbn: f.isbn || '', issn: f.issn || '',
       publication: '', articleVolume: '', articleIssue: '', articlePages: '', bookTitle: '', series: f.series || '', volume: f.volume || '', edition: f.edition || '',
-      conferenceName: '', conf: null, _badDates: badDates, _others: /\band\s+others\s*$/i.test(e.fields.author || e.fields.editor || ''), _src: 'Entrée ' + (e.key || '?') + ' (ligne ' + e.line + ')',
+      conferenceName: '', conf: null, _badDates: badDates, _mixed: mixedAuthors(e.fields.author || e.fields.editor, 'and') ? '« and »' : '', _others: /\band\s+others\s*$/i.test(e.fields.author || e.fields.editor || ''), _src: 'Entrée ' + (e.key || '?') + ' (ligne ' + e.line + ')',
     };
     if (pubType === 'journalArticle') { it.publication = f.journal || f.journaltitle || ''; it.articleVolume = f.volume || ''; it.articleIssue = f.number || f.issue || ''; it.articlePages = it.pages; it.place = f.address || ''; }
     else if (pubType === 'bookSection') { it.bookTitle = f.booktitle || ''; it.place = f.address || ''; }
@@ -223,6 +242,7 @@
   function fromTemplateRow(r) {
     const pubType = CSV_TYPES[norm(r.type).replace(/ /g, '')];
     const label = r.titre || r.title || '(sans titre)';
+    if (r._broken != null) return { ok: false, line: r._line, label: label.split('\n')[0].slice(0, 120), reason: 'Guillemet non refermé dans la ligne ' + r._line + after(r._broken) + '.' };
     if (!pubType) return { ok: false, line: r._line, label, reason: 'Type inconnu : « ' + (r.type || '') + ' » (attendu : article, livre, chapitre, communication).' };
     const venue = r.revue_ouvrage_ou_manifestation || '';
     const kw = (r.mots_cles || '').split(/[;,]/).map((k) => k.trim()).filter(Boolean);
@@ -231,7 +251,7 @@
       language: lang(r.langue), abstract: r.resume || '', tags: [...new Set(kw)].slice(0, 30), doi: String(r.doi || '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, ''), halId: parseHalId(r.hal_id || ''),
       publisher: r.editeur || '', place: r.lieu || '', pages: (r.pages || '').replace(/\s*[-–—]+\s*/g, '-'), isbn: r.isbn || '', issn: r.issn || '',
       publication: '', articleVolume: '', articleIssue: '', articlePages: '', bookTitle: '', series: '', volume: r.volume || '', edition: '',
-      conferenceName: '', conf: null, _badDates: [r.date, r.date_debut, r.date_fin].filter(impossibleDate), _src: 'Ligne ' + r._line,
+      conferenceName: '', conf: null, _mixed: mixedAuthors(r.auteurs || r.authors) ? 'un point-virgule' : '', _badDates: [r.date, r.date_debut, r.date_fin].filter(impossibleDate), _src: 'Ligne ' + r._line,
     };
     if (pubType === 'journalArticle') { it.publication = venue; it.articleVolume = r.volume || ''; it.articleIssue = r.numero || ''; it.articlePages = it.pages; }
     else if (pubType === 'bookSection') it.bookTitle = venue;
@@ -263,6 +283,7 @@
     if ((it.authors || []).length > LIMITS.authors) blocked.push('trop d’auteurs (' + LIMITS.authors + ' au plus)');
     if (String(it.abstract || '').length > LIMITS.abstract) missing.push('résumé trop long (il sera coupé à ' + LIMITS.abstract.toLocaleString('fr-FR') + ' caractères)');
     if (it._others) missing.push('liste d’auteurs (le fichier indique « and others »)');
+    if (it._mixed) missing.push('auteurs (plusieurs noms semblent lus comme un seul : séparez-les par ' + it._mixed + ' dans le fichier)');
     if (!it.date) missing.push('date');
     if (it.pubType === 'journalArticle' && !it.publication) missing.push('revue');
     if (it.pubType === 'bookSection' && !it.bookTitle) missing.push('titre de l’ouvrage');
@@ -311,6 +332,6 @@
     return p;
   }
 
-  const api = { LIMITS, norm, splitName, parseAuthors, country, isoDate, parseCSV, latex, readBibtex, fromBibtex, fromTemplateRow, templateCSV, TEMPLATE_HEADERS, parseHalId, check, finish, toPayload };
+  const api = { LIMITS, norm, splitName, parseAuthors, mixedAuthors, country, isoDate, parseCSV, latex, readBibtex, fromBibtex, fromTemplateRow, templateCSV, TEMPLATE_HEADERS, parseHalId, check, finish, toPayload };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ImportParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

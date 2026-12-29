@@ -181,7 +181,7 @@ npm install     # une seule dépendance : @netlify/blobs
 npm test        # node --test tests/*.test.js
 ```
 
-Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `docx` et `pdf` (lecture des fichiers), `attente` (salle d’attente), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `syntaxe` (scripts, liens internes, listes de secours).
+Les tests couvrent les fonctions pures et les fonctions serveur avec des données simulées (Blobs et authentification simulés) : jamais de requête vers le vrai Zotero, HAL, OpenAlex ou Crossref. Fichiers : `garde-fous`, `dlab` / `dlab-lecteur`, `sauvegarde`, `chercheurs`, `variantes`, `homonymes`, `externes`, `ddrs`, `carbone`, `entetes`, `lot1` (champ Extra, reprise sur erreur Zotero, identité administrateur), `saisies` (longueurs, dates, import, alerte de sauvegarde), `revues` (Mir@bel, traductions probables ; extraits réels de l'API dans `tests/donnees`), `corrections` et `corrections-crossref` (champs vides seulement, conflits, annulation, concordance des DOI), `cv` (présentations courantes des références), `docx` et `pdf` (lecture des fichiers), `attente` (salle d’attente), `theses` (réponses de theses.fr, noms des doctorants et jurys remplacés), `exactitude` (titres HAL en plusieurs langues, fusions, fichiers abîmés, rang FNEGE), `syntaxe` (scripts, liens internes, listes de secours).
 
 GitHub lance ces tests à chaque envoi (`.github/workflows/tests.yml`). Un échec est signalé sur GitHub mais **n'empêche pas** Netlify de publier : lancer `npm test` avant de pousser reste nécessaire.
 
@@ -202,7 +202,8 @@ Deux notices de même titre comptent pour un seul travail si leurs années se su
 HAL (identifiant du chercheur), OpenAlex (ORCID) et IdRef sont interrogés ensemble, puis réunis en une seule liste.
 
 - **IdRef** (`assets/idref-core.js`) signale HAL, Cairn, le Sudoc, Érudit, OpenEdition et Persée. Il ne répond pas aux serveurs de Netlify : c'est le navigateur de l'administrateur qui l'interroge, un appel par seconde. Les références sont des phrases, lues selon la base ; pour HAL, la notice est relue dans HAL (`admin-hal-author?ids=`). Seuls comptent les rôles d'auteur, d'éditeur scientifique et de directeur de publication. Thèses, The Conversation et catalogues étrangers sont laissés de côté.
-- **Fusion** (`HalTodo.merge`) : même identifiant HAL, même DOI, ou même titre avec même type et un an d'écart au plus. Deux communications de même titre restent distinctes.
+- **Fusion** (`HalTodo.merge`) : même identifiant HAL, même DOI, ou même titre (dans l'une des langues de la notice HAL) avec même type et un an d'écart au plus. Si un titre n'est que le début de l'autre, il faut aussi un auteur commun et pas deux revues différentes. Deux communications de même titre restent distinctes.
+- **Déjà dans Zotero ?** (`classify`) : un même titre avec un autre type ou plus d'un an d'écart est classé « À vérifier », pas « déjà dans Zotero » (article tiré d'une communication).
 - **Écartées** : une publication écartée le reste, quelle que soit la source qui la ramène.
 
 ### Collaborations
@@ -221,6 +222,10 @@ Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (
 ### Notices HAL d’un chercheur (fiche)
 
 `hal-check` (`mode=author`) cherche par idHAL ; à défaut, ou si l’idHAL ne donne rien, par ORCID et IdRef, puis par nom complet et anciens noms (une initiale ne suffit pas). Trouvée par le nom seul, une notice n’est retenue par `chercheur.html` que si elle est dans la collection LAREQUOI, déjà dans Zotero à ce nom, ou cosignée par un membre du laboratoire ; les autres sont montrées à part (« peut-être un homonyme ») et ne sont pas comptées. Les articles, livres et chapitres absents de Zotero s’importent d’un lien (`import.html?hal=…&nom=…`, 20 au plus). Les champs HAL `authORCIDIdExt_s` et `authIdRefIdExt_s` n’ont pas été vérifiés sur la documentation : s’ils ne répondent pas, le nom prend le relais.
+
+### Fichier CSV ou BibTeX (page Import)
+
+Un guillemet (CSV) ou une accolade (BibTeX) qui manque fait avaler les notices suivantes. `assets/import-parse.js` les compte : la page affiche le nombre de notices non lues, et l'entrée fautive n'est pas importable. Plusieurs auteurs lus comme un seul, faute de point-virgule ou de « and », sont signalés à vérifier.
 
 ### Coller un CV (page Import)
 
@@ -267,7 +272,7 @@ Estimation indicative et facultative, calculée dans le navigateur (`assets/carb
 - **Contrôle** : ISSN absent (avec une proposition), erroné ou appartenant à une autre revue ; revue arrêtée avant la parution de l'article.
 - L'ISSN fait foi, le nom sert à vérifier avec souplesse (`sameName`). Une revue absente de Mir@bel n'est pas une anomalie. Si Mir@bel ne répond pas, les pages gardent leurs autres informations.
 
-Contrôle signale aussi les **traductions probables** : mêmes auteurs, même revue, même année, titres dans au moins deux langues (français, anglais, espagnol).
+Contrôle signale aussi les **traductions probables** : mêmes auteurs, même revue, même année, titres dans au moins deux langues (français, anglais, espagnol). Le CV réunit ces versions sur une ligne, sauf si leurs DOI diffèrent sans que les pages soient les mêmes.
 
 ### Sauvegarde automatique
 

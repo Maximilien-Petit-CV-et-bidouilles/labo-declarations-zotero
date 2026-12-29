@@ -27,19 +27,19 @@
 
   // préparation d'un élément Zotero ou d'un document HAL pour les comparaisons (calculée une seule fois)
   const prepIt = (it) => it._p || (it._p = { t: toks(it.title), y: yearOf(it), a: lastNames(it) });
-  const prepDoc = (d) => d._p || (d._p = { t: toks(d.title), a: docNames(d) });
+  const prepDoc = (d) => d._p || (d._p = { ts: [d.title].concat(d.titles || []).map(toks), a: docNames(d) });      // une notice HAL peut avoir un titre par langue
 
   // 'sure' : même publication, très probablement ; 'prob' : à vérifier à la main ; null : rien
   function judge(it, doc) {
     const P = prepIt(it), D = prepDoc(doc);
-    const v = sim(P.t, D.t);
+    let v = 0, t = D.ts[0]; D.ts.forEach((x) => { const s = sim(P.t, x); if (s > v) { v = s; t = x; } });
     if (v < 0.75) return null;
     const yOk = !P.y || !doc.year || Math.abs(P.y - doc.year) <= 1;
     const tOk = typeOk(it.itemType, doc.type);
     const aKnown = P.a.size && D.a.size;
     const aOk = !aKnown || share(P.a, D.a);
     // titre quasi identique, année, type et auteurs cohérents, et titre assez long pour être distinctif
-    if (v >= 0.9 && yOk && tOk && aOk && Math.min(P.t.size, D.t.size) >= 3) return "sure";
+    if (v >= 0.9 && yOk && tOk && aOk && Math.min(P.t.size, t.size) >= 3) return "sure";
     // des auteurs entièrement différents avec un titre ressemblant : on ne propose que si le titre est quasi identique
     if (aKnown && !aOk && v < 0.9) return null;
     return "prob";
@@ -63,7 +63,7 @@
   // index des documents de la collection par mot du titre : on ne compare qu'avec les documents qui partagent des mots
   function indexDocs(docs) {
     const idx = new Map();
-    docs.forEach((d, i) => { prepDoc(d).t.forEach((w) => { let a = idx.get(w); if (!a) idx.set(w, (a = [])); a.push(i); }); });
+    docs.forEach((d, i) => { new Set(prepDoc(d).ts.flatMap((t) => [...t])).forEach((w) => { let a = idx.get(w); if (!a) idx.set(w, (a = [])); a.push(i); }); });
     return (it) => {
       const T = prepIt(it).t; if (!T.size) return [];
       const hits = new Map();
@@ -75,7 +75,7 @@
   }
 
   // cache des recherches faites dans tout HAL (hors collection du labo) : évite de les refaire à chaque visite
-  const CK = "hal.cache.v3", TTL = 12 * 3600 * 1000;
+  const CK = "hal.cache.v4", TTL = 12 * 3600 * 1000;
   const sig = (it) => [it.key, it.halId || "", doiN(it.doi), norm(it.title).slice(0, 80)].join("|");
   function cacheLoad() {
     try {

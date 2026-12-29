@@ -119,5 +119,12 @@ with sync_playwright() as p:
     ok(state.get('notices',{}).get('ids')==['hal-0000004','halshs-1234567'],'pré-remplissage import: '+str(state.get('notices'))); ok(pg.input_value('#paste')=='hal-0000004\nhalshs-1234567','zone collée remplie'); ok(errs==[],'import sans erreur JS '+str(errs)); pg.close()
     pg,errs=page(); state.pop('notices',None); pg.goto('http://localhost:8806/import.html'); pg.wait_for_timeout(500); ok('notices' not in state,'import sans paramètre: rien lancé'); pg.close()
     pg,errs=page(); pg.goto('http://localhost:8806/admin.html'); pg.wait_for_timeout(400); ok(pg.locator('a.navbtn[href="/admin-hal.html"]').count()==1,'lien depuis admin'); pg.close()
+    # même titre, autre type ; titre français d'une notice HAL en anglais
+    docs['1376936']=[D(11,'COMM','Smart cities: a review of governance models and practices',2024),{**D(12,'ART','A known paper under another name',2024),'titles':['Autre titre complètement']}]; docs['1286207']=[]
+    for w in (1280,375,320):
+        pg,errs=page(w); pg.goto('http://localhost:8806/admin-hal.html'); pg.select_option('#src','hal'); pg.click('#run'); pg.wait_for_selector('#results:not([hidden])'); pg.wait_for_timeout(500)
+        pg.select_option('#view','probable'); t=pg.inner_text('#rows').replace('\u00a0',' '); ok(pg.locator('#rows tr').count()==1 and 'Même titre, autre type : Smart cities' in t,'même titre, autre type : à vérifier %d '%w+t[:200])
+        ok(pg.evaluate('document.documentElement.scrollWidth')<=w,'sans débordement %d'%w); pg.screenshot(path=OUT+'meme_titre_%d.png'%w,full_page=True)
+        pg.select_option('#view','known'); ok('Autre titre complètement' in pg.inner_text('#rows'),'second titre HAL reconnu'); ok(errs==[],'pas d erreur JS '+str(errs)); pg.close()
     b.close()
 srv.terminate()

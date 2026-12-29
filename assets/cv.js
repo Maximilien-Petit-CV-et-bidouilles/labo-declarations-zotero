@@ -130,14 +130,16 @@
   // ───────────── traductions d'un même article ─────────────
   // La détection du Contrôle (mêmes auteurs, revue et année, langues différentes) est large ; ici, il faut aussi les mêmes pages, ou une page absente, et une seule version par langue.
   const pagesKey = (it) => String(it.pages || '').replace(/[^0-9a-z]+/gi, '-').toLowerCase();
+  // deux DOI différents : deux publications, sauf mêmes pages de la même revue (chaque version peut avoir son DOI)
+  const twoDois = (a, b) => { const x = CollabCore.doiClean(a.doi), y = CollabCore.doiClean(b.doi); return !!x && !!y && x.toLowerCase() !== y.toLowerCase() && !(pagesKey(a) && pagesKey(a) === pagesKey(b)); };
   function clusters(pubs) {
     const T = QC.translations(pubs.filter((p) => p.role === 'author').map((p) => p.it)), seen = new Set(), out = [];
     pubs.forEach((p) => {
       if (seen.has(p.it)) return;
-      const all = T.has(p.it) ? [{ it: p.it, lang: QC.titleLang(p.it.title) }].concat(T.get(p.it)).filter((x) => x.lang && !seen.has(x.it)) : [], once = (l) => l.length > 1 && new Set(l.map((x) => x.lang)).size === l.length;
+      const all = T.has(p.it) ? [{ it: p.it, lang: QC.titleLang(p.it.title) }].concat(T.get(p.it)).filter((x) => x.lang && !seen.has(x.it) && !twoDois(x.it, p.it)) : [], once = (l) => l.length > 1 && new Set(l.map((x) => x.lang)).size === l.length;
       const same = all.filter((x) => pagesKey(x.it) === pagesKey(p.it)), loose = all.filter((x) => !pagesKey(x.it) || pagesKey(x.it) === pagesKey(p.it));
       const l = !all.some((x) => x.it === p.it) ? [] : pagesKey(p.it) && loose.length === all.length && once(loose) ? loose : once(same) ? same : [];
-      if (!l.length) { seen.add(p.it); return; }
+      if (!l.length || l.some((x) => l.some((y) => twoDois(x.it, y.it)))) { seen.add(p.it); return; }
       l.forEach((x) => seen.add(x.it)); out.push(l);
     });
     return out;

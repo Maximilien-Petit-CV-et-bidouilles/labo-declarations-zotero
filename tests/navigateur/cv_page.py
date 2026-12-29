@@ -25,7 +25,9 @@ ITEMS=[it('A1','conferencePaper','Une communication','2024-06-12',[Z],conference
  it('T4','journalArticle','Le mot de la rédaction et des auteurs','2018',[a('Ana','Durand')],publicationTitle='Revue des essais',pages='1-2'),
  it('T5','journalArticle','The introduction to the special issue','2018',[a('Ana','Durand')],publicationTitle='Revue des essais',pages='3-9'),
  it('T6','bookSection','Un chapitre dirigé','2017',[a('Ana','Durand'),a('Jean-Paul','Test'),a('Eva','Essai','editor'),a('Léo','Essai','editor')],bookTitle='Un livre',publisher='Éditeur',pages='5-9'),
- it('T7','conferencePaper','Un exposé','2016-03-04',[a('Ana','Durand')],conferenceName='Colloque',place='Lyon, France')]
+ it('T7','conferencePaper','Un exposé','2016-03-04',[a('Ana','Durand')],conferenceName='Colloque',place='Lyon, France'),
+ it('T8','journalArticle','Les potagers et la gestion des villes','2015',[a('Ana','Durand')],publicationTitle='Revue des deux',doi='10.1234/un'),
+ it('T9','journalArticle','The gardens and the management of the towns','2015',[a('Ana','Durand')],publicationTitle='Revue des deux',doi='10.1234/deux')]
 def th(i,ti,st,y,s,dirs): return {'id':i,'title':ti,'status':st,'year':y,'start':s,'author':{'nom':'Doctorante','prenom':'Eva'},'directors':dirs,'etab':'université Test','school':'','lab':'oui','labName':''}
 M={'ppn':'111111111','nom':'Ait Morel','prenom':'Zoé'}; D={'ppn':'222222222','nom':'Durand','prenom':'Ana'}
 TH=[th('2023ABCD1234','Thèse soutenue <b>x</b>','soutenue',2023,2019,[M,D]),th('s123456','Thèse en cours','enCours',0,2024,[M]),th('s999999','Thèse d’une autre','enCours',0,2024,[D])]
@@ -73,6 +75,7 @@ with sync_playwright() as p:
     # traductions, APA, une fiche par personne
     pg=page(); L=lambda:[sp(x) for x in pg.evaluate("[...document.querySelectorAll('#cv li')].map(e=>e.textContent)")]; pg.fill('#t-titles','Écrit avant de choisir'); pg.select_option('#who','Ana Durand'); pg.wait_for_timeout(400); l=[x for x in L() if 'Revue des essais' in x]
     ok(len(l)==3 and 'Le contrôle de la gestion' in l[0] and 'Également paru en anglais et en espagnol. DOI' in l[0] and not any('Également' in x for x in l[1:]),'traductions regroupées ; éditoriaux voisins laissés séparés',l)
+    deux=[x for x in L() if 'Revue des deux' in x]; ok(len(deux)==2 and not any('Également' in x for x in deux),'deux langues mais deux DOI : deux publications',deux)
     ok('Écrit avant de choisir' in pg.inner_text('#cv'),'textes écrits avant le choix : suivent la première personne'); n0=pg.inner_text('#pub-status')
     pg.click('[data-split]'); ok(sum('hôpitaux' in x or 'hospitals' in x or 'hospitales' in x for x in L())==3 and pg.evaluate("document.activeElement.dataset.join!=null"),'séparer',L()); pg.click('[data-join]'); ok(pg.inner_text('#pub-status')==n0 and pg.locator('[data-split]').count()==1,'regrouper à nouveau')
     pg.locator('#pubSel li',has_text='hôpitaux').locator('input').uncheck(); ok(not any('hosp' in x or 'hôpit' in x for x in L()),'décocher une ligne retire toutes ses versions'); pg.uncheck('#merge'); ok(pg.locator('#pubSel li.off').count()==3,'… même sans regroupement'); pg.check('#merge'); pg.click('#pub-all')

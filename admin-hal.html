@@ -278,8 +278,8 @@
     const TYPES = { ART:'Article', COMM:'Communication', COUV:'Chapitre', OUV:'Ouvrage' };
     const NOTES = {
       todo: 'Publications trouvées, absentes de Zotero (ni par identifiant HAL, ni par DOI, ni par titre).',
-      probable: 'Le titre est très proche d’une notice Zotero (traduction, sous-titre, faute de frappe…). Vérifiez avant de déclarer : ce n’est probablement pas un doublon à créer.',
-      known: 'Déjà déclarées : rapprochées par identifiant HAL, DOI ou titre identique.',
+      probable: 'Le titre est très proche d’une notice Zotero (traduction, sous-titre, faute de frappe…), ou identique mais avec un autre type ou une autre année : un article et la communication dont il est tiré, par exemple. Vérifiez avant de déclarer.',
+      known: 'Déjà déclarées : rapprochées par identifiant HAL, DOI ou titre identique (même type, un an d’écart au plus).',
       ignored: 'Publications que vous avez écartées (autre personne du même nom, publication d’avant l’arrivée au laboratoire…). « Rétablir » les remet dans la liste. Un changement peut mettre jusqu’à une minute à être pris en compte après un rechargement.'
     };
     let DOCS = [], IGNORED = {}, IGNORED_OK = true, SHOWN = 100, RUNNING = false;
@@ -491,7 +491,7 @@
       if (it && (g === 'probable' || g === 'known')) {
         const zu = safeUrl(it.zoteroUrl);
         const t = escapeHtml(it.title || '');
-        extra = `<span class="dnote">${g === 'probable' ? 'Ressemble à : ' : 'Notice Zotero : '}${zu ? `<a href="${escapeHtml(zu)}" target="_blank" rel="noopener noreferrer">${t}<span class="sr"> (nouvel onglet)</span></a>` : t}</span>`;
+        extra = `<span class="dnote">${g !== 'probable' ? 'Notice Zotero : ' : d.match.differs ? `Même titre, autre ${d.match.differs === 'type' ? 'type' : 'année'} : ` : 'Ressemble à : '}${zu ? `<a href="${escapeHtml(zu)}" target="_blank" rel="noopener noreferrer">${t}<span class="sr"> (nouvel onglet)</span></a>` : t}</span>`;
       }
       if (g === 'ignored') { const m = IGNORED[ignoredKey(d)] || {}; extra = `<span class="dnote">Écartée${m.at ? ' le ' + escapeHtml(m.at.split('-').reverse().join('/')) : ''}${m.by ? ' par ' + escapeHtml(m.by) : ''}</span>`; }
       return `<div class="actions">${out.join('')}</div>${extra}`;
