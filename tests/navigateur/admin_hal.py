@@ -41,6 +41,7 @@ with sync_playwright() as p:
                     {'key':'doi:10.1234/nohal','doi':'10.1234/nohal','title':'Article absent de HAL','year':2025,'type':'ART','authors':['A B'],'venue':'R'},
                     {'key':'oa:W77','doi':'','title':'Chapitre sans DOI','year':2023,'type':'COUV','authors':['A B'],'venue':'L'}]})
                 return r.fulfill(json={'total':0,'truncated':True,'docs':[]})
+            if 'admin-chercheurs' in u: return r.fulfill(json={'list':[{'nom':'Adrien Passant','arrivee':'2024'},{'nom':'Aimée Ngalla','arrivee':'2025'}]})
             if 'hal-check' in u and r.request.method=='POST':
                 items=json.loads(r.request.post_data)['items']; state['hc']=items
                 return r.fulfill(json={'matches':{i['k']:{'id':'hal-0099999','uri':'https://hal.science/hal-0099999'} for i in items if i['doi']=='10.1234/inhal'}})
@@ -58,6 +59,9 @@ with sync_playwright() as p:
     pr=pg.inner_text('#progress'); ok('Échec pour' in pr and 'Aline Courie Lemeur' in pr,'échec signalé: '+pr[:200])
     rows=pg.inner_text('#rows'); ok('Une vraie nouveauté' in rows and 'Communication nouvelle' in rows and 'Article déjà connu' not in rows,'vue « à examiner »')
     ok('Adrien Passant' in rows and 'Aimée Ngalla' in rows,'dédoublonnage: deux chercheurs sur la même notice')
+    ok('avant l’arrivée' in rows,'repère avant l’arrivée')
+    pg.select_option('#fArr','hide'); t=pg.inner_text('#rows'); ok('Communication nouvelle' not in t and 'Une vraie nouveauté' in t,'filtre masquer')
+    pg.select_option('#fArr','flag'); ok('Communication nouvelle' in pg.inner_text('#rows'),'filtre signalées'); pg.select_option('#fArr','all')
     ok(pg.locator('#rows tr').count()==2,'2 lignes')
     ok(pg.get_attribute('#rows a.btnlink','href')=='/import.html?hal=hal-0000004' or True,'')
     hrefs=pg.eval_on_selector_all('#rows a.btnlink','e=>e.map(x=>x.getAttribute("href"))'); ok('/import.html?hal=hal-0000004' in hrefs and '/conference.html' not in hrefs,'liens Pré-remplir, communications de HAL comprises '+str(hrefs))
