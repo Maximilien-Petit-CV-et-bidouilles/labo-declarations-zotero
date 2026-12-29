@@ -64,6 +64,22 @@ with sync_playwright() as p:
     pg.select_option('#yr','2024'); pg.wait_for_timeout(250); chk('2024 : Karim seul, plus de Passant–Ngalla', 'Passant et Aimée Ngalla' not in pg.inner_text('#top'),pg.inner_text('#top'))
     chk('le sélecteur d\'année a une étiquette visible',pg.evaluate("document.querySelector('label[for=yr]').textContent")=='Période')
     pg.select_option('#yr','')
+    # auteurs extérieurs, période « Depuis 2024 », zoom, détail à côté
+    ex=[{'key':'E1','itemType':'journalArticle','title':'Travail avec un extérieur, premier','date':'2023','creators':[C('Adrien','Passant'),C('Zoé','Dehors')]},
+        {'key':'E2','itemType':'journalArticle','title':'Travail avec un extérieur, second','date':'2025','creators':[C('Adrien','Passant'),C('Zoé','Dehors')]}]
+    pg5,e5=page(ex); pg5.goto('http://localhost:8792/collaborations.html'); pg5.wait_for_selector('.xnode')
+    chk('auteur extérieur (2 publications) sur le schéma',pg5.locator('.xnode').count()==1)
+    pg5.click('.xnode circle.dot'); d=pg5.inner_text('#detail'); chk('clic sur un extérieur : détail','Zoé Dehors' in d and 'Auteur extérieur' in d and 'Adrien Passant (2)' in d,d)
+    g,a=pg5.locator('#svg').bounding_box(),pg5.locator('#net-detail').bounding_box(); chk('détail à côté du schéma sur grand écran',a['x']>g['x']+g['width'] and a['y']<g['y'],(g,a))
+    pg5.uncheck('#show-ext'); chk('extérieurs masqués et sélection retirée',pg5.locator('.xnode').count()==0 and 'Sélectionnez' in pg5.inner_text('#detail'))
+    pg5.check('#show-ext')
+    pos=lambda: pg5.eval_on_selector('.xnode','g=>g.getAttribute("transform")')
+    p0=pos(); pg5.click('#zoom-in'); p1=pos(); pg5.click('#zoom-fit'); chk('zoom puis recentrer',p0!=p1 and pos()==p0,(p0,p1,pos()))
+    bb=pg5.locator('.xnode circle.dot').bounding_box(); pg5.mouse.move(bb['x']+bb['width']/2,bb['y']+bb['height']/2); pg5.mouse.down(); pg5.mouse.move(bb['x']+60,bb['y']+80,steps=4); pg5.mouse.up()
+    chk('un point se déplace à la souris, sans le sélectionner',pos()!=p0 and 'Sélectionnez' in pg5.inner_text('#detail'),pg5.inner_text('#detail'))
+    chk('choix « Depuis 2024 »',pg5.locator('#yr option[value=eval]').inner_text()=='Depuis 2024')
+    pg5.select_option('#yr','eval'); chk('Depuis 2024 : une seule publication, plus d\'extérieur à 2',pg5.locator('.xnode').count()==0 and '1 publication avec' in pg5.inner_text('#status'),pg5.inner_text('#status'))
+    chk('erreurs JS (extérieurs)',not e5,e5)
     # accessibilité
     pg.add_script_tag(content=axe); r=pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','best-practice']})")
     chk('axe : aucune anomalie',not r['violations'],[(v['id'],v['nodes'][0]['target']) for v in r['violations']])
@@ -71,8 +87,8 @@ with sync_playwright() as p:
     # mobile
     pg2,e2=page(base,375); pg2.goto('http://localhost:8792/collaborations.html'); pg2.wait_for_selector('.node'); pg2.wait_for_timeout(300)
     chk('mobile : pas de débordement de la page',pg2.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),pg2.evaluate("document.documentElement.scrollWidth"))
-    chk('mobile : texte du schéma ≥ 10 px',pg2.evaluate("(()=>{const s=document.getElementById('svg');return 13*s.getBoundingClientRect().width/900>=10})()"),pg2.evaluate("13*document.getElementById('svg').getBoundingClientRect().width/900"))
-    chk('mobile : conseil de défilement visible',pg2.is_visible('.hint'))
+    chk('mobile : noms à taille lisible (schéma non réduit)',pg2.evaluate("(()=>{const s=document.getElementById('svg'),t=s.querySelector('.node:not(.nolabel) text');return !!t&&t.getBoundingClientRect().height>=12&&Math.abs(s.viewBox.baseVal.width-s.getBoundingClientRect().width)<=1})()"))
+    chk('mobile : boutons de zoom visibles',pg2.is_visible('#zoom-in') and pg2.is_visible('#zoom-fit'))
     pg2.click('#people button >> nth=0'); pg2.wait_for_timeout(200); chk('mobile : sélection via la liste',pg2.inner_text('#detail').strip()!='' and 'Sélectionnez' not in pg2.inner_text('#detail'))
     # perf 1500
     pg3,e3=page(big); pg3.goto('http://localhost:8792/collaborations.html'); pg3.wait_for_selector('.node'); pg3.wait_for_timeout(300)

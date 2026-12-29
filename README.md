@@ -76,7 +76,7 @@ navigateur ──► pages HTML + assets/*.js        (calculs purs côté client
 | `*.html` | Les pages (style et script propres à chaque page, plus les fichiers communs ci-dessous) |
 | `assets/site.css`, `assets/page.css`, `assets/site.js` | Style et comportements communs (bandeau, menu, pied de page) |
 | `assets/fonts/`, `assets/fonts.css`, `assets/vendor/` | Polices, Chart.js, docx et PDF.js hébergés localement : aucun CDN sur les pages publiques (le back-office charge le module de connexion depuis `identity.netlify.com`) |
-| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `ddrs-core` (thème DDRS), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
+| `assets/*-core.js` | Logique pure, testable hors navigateur : `collab-core` (reconnaissance des signatures, collaborations, externes), `reseau-core` (disposition du schéma des collaborations), `ddrs-core` (thème DDRS), `axes-core` (axes de recherche), `carbon-core` (estimation carbone), `fnege-core` (classement FNEGE), `revues-core` (écritures d'une même revue, rapprochement avec Mir@bel ; partagé avec la fonction `revues-mirabel`), `hal-todo-core` |
 | `assets/chart-alt.js` | Alternative textuelle des graphiques (nom accessible et tableau des valeurs) |
 | `assets/app.js`, `conference.js`, `import.js`, `cv.js`, `import-parse.js`, `cv-parse.js` | Scripts des formulaires et pages |
 | `assets/carbon-villes.json`, `assets/fnege.json` | Données (villes GeoNames, classement FNEGE) |
@@ -210,6 +210,8 @@ HAL (identifiant du chercheur), OpenAlex (ORCID) et IdRef sont interrogés ensem
 ### Collaborations
 
 Réseau interne (qui publie avec qui) et liste des **collaborateurs externes** (auteurs hors laboratoire, à partir de 2 publications communes, seuil réglable, export CSV neutralisé contre l'injection de formules). Les anciens membres, archivés dans la liste des chercheurs, ne sont jamais comptés comme externes.
+
+**Schéma** : réseau « façon Obsidian » (`assets/reseau-core.js`, disposition calculée dans la page, sans bibliothèque ni hasard). Membres en rouge, auteurs extérieurs (au moins 2 publications communes, 120 au plus) en gris, masquables. Zoom (boutons, deux doigts, Ctrl et molette), déplacement à la souris, détail à côté du schéma. La période « Depuis 2024 » suit la même règle que le Suivi (notices sans date comprises).
 
 **Vitesse** : l'attente vient de Zotero (2 à 5 s), pas du calcul. Pour cette page seulement (`?fields=collab`), Netlify garde la réponse 24 h, la sert aussitôt et la renouvelle en arrière-plan ; la date des données est affichée. Les données sont demandées dès l'ouverture, avant la liste des chercheurs. `public-suivi` lit les deux premières pages de Zotero en même temps.
 

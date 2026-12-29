@@ -36,7 +36,7 @@ with sync_playwright() as p:
         pg.locator('#foldCharts').scroll_into_view_if_needed(); pg.screenshot(path=OUT+f'l3_suivi{w}.png')
     for w in (1280,375):
         pg=page('collaborations.html',w)
-        c=pg.evaluate("""()=>{const s=document.getElementById('svg').getBoundingClientRect();return [...document.querySelectorAll('.node')].filter(n=>{const r=n.querySelector('text').getBoundingClientRect();return r.left<s.left-1||r.right>s.right+1||r.top<s.top-1||r.bottom>s.bottom+1}).length}"""); chk(f'collab {w} aucun nom coupé', c==0, c)
+        c=pg.evaluate("""()=>{const s=document.getElementById('svg').getBoundingClientRect();return [...document.querySelectorAll('.node:not(.nolabel)')].filter(n=>{const r=n.querySelector('text').getBoundingClientRect();return r.left<s.left-1||r.right>s.right+1||r.top<s.top-1||r.bottom>s.bottom+1}).length}"""); chk(f'collab {w} aucun nom coupé', c==0, c)
         m=pg.evaluate("Math.min(...[...document.querySelectorAll('.hit')].map(h=>h.getBoundingClientRect().width))"); chk(f'collab {w} cibles ≥ 24 px', m>=24, m)
         pg.locator('.node').nth(2).focus(); pg.wait_for_timeout(250)
         chk(f'collab {w} noms estompés lisibles', pg.evaluate("(()=>{const n=document.querySelector('.node:not(.on)');return n?getComputedStyle(n).opacity+getComputedStyle(n.querySelector('text')).fill:''})()") in ('1rgb(107, 100, 87)',''))

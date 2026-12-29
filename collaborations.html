@@ -49,22 +49,35 @@
     section { background: var(--page); border: 1px solid var(--rule); padding: 18px; margin-top: 18px; }
     .hint { display: none; color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
 
-    .netwrap { overflow-x: auto; }
-    svg { width: 100%; height: auto; display: block; }
-    .edge { fill: none; stroke: #8b1a2a; stroke-linecap: round; opacity: .22; transition: opacity .15s; }
-    .edge.on { opacity: .85; }
-    svg.hl .edge:not(.on) { opacity: .04; }
-    .node { cursor: pointer; outline: none; }
-    .node text { font-size: 13px; fill: #1a1814; }
-    svg.hl .node:not(.on) circle.dot { opacity: .3; }
+    .netgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+    .netgrid section { margin-top: 18px; }
+    #net-detail { max-height: 760px; overflow-y: auto; overflow-wrap: anywhere; }
+    .nettools { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; margin-bottom: 8px; }
+    .nettools label { display: flex; align-items: center; gap: 6px; min-height: 32px; margin-right: auto; }
+    .nettools input { width: 18px; height: 18px; }
+    .nettools .ghost { min-width: 34px; padding: 5px 9px; }
+    .netwrap { border: 1px solid var(--rule); }
+    svg#svg { width: 100%; height: 640px; display: block; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+    svg#svg.zoomed { touch-action: none; }
+    svg#svg.drag { cursor: grabbing; }
+    .edge { stroke: #a89e8d; opacity: .65; }
+    .edge.on { stroke: #8b1a2a; opacity: 1; }
+    svg.hl .edge:not(.on) { opacity: .1; }
+    .node, .xnode { cursor: pointer; outline: none; }
+    .node text, .xnode text { font-size: 13px; fill: #1a1814; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+    .xnode text { font-size: 12px; fill: #6b6457; }
+    .nolabel text { display: none; }
+    svg.hl .node:not(.on) circle.dot, svg.hl .xnode:not(.on) circle.dot { opacity: .2; }
     svg.hl .node:not(.on) text { fill: #6b6457; }          /* estompé mais lisible (plus de 5:1) */
     svg.hl .node.on text { font-weight: 700; }
-    .node .hit { fill: transparent; stroke: none; }          /* zone de clic d'au moins 24 px */
+    .node .hit, .xnode .hit { fill: transparent; stroke: none; }   /* zone de clic d'au moins 24 px */
     .node:focus-visible .hit { stroke: var(--focus); stroke-width: 3; }
     .node:focus-visible text { fill: var(--focus); text-decoration: underline; }
     .jump { display: inline-block; padding: 4px 0; margin-bottom: 6px; }
     .jump:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: 0; }
-    .node[aria-pressed="true"] circle.dot { stroke: var(--ink); stroke-width: 3; }
+    .node[aria-pressed="true"] circle.dot, .xnode.sel circle.dot { stroke: var(--ink); stroke-width: 3; }
+    .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #8b1a2a; margin-right: 4px; }
+    .key.x { background: #a89e8d; margin-left: 12px; }
 
     #detail { min-height: 3em; }
     #detail ul, .pubs { list-style: none; }
@@ -90,15 +103,17 @@
     #ext summary .n { font-variant-numeric: tabular-nums; white-space: nowrap; }
     #ext .with { color: var(--muted); font-size: .85rem; margin: 4px 0 6px; }
 
+    @media (max-width: 900px) {
+      .netgrid { display: block; }
+      #net-detail { max-height: none; }
+    }
     @media (max-width: 740px) {
       .institution-bar { padding: 0 16px; }
       .institution-bar .tagline { display: none; }
       .topnav { padding: 0 12px; overflow-x: auto; }
       h1 { font-size: 1.7rem; }
-      svg { min-width: 780px; }
-      .hint { display: block; }
+      svg#svg { height: 480px; }
     }
-    @media (prefers-reduced-motion: reduce) { .edge { transition: none; } }
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/site.css">
@@ -143,7 +158,7 @@
     <div class="sh-head">
       <p class="sh-eyebrow">LAREQUOI · Zotero · <span>Collaborations</span></p>
       <h1>Qui collabore <em>avec qui ?</em></h1>
-      <p class="sh-desc">Chaque lien représente des publications cosignées par deux membres du laboratoire ; plus il est épais, plus elles sont nombreuses. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. La page présente également les collaborateurs externes : auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres.</p>
+      <p class="sh-desc">Chaque lien représente des publications cosignées ; plus il est épais, plus elles sont nombreuses. Les chercheurs qui publient ensemble sont proches sur le schéma. Seuls les auteurs sont comptés (pas les directeurs d’ouvrage lorsqu’il y a des auteurs), et une publication présente sous plusieurs formes (article et communication de même titre) n’est comptée qu’une fois, à l’année de sa première version. La page présente également les collaborateurs externes : auteurs extérieurs au laboratoire ayant cosigné plusieurs publications avec ses membres.</p>
       <div class="sh-rule"></div>
     </div>
 
@@ -155,19 +170,27 @@
     <div id="status" role="status" aria-live="polite">Chargement des publications…</div>
     <div id="warn" hidden></div>
 
-    <section aria-labelledby="h-net">
-      <h2 id="h-net">Réseau</h2>
-      <p class="hint">Faites défiler le schéma horizontalement, ou choisissez un chercheur dans la liste plus bas.</p>
-      <a class="jump" href="#h-people">Passer le schéma et aller à la liste des chercheurs</a>
-      <div class="netwrap"><svg id="svg" viewBox="0 0 900 900" role="group" aria-label="Réseau de collaborations entre chercheurs du laboratoire"></svg></div>
-      <p class="muted" style="margin-top:6px">Cliquez, touchez ou appuyez sur Entrée sur un nom pour le sélectionner ; Échap retire la sélection.</p>
-    </section>
+    <div class="netgrid">
+      <section aria-labelledby="h-net">
+        <h2 id="h-net">Réseau</h2>
+        <a class="jump" href="#h-people">Passer le schéma et aller à la liste des chercheurs</a>
+        <div class="nettools">
+          <label><input type="checkbox" id="show-ext" checked> Auteurs extérieurs</label>
+          <button type="button" class="ghost" id="zoom-out" aria-label="Dézoomer">−</button>
+          <button type="button" class="ghost" id="zoom-in" aria-label="Zoomer">+</button>
+          <button type="button" class="ghost" id="zoom-fit">Recentrer</button>
+        </div>
+        <div class="netwrap"><svg id="svg" role="group" aria-label="Réseau de collaborations des chercheurs du laboratoire"></svg></div>
+        <p class="muted" style="margin-top:6px"><span class="key" aria-hidden="true"></span>Membres du laboratoire<span id="key-ext"><span class="key x" aria-hidden="true"></span><span id="key-ext-text"></span></span></p>
+        <p class="muted">Touchez ou cliquez sur un point pour voir le détail ; Échap retire la sélection. Zoom : boutons, deux doigts, ou Ctrl et molette.</p>
+      </section>
 
-    <section aria-labelledby="h-det">
-      <h2 id="h-det">Détail</h2>
-      <div id="detail"></div>
-      <div id="detail-say" class="visually-hidden" role="status"></div>
-    </section>
+      <section id="net-detail" aria-labelledby="h-det">
+        <h2 id="h-det">Détail</h2>
+        <div id="detail"></div>
+        <div id="detail-say" class="visually-hidden" role="status"></div>
+      </section>
+    </div>
 
     <section aria-labelledby="h-top">
       <h2 id="h-top">Collaborations les plus fréquentes</h2>
@@ -209,6 +232,8 @@
 
   <script src="/chercheurs.js"></script>
   <script src="/assets/collab-core.js"></script>
+  <script src="/assets/periode-core.js"></script>
+  <script src="/assets/reseau-core.js"></script>
   <script>
     const $ = id => document.getElementById(id);
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -216,28 +241,36 @@
     const el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const plural = (n, s, p) => n + ' ' + (n > 1 ? p : s);
 
-    let ITEMS = [], DATA = null, SEL = { i: null, pair: null }, SHOW_ALL = false, hover = null, AS_OF = '';
-    let nEls = [], eEls = [], EDGE_AT = new Map();
+    let ITEMS = [], DATA = null, SEL = { i: null, pair: null, x: null }, SHOW_ALL = false, hover = null, AS_OF = '';
+    let PERIOD = [];                                  // notices de la période choisie
+    let nEls = [], xEls = [], eEls = [], EDGE_AT = new Map(), XS = [], LINKS = [], POS = [], BASE = null;
+    const VIEW = { k: 1, x: 0, y: 0 };            // zoom et déplacement du schéma
+    const MAX_EXT = 120;                          // au-delà, le schéma deviendrait illisible
     const svg = $('svg');
 
     function pubsHtml(list){
       return '<ul class="pubs">' + list.map(p => `<li><span class="y">${esc(p.year || '—')}</span>${esc(p.title)}</li>`).join('') + '</ul>';
     }
 
+    // points : d'abord les membres (indices 0 à n-1), puis les auteurs extérieurs
     function applyHighlight(){
-      const f = hover != null ? hover : SEL.i;
+      const M = DATA.nodes.length;
+      const xi = SEL.x == null ? -1 : XS.findIndex(a => a.name === SEL.x);
+      const f = hover != null ? hover : xi >= 0 ? M + xi : SEL.i;
       const pair = hover == null ? SEL.pair : null;
       const on = new Set(), onE = new Set();
       if (pair) { on.add(pair[0]); on.add(pair[1]); const k = EDGE_AT.get(pair[0] + '-' + pair[1]); if (k != null) onE.add(k); }
       else if (f != null) {
-        on.add(f); Object.keys(DATA.nodes[f].links).forEach(j => on.add(+j));
-        DATA.edges.forEach((e, j) => { if (e.a === f || e.b === f) onE.add(j); });
+        on.add(f);
+        LINKS.forEach((e, j) => { if (e.a === f || e.b === f) { onE.add(j); on.add(e.a); on.add(e.b); } });
       }
       svg.classList.toggle('hl', on.size > 0);
       nEls.forEach((g, i) => g.classList.toggle('on', on.has(i)));
+      xEls.forEach((g, i) => { g.classList.toggle('on', on.has(M + i)); g.classList.toggle('sel', xi === i); });
       eEls.forEach((p, j) => p.classList.toggle('on', onE.has(j)));
       nEls.forEach((g, i) => g.setAttribute('aria-pressed', String(SEL.i === i && !SEL.pair)));
-      $('reset').hidden = SEL.i == null && !SEL.pair;
+      $('reset').hidden = SEL.i == null && !SEL.pair && SEL.x == null;
+      placeLabels(on);
     }
 
     function renderDetail(){
@@ -249,6 +282,11 @@
           + `<p style="margin-top:10px"><button type="button" class="ghost" data-i="${a}">← Voir ${esc(DATA.nodes[a].nom)}</button> <button type="button" class="ghost" data-i="${b}">← Voir ${esc(DATA.nodes[b].nom)}</button></p>`;
         return;
       }
+      const x = SEL.x != null && XS.find(a => a.name === SEL.x);
+      if (x) {
+        box.innerHTML = `<h3>${esc(x.name)}</h3><p>Auteur extérieur au laboratoire : ${plural(x.n, 'publication cosignée', 'publications cosignées')} avec ${x.lab.map(l => esc(l.nom) + ' (' + l.n + ')').join(', ')}.</p>` + pubsHtml(x.pubs);
+        return;
+      }
       if (SEL.i == null) { box.textContent = 'Sélectionnez un chercheur dans le schéma, dans la liste ou dans le classement pour voir ses collaborations et ses publications.'; return; }
       const n = DATA.nodes[SEL.i], links = Object.entries(n.links).sort((p, q) => q[1] - p[1] || DATA.nodes[p[0]].nom.localeCompare(DATA.nodes[q[0]].nom, 'fr'));
       box.innerHTML = `<h3>${esc(n.nom)}</h3><p>${plural(n.pubs, 'publication', 'publications')} dans le laboratoire sur la période, ${links.length ? 'cosignées avec :' : 'aucune collaboration interne.'}</p>`
@@ -257,11 +295,12 @@
         + `<p style="margin-top:10px"><a href="/chercheur.html?nom=${encodeURIComponent(n.nom)}">Voir la fiche de ${esc(n.nom)}</a></p>`;
     }
 
-    function select(i, pair){
-      SEL = { i: pair ? null : i, pair: pair || null };
+    function select(i, pair, x){
+      SEL = { i: pair ? null : i, pair: pair || null, x: x || null };
       applyHighlight(); renderDetail();
+      $('net-detail').scrollTop = 0;
       const N = DATA.nodes;
-      $('detail-say').textContent = pair ? `${N[pair[0]].nom} et ${N[pair[1]].nom} : détail affiché sous le schéma.` : i != null ? `${N[i].nom} : ${plural(N[i].pubs, 'publication', 'publications')}, détail affiché sous le schéma.` : 'Sélection retirée.';
+      $('detail-say').textContent = pair ? `${N[pair[0]].nom} et ${N[pair[1]].nom} : détail affiché.` : x ? `${x} : détail affiché.` : i != null ? `${N[i].nom} : ${plural(N[i].pubs, 'publication', 'publications')}, détail affiché.` : 'Sélection retirée.';
     }
 
     function renderTop(){
@@ -279,45 +318,152 @@
         .map(({ n, i }) => `<li><button type="button" data-i="${i}">${esc(n.nom)}</button><span class="m">${plural(n.pubs, 'publication', 'publications')} · ${plural(Object.keys(n.links).length, 'collaborateur', 'collaborateurs')}</span></li>`).join('');
     }
 
-    // cadre ajusté au contenu : les noms longs ne sont plus coupés au bord du schéma
-    function fitView(){
-      let b; try { b = svg.getBBox(); } catch (e) { return; }
-      if (!b.width) return;
-      const m = 10, x = Math.min(60, b.x - m), y = Math.min(60, b.y - m), X = Math.max(840, b.x + b.width + m), Y = Math.max(840, b.y + b.height + m);
-      svg.setAttribute('viewBox', [x, y, X - x, Y - y].map(v => Math.round(v)).join(' '));
+    // ── Dessin du réseau ──
+    const radius = i => i < DATA.nodes.length ? 5 + Math.min(11, Math.sqrt(DATA.nodes[i].pubs) * 2.2) : 4.5;
+    const screen = i => ({ x: POS[i].x * VIEW.k + VIEW.x, y: POS[i].y * VIEW.k + VIEW.y });
+
+    // le zoom écarte les points sans grossir les noms ni les cercles
+    function paint(){
+      POS.forEach((_, i) => { const p = screen(i), g = i < nEls.length ? nEls[i] : xEls[i - nEls.length]; g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`); });
+      LINKS.forEach((e, j) => { const A = screen(e.a), B = screen(e.b), l = eEls[j]; l.setAttribute('x1', A.x.toFixed(1)); l.setAttribute('y1', A.y.toFixed(1)); l.setAttribute('x2', B.x.toFixed(1)); l.setAttribute('y2', B.y.toFixed(1)); });
+      svg.classList.toggle('zoomed', VIEW.k > 1.01);
     }
 
-    function draw(){
-      DATA = CollabCore.compute(ITEMS, CHERCHEURS, { year: $('yr').value });
-      const { nodes, edges } = DATA, cx = 450, cy = 450, R = 250;
-      EDGE_AT = new Map(edges.map((e, j) => [e.a + '-' + e.b, j]));
-      if (SEL.pair && !EDGE_AT.has(SEL.pair.join('-'))) SEL = { i: null, pair: null };
+    // Chaque nom est posé sous, sur, à droite ou à gauche de son point ; faute de place, il est masqué (il revient en zoomant ou au survol)
+    function placeLabels(on){
+      if (!BASE) return;
+      const M = nEls.length, all = nEls.concat(xEls), W = BASE.w, H = BASE.h;
+      const boxes = all.map((_, i) => { const p = screen(i), r = radius(i); return [p.x - r, p.y - r, p.x + r, p.y + r]; });
+      const free = b => b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H && !boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+      const rank = i => (on.has(i) ? 1000 : 0) + (i < M ? 100 + DATA.nodes[i].pubs / 1000 : 0);
+      all.map((_, i) => i).sort((i, j) => rank(j) - rank(i)).forEach(i => {
+        const g = all[i], wanted = i < M || on.has(i) || VIEW.k >= 1.8;
+        g.classList.toggle('nolabel', !wanted);
+        if (!wanted) return;
+        const t = g.querySelector('text'), p = screen(i), r = radius(i), w = t.getComputedTextLength(), h = 14;
+        const spots = [[0, r + 12, 'middle'], [0, -r - 5, 'middle'], [r + 5, 4, 'start'], [-r - 5, 4, 'end']];
+        const box = ([dx, dy, a]) => { const x = p.x + dx - (a === 'middle' ? w / 2 : a === 'end' ? w : 0); return [x, p.y + dy - 11, x + w, p.y + dy - 11 + h]; };
+        const spot = spots.find(s => free(box(s))) || (i === hover || (i < M && SEL.i === i) ? spots[0] : null);
+        g.classList.toggle('nolabel', !spot);
+        if (!spot) return;
+        t.setAttribute('x', spot[0]); t.setAttribute('y', spot[1]); t.setAttribute('text-anchor', spot[2]);
+        boxes.push(box(spot));
+      });
+    }
+
+    function redraw(){ paint(); applyHighlight(); }
+
+    function zoom(f, cx, cy){
+      if (!BASE) return;
+      if (cx == null) { cx = BASE.w / 2; cy = BASE.h / 2; }
+      const k = Math.min(5, Math.max(1, VIEW.k * f)), r = k / VIEW.k;
+      VIEW.x = cx - (cx - VIEW.x) * r; VIEW.y = cy - (cy - VIEW.y) * r; VIEW.k = k;
+      if (k === 1) VIEW.x = VIEW.y = 0;
+      redraw();
+    }
+
+    function node(i, cls, name, attrs){
+      const g = el('g', Object.assign({ class: cls }, attrs)), r = radius(i);
+      const nl = i < DATA.nodes.length && !Object.keys(DATA.nodes[i].links).length && !LINKS.some(e => e.a === i || e.b === i);
+      g.append(el('circle', { class: 'hit', r: Math.max(r + 4, 12.5) }), el('circle', { class: 'dot', r, fill: cls === 'xnode' ? '#a89e8d' : nl ? '#fff' : '#8b1a2a', stroke: nl ? '#8b1a2a' : 'none', 'stroke-width': 2 }));
+      const t = el('text'); t.textContent = name.length > 28 ? name.slice(0, 24).trim() + '…' : name; g.append(t);    // nom complet lu et affiché dans le détail
+      g.addEventListener('mouseenter', () => { if (drag) return; hover = i; applyHighlight(); });
+      g.addEventListener('mouseleave', () => { if (drag) return; hover = null; applyHighlight(); });
+      g.dataset.n = i;
+      svg.append(g); return g;
+    }
+
+    function drawNetwork(){
+      const { nodes, edges } = DATA, M = nodes.length;
+      XS = []; let hidden = 0;
+      if ($('show-ext').checked) {
+        const all = CollabCore.externals(PERIOD, CHERCHEURS, { year: yearChoice(), min: 2, exclude: EXTERNAL_EXCLUDE }).list;
+        XS = all.slice(0, MAX_EXT); hidden = all.length - XS.length;
+      }
+      const at = new Map(nodes.map((n, i) => [n.nom, i]));
+      LINKS = edges.map(e => ({ a: e.a, b: e.b, w: e.pubs.length, title: `${nodes[e.a].nom} et ${nodes[e.b].nom} : ${plural(e.pubs.length, 'publication', 'publications')}` }));
+      XS.forEach((x, k) => x.lab.forEach(l => LINKS.push({ a: at.get(l.nom), b: M + k, w: l.n, title: `${l.nom} et ${x.name} : ${plural(l.n, 'publication', 'publications')}` })));
       svg.replaceChildren(); hover = null;
-      // les plus connectés d'abord, répartis sur le cercle
-      const order = nodes.map((n, i) => i).sort((i, j) => Object.keys(nodes[j].links).length - Object.keys(nodes[i].links).length || nodes[i].nom.localeCompare(nodes[j].nom, 'fr'));
-      order.forEach((idx, k) => { const t = 2 * Math.PI * k / nodes.length - Math.PI / 2; nodes[idx].x = cx + R * Math.cos(t); nodes[idx].y = cy + R * Math.sin(t); nodes[idx].t = t; });
-      const max = Math.max(1, ...edges.map(e => e.pubs.length));
-      eEls = edges.map(e => {
-        const A = nodes[e.a], B = nodes[e.b];
-        const p = el('path', { class: 'edge', 'aria-hidden': 'true', d: `M${A.x},${A.y} Q${cx},${cy} ${B.x},${B.y}`, 'stroke-width': 1.5 + 6 * e.pubs.length / max });
-        const t = el('title'); t.textContent = `${A.nom} et ${B.nom} : ${plural(e.pubs.length, 'publication', 'publications')}`; p.append(t);
-        svg.append(p); return p;
+      const w = svg.clientWidth || 700, h = svg.clientHeight || 600;
+      BASE = { w, h };
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      VIEW.k = 1; VIEW.x = VIEW.y = 0;
+      POS = Reseau.fit(Reseau.layout(M + XS.length, LINKS, w / h), w, h, Math.min(60, w / 8), 30);
+      const max = Math.max(1, ...LINKS.map(e => e.w));
+      eEls = LINKS.map(e => {
+        const l = el('line', { class: 'edge', 'aria-hidden': 'true', 'stroke-width': (1 + 4 * e.w / max).toFixed(1) });
+        const t = el('title'); t.textContent = e.title; l.append(t); svg.append(l); return l;
       });
+      // les auteurs extérieurs sont dessinés d'abord : les membres restent au premier plan
+      xEls = XS.map((x, k) => node(M + k, 'xnode', x.name, { 'aria-hidden': 'true' }));
       nEls = nodes.map((n, i) => {
-        const nl = Object.keys(n.links).length, r = 5 + Math.min(14, Math.sqrt(n.pubs) * 2.5);
-        const g = el('g', { class: 'node', tabindex: 0, role: 'button', 'aria-pressed': 'false',
-          'aria-label': `${n.nom} : ${plural(n.pubs, 'publication', 'publications')}, ${plural(nl, 'collaborateur', 'collaborateurs')}` });
-        const hr = Math.max(r + 4, 16), lx = n.x + (hr + 5) * Math.cos(n.t), ly = n.y + (hr + 5) * Math.sin(n.t), right = Math.cos(n.t) >= 0, deg = n.t * 180 / Math.PI;
-        g.append(el('circle', { class: 'hit', cx: n.x, cy: n.y, r: hr }), el('circle', { class: 'dot', cx: n.x, cy: n.y, r, fill: nl ? '#8b1a2a' : '#8c8272' }));
-        const t = el('text', { x: lx, y: ly + 4, 'text-anchor': right ? 'start' : 'end', transform: `rotate(${right ? deg : deg + 180} ${lx} ${ly})` }); t.textContent = n.nom; g.append(t);
-        const enter = () => { hover = i; applyHighlight(); }, leave = () => { hover = null; applyHighlight(); };
-        g.addEventListener('mouseenter', enter); g.addEventListener('focus', enter);
-        g.addEventListener('mouseleave', leave); g.addEventListener('blur', leave);
-        g.addEventListener('click', e => { e.stopPropagation(); select(i); });
+        const nl = Object.keys(n.links).length;
+        const g = node(i, 'node', n.nom, { tabindex: 0, role: 'button', 'aria-pressed': 'false',
+          'aria-label': `${n.nom} : ${plural(n.pubs, 'publication', 'publications')}, ${plural(nl, 'collaborateur', 'collaborateurs')} dans le laboratoire` });
+        g.addEventListener('focus', () => { hover = i; applyHighlight(); });
+        g.addEventListener('blur', () => { hover = null; applyHighlight(); });
         g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } });
-        svg.append(g); return g;
+        return g;
       });
-      fitView();
+      $('key-ext').hidden = !$('show-ext').checked;
+      $('key-ext-text').textContent = 'Auteurs extérieurs (au moins 2 publications' + (hidden ? `, les ${MAX_EXT} plus fréquents` : '') + ')';
+      paint();
+    }
+
+    // glisser le fond déplace le schéma, glisser un point le déplace (souris) ; deux doigts zooment
+    const PTR = new Map(); let drag = null, moved = false;
+    const local = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    svg.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      PTR.set(e.pointerId, local(e));
+      if (PTR.size === 1) { const g = e.target.closest('[data-n]'); moved = false; drag = { from: local(e), n: g && e.pointerType === 'mouse' ? +g.dataset.n : null }; }
+    });
+    svg.addEventListener('pointermove', e => {
+      if (!drag || !PTR.has(e.pointerId)) return;
+      const p = local(e), old = PTR.get(e.pointerId);
+      if (PTR.size === 2) {
+        const o = [...PTR].find(([id]) => id !== e.pointerId)[1];
+        const before = Math.hypot(old.x - o.x, old.y - o.y), after = Math.hypot(p.x - o.x, p.y - o.y);
+        PTR.set(e.pointerId, p); moved = true;
+        if (before > 0) zoom(after / before, (p.x + o.x) / 2, (p.y + o.y) / 2);
+        return;
+      }
+      if (!moved && Math.hypot(p.x - drag.from.x, p.y - drag.from.y) < 6) return;
+      if (!moved) { moved = true; svg.classList.add('drag'); try { svg.setPointerCapture(e.pointerId); } catch (err) { /* pointeur déjà relâché */ } }
+      PTR.set(e.pointerId, p);
+      if (drag.n != null) POS[drag.n] = { x: (p.x - VIEW.x) / VIEW.k, y: (p.y - VIEW.y) / VIEW.k };
+      else if (VIEW.k > 1 || e.pointerType === 'mouse') { VIEW.x += p.x - old.x; VIEW.y += p.y - old.y; }
+      redraw();
+    });
+    const release = e => { PTR.delete(e.pointerId); if (!PTR.size) { drag = null; svg.classList.remove('drag'); } };
+    addEventListener('pointerup', release); addEventListener('pointercancel', release);
+    svg.addEventListener('click', e => {
+      if (!DATA) return;
+      if (moved) { moved = false; return; }          // fin d'un glissement : pas une sélection
+      const g = e.target.closest('[data-n]'), M = DATA.nodes.length;
+      if (!g) return select(null);
+      const i = +g.dataset.n;
+      if (i < M) select(i); else select(null, null, XS[i - M].name);
+    });
+    svg.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); const p = local(e); zoom(Math.exp(-e.deltaY / 100), p.x, p.y); }, { passive: false });
+    $('zoom-in').addEventListener('click', () => zoom(1.4));
+    $('zoom-out').addEventListener('click', () => zoom(1 / 1.4));
+    $('zoom-fit').addEventListener('click', () => { if (DATA) { drawNetwork(); applyHighlight(); } });
+    $('show-ext').addEventListener('change', () => { if (!DATA) return; if (SEL.x != null) SEL = { i: null, pair: null, x: null }; drawNetwork(); applyHighlight(); renderDetail(); });
+    let resize = 0;
+    addEventListener('resize', () => { clearTimeout(resize); resize = setTimeout(() => { if (DATA && BASE && (svg.clientWidth !== BASE.w || svg.clientHeight !== BASE.h)) { drawNetwork(); applyHighlight(); } }, 200); });
+
+    // « Depuis 2024 » : on écarte d'abord les notices antérieures (même règle que le Suivi, notices sans date comprises)
+    const yearChoice = () => $('yr').value === 'eval' ? '' : $('yr').value;
+
+    function draw(){
+      PERIOD = $('yr').value === 'eval' ? ITEMS.filter(it => !Periode.isArchive(it)) : ITEMS;
+      DATA = CollabCore.compute(PERIOD, CHERCHEURS, { year: yearChoice() });
+      const { nodes, edges } = DATA;
+      EDGE_AT = new Map(edges.map((e, j) => [e.a + '-' + e.b, j]));
+      if (SEL.pair && !EDGE_AT.has(SEL.pair.join('-'))) SEL = { i: null, pair: null, x: null };
+      drawNetwork();
+      if (SEL.x != null && !XS.some(a => a.name === SEL.x)) SEL.x = null;
       renderTop(); renderPeople(); applyHighlight(); renderDetail(); renderExternal();
 
       const nPubs = new Set(nodes.flatMap(n => n.list)).size;
@@ -325,7 +471,7 @@
       const w = $('warn');
       if (DATA.ambiguous.length) {
         w.hidden = false;
-        w.innerHTML = `<b>Signatures ambiguës non comptées :</b> ` + DATA.ambiguous.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
+        w.innerHTML = `<b>Signatures ambiguës non comptées :</b> ` + DATA.ambiguous.map(a => `« ${esc(a.name)} » (${a.candidates.map(esc).join(' ou ')})`).join(' ; ')
           + `. Renseignez le prénom complet dans Zotero pour les attribuer.`;
       } else w.hidden = true;
     }
@@ -338,9 +484,8 @@
       else select(+b.dataset.i);
       $('detail').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
-    svg.addEventListener('click', () => { if (DATA) select(null); });
     $('reset').addEventListener('click', () => { select(null); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && DATA && (SEL.i != null || SEL.pair)) select(null); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && DATA && (SEL.i != null || SEL.pair || SEL.x != null)) select(null); });
     $('yr').addEventListener('change', () => { if (DATA) draw(); });
 
 
@@ -351,7 +496,7 @@
     let EXT = null, EXT_SHOW_ALL = false;
 
     function renderExternal(){
-      EXT = CollabCore.externals(ITEMS, CHERCHEURS, { year: $('yr').value, min: +$('ext-min').value, exclude: EXTERNAL_EXCLUDE });
+      EXT = CollabCore.externals(PERIOD, CHERCHEURS, { year: yearChoice(), min: +$('ext-min').value, exclude: EXTERNAL_EXCLUDE });
       const q = CollabCore.norm($('ext-q').value);
       const list = EXT.list.filter(a => !q || CollabCore.norm(a.name).includes(q));
       const rows = EXT_SHOW_ALL ? list : list.slice(0, 20);
@@ -410,8 +555,8 @@
       }
       const cur = $('yr').value;
       const years = CollabCore.compute(ITEMS, CHERCHEURS, {}).years;
-      $('yr').replaceChildren(new Option('Toutes les années', ''), ...years.map(y => new Option(y, y)));
-      $('yr').value = years.includes(cur) ? cur : '';
+      $('yr').replaceChildren(new Option('Toutes les années', ''), new Option(`Depuis ${Periode.START}`, 'eval'), ...years.map(y => new Option(y, y)));
+      $('yr').value = cur === 'eval' || years.includes(cur) ? cur : '';
       draw();
     }
     load();
