@@ -2,21 +2,24 @@
 // Import par lot : reçoit jusqu'à 20 notices (déjà vérifiées par la page d'import) et les crée dans Zotero.
 //   POST { items: [ {pubType,title,authors,date,...,extra} ], token: <32 hex>, hp: "" }
 //   → 200 { results: [ {ok:true,key,url} | {ok:true,waiting:true} | {ok:false,error} ... ], created, waiting, failed }
-//   lot, start (facultatifs) : même import, rang de la première notice (voir lib/attente.js)
+//   uids (facultatif) : un repère de 32 hexa par notice, le même à chaque nouvel essai (voir lib/zotero-create.js)
+//   lot, start, ranks (facultatifs) : même import, rang de la première notice ou de chacune (voir lib/attente.js)
 //
 // Administrateur connecté : ajout direct. Sans connexion : salle d'attente si elle est allumée, ajout direct sinon.
 //
 // Page ouverte sans connexion (choix du laboratoire) : mêmes garde-fous que la déclaration
 // (origine du site, plafond par IP, champ piège, validation stricte) + plafond de notices par envoi
-// et jeton d'écriture Zotero (un renvoi du même paquet ne crée pas de doublon).
+// et clé Zotero fixée d'avance (un renvoi ne crée pas de doublon). Le plafond de l'heure ne concerne pas un administrateur connecté.
 const { buildItem } = require("./lib/zotero-item");
 const { spend } = require("./lib/budget");
 const { text, json, sameSite, limiter, zoteroUrl } = require("./lib/guard");
 const attente = require("./lib/attente");
+const { zotero } = require("./lib/corrections");
+const { createItems } = require("./lib/zotero-create");
 
-const MAX_ITEMS = 20;
+const MAX_ITEMS = 20, HEX = /^[0-9a-f]{32}$/;
 const MAX_BODY = 400 * 1024;
-const MAX_PER_HOUR = 600; // disjoncteur global : au plus 600 notices importées par heure, toutes adresses confondues
+const MAX_PER_HOUR = 600; // disjoncteur global : au plus 600 notices importées sans connexion par heure, toutes adresses confondues
 const tooMany = limiter(10 * 60 * 1000, 60); // 60 envois de 20 notices au plus par 10 min et par IP (un fichier de 500 notices = 25 envois)
 
 exports.handler = async (event, context) => {
@@ -49,34 +52,23 @@ exports.handler = async (event, context) => {
     });
 
     if (toSend.length) {
-      if (!(await spend(event, "import", toSend.length, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel d'imports en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
+      if (!way.auth && !(await spend(event, "import", toSend.length, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel d'imports en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
       if (way.wait) {
-        try { await attente.put(event, { from: "Import", lot: p.lot, start: p.start }, toSend); }
+        try { await attente.put(event, { from: "Import", lot: p.lot, start: p.start, ranks: Array.isArray(p.ranks) ? map.map((i) => p.ranks[i]) : null }, toSend); }
         catch (e) { console.error("attente :", e && e.message ? e.message : e); return text(503, "Vos notices n’ont pas pu être enregistrées pour le moment. Réessayez dans un instant."); }
         map.forEach((i) => { results[i] = { ok: true, waiting: true }; });
         return json(200, { results, created: 0, waiting: toSend.length, failed: results.length - toSend.length });
       }
-      const token = /^[0-9a-f]{32}$/.test(String(p.token || "")) ? p.token : require("crypto").randomBytes(16).toString("hex");
-      const r = await fetch(`https://api.zotero.org/${libType}/${libId}/items`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Zotero-API-Key": apiKey, "Zotero-API-Version": "3", "Zotero-Write-Token": token },
-        body: JSON.stringify(toSend), signal: AbortSignal.timeout(20000) });
-      const raw = await r.text();
-      let body = null; try { body = JSON.parse(raw); } catch (_) {}
-      if (r.status === 412) return text(409, "Ce paquet a déjà été envoyé : ses notices existent probablement dans Zotero. Rechargez le fichier pour revérifier les doublons.");
-      if (r.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
-      if (r.status === 429 || r.status >= 500) return text(503, "Zotero est momentanément indisponible. Réessayez dans un instant.");
-      if (!r.ok || !body) return text(502, "Réponse inattendue de Zotero (code " + r.status + ").");
-      toSend.forEach((_, j) => {
-        const i = map[j];
-        const ok = body.successful && body.successful[String(j)];
-        const same = body.unchanged && body.unchanged[String(j)];
-        const bad = body.failed && body.failed[String(j)];
-        if (ok) results[i] = { ok: true, key: ok.key || "", url: zoteroUrl(libType, libId, ok.key) };
-        else if (same) results[i] = { ok: true, key: String(same), url: zoteroUrl(libType, libId, String(same)), unchanged: true };
-        else if (bad) results[i] = { ok: false, error: "Refusée par Zotero : " + String(bad.message || "motif inconnu").slice(0, 200) };
-        else results[i] = { ok: false, error: "Réponse de Zotero incomplète pour cette notice." };
-      });
+      // repère propre à chaque notice, gardé par la page d'un essai à l'autre : même repère, même clé Zotero, donc jamais deux notices
+      const token = HEX.test(String(p.token || "")) ? p.token : require("crypto").randomBytes(16).toString("hex"), uids = Array.isArray(p.uids) ? p.uids : [];
+      let made;
+      try { made = await createItems(zotero(), map.map((i) => (HEX.test(String(uids[i])) ? uids[i] : `${token}:${i}`)), toSend); }
+      catch (e) {
+        console.error("import :", e && e.message ? e.message : e);
+        if (e && e.status === 403) return text(502, "Zotero refuse l'écriture (clé sans droit d'écriture ?). Prévenez l'administrateur.");
+        return text(503, "Zotero n’a pas répondu à temps. Réessayez dans un instant : une notice déjà créée ne le sera pas deux fois.");
+      }
+      made.forEach((m, j) => { results[map[j]] = m.ok ? { ok: true, key: m.key, url: zoteroUrl(libType, libId, m.key), ...(m.existing ? { existing: true } : {}) } : { ok: false, error: m.error }; });
     }
     const created = results.filter((x) => x && x.ok).length;
     return json(200, { results, created, failed: results.length - created });

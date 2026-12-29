@@ -9,9 +9,10 @@
 //   POST { action:"essai" }                                          → { items }     faux envoi, jamais écrit dans Zotero
 const { json, limiter, sameSite, zoteroUrl } = require("./lib/guard");
 const { requireUser } = require("./lib/auth");
-const { buildItem, s } = require("./lib/zotero-item");
+const { buildItem, sanitizeExtra, s } = require("./lib/zotero-item");
 const { zotero } = require("./lib/corrections");
 const journal = require("./lib/journal");
+const { createItems } = require("./lib/zotero-create");
 const A = require("./lib/attente");
 
 const tooMany = limiter(60 * 1000, 120), bad = (message) => json(400, { error: "bad_request", message });
@@ -23,14 +24,16 @@ const ESSAI = [
   { pubType: "journalArticle", title: "La réunion du lundi comme rituel de gestion : une enquête inventée", authors: [who("Alix", "Fictif")], date: "2024", publication: "Revue imaginaire de gestion" },
 ];
 
-// → { ok, key, url } ou { ok:false, error }
-async function toZotero(z, id, item) {
-  const r = await fetch(z.url, { method: "POST", headers: { ...z.headers, "Content-Type": "application/json", "Zotero-Write-Token": A.token(id) }, body: JSON.stringify([item]), signal: AbortSignal.timeout(8000) });
-  if (r.status === 412) return { ok: true, key: "", url: "" };                    // déjà créée par un premier envoi du même jeton
-  const d = await r.json().catch(() => null), done = r.ok && d && ((d.successful && d.successful["0"]) || (d.unchanged && d.unchanged["0"]));
-  if (done) { const key = done.key || (typeof done === "string" ? done : ""); return { ok: true, key, url: zoteroUrl(process.env.ZOTERO_LIBRARY_TYPE, process.env.ZOTERO_LIBRARY_ID, key) }; }
-  if (r.ok && d && d.failed && d.failed["0"]) return { ok: false, error: "Refusée par Zotero : " + s(d.failed["0"].message || "motif inconnu", 200) };
-  return { ok: false, error: r.status === 403 ? "Zotero refuse l’écriture : la clé n’a peut-être plus ce droit." : "Zotero ne répond pas pour le moment : la notice reste en attente." };
+// → { ok, key, url, note } ou { ok:false, error } ; la clé Zotero dépend de l'identifiant de l'envoi : accepter deux fois ne crée qu'une notice (lib/zotero-create.js)
+async function toZotero(z, id, item, change) {
+  let r;
+  try { [r] = await createItems(z, ["attente:" + id], [item]); }
+  catch (e) { console.error("admin-attente (Zotero) :", e && e.message); return { ok: false, error: e && e.status === 403 ? "Zotero refuse l’écriture : la clé n’a peut-être plus ce droit." : "Zotero ne répond pas pour le moment : la notice reste en attente." }; }
+  if (!r.ok) return r;
+  // un premier essai avait abouti sans que sa réponse arrive : la notice a peut-être été créée avant la correction
+  const plain = (f, v) => (f === "creators" ? JSON.stringify((v || []).map((c) => [c.firstName || "", c.lastName || c.name || ""])) : String(v == null ? "" : v).trim());
+  const old = r.existing && Object.keys(change || {}).some((f) => plain(f, r.data[f]) !== plain(f, item[f]));
+  return { ok: true, key: r.key, url: zoteroUrl(process.env.ZOTERO_LIBRARY_TYPE, process.env.ZOTERO_LIBRARY_ID, r.key), ...(old ? { note: `« ${s(r.data.title, 120)} » était déjà dans Zotero, sans votre dernière correction : à corriger dans Zotero.` } : {}) };
 }
 async function accept(event, auth, list) {
   const { found, accepted } = await A.take(event, list.map((x) => x.id)), z = zotero(), results = [], added = [];
@@ -39,10 +42,11 @@ async function accept(event, auth, list) {
     const rec = found.get(x.id); if (!rec) return { id: x.id, ok: false, gone: true, error: "Cette notice n’est plus en attente : rechargez la page." };
     const e = A.edit(rec.item, x.edit); if (e.error) return { id: x.id, ok: false, error: e.error };
     if (!rec.essai && !z) return { id: x.id, ok: false, error: "Configuration Zotero incomplète côté serveur." };
-    let r; try { r = rec.essai ? { ok: true, essai: true } : await toZotero(z, x.id, e.item); } catch (err) { console.error("admin-attente (Zotero) :", err && err.message); r = { ok: false, error: "Zotero ne répond pas pour le moment : la notice reste en attente." }; }
+    const item = { ...e.item, extra: sanitizeExtra(e.item.extra, 4000) };      // nettoyé de nouveau : la notice a pu arriver avant un renforcement du contrôle
+    let r; try { r = rec.essai ? { ok: true, essai: true } : await toZotero(z, x.id, item, x.edit); } catch (err) { console.error("admin-attente (Zotero) :", err && err.message); r = { ok: false, error: "Zotero ne répond pas pour le moment : la notice reste en attente." }; }
     if (r.ok) {
       if (!rec.essai) added.push({ key: r.key, title: e.item.title, by: rec.by, from: rec.from });
-      try { await A.accepted(event, x.id, r.key || ""); } catch (err) { console.error("admin-attente (trace) :", err && err.message); }      // ajoutée malgré tout : le jeton évite le doublon
+      try { await A.accepted(event, x.id, r.key || ""); } catch (err) { console.error("admin-attente (trace) :", err && err.message); }      // ajoutée malgré tout : la clé fixée d'avance évite le doublon
     }
     return { id: x.id, ...r };
   };

@@ -10,7 +10,7 @@
 // Garde-fous communs (lib/guard.js) : provenance de la requête et plafond par adresse IP
 const { parseTex } = require("./lib/tex");
 const { sameSite, limiter } = require("./lib/guard");
-const { parseFlags } = require("./lib/dlab");
+const { publicFlags } = require("./lib/dlab");
 const { motsDuResume, motsCles } = require("./lib/themes");
 const tooMany = limiter(10 * 60 * 1000, 240);
 
@@ -229,7 +229,7 @@ function mapItems(zoteroWrappedItems, libraryType, libraryId) {
       tags: motsCles(d.tags),
 
       creators: Array.isArray(d.creators) ? d.creators : [],
-      flags: parseFlags(d.extra || ""),
+      flags: publicFlags(d.extra || ""),
       tex: parseTex(d.extra || ""),
       // résumé : seulement pour les communications (utile à l'export X2HAL, limite le poids de la réponse)
       abstractNote: d.itemType === "conferencePaper" ? String(d.abstractNote || "").slice(0, 3000) : "",

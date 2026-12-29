@@ -1,11 +1,11 @@
 // netlify/functions/lib/tex.js
 // Lignes « tex.nom: valeur » du champ Extra (convention Better BibTeX, lues par X2HAL et par l'export du site).
-const KEY = /^\s*tex\.([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/;
+const KEY = /^\s*tex\.([A-Za-z0-9_-]+)\s*:([^]*)$/;      // valeur nettoyée par trim() : une expression qui retire elle-même les espaces de fin peut bloquer le site sur une ligne piégée
 
 // → { nom: valeur } ; une ligne sans valeur compte comme absente
 function parseTex(extra) {
   const out = {};
-  String(extra || "").split("\n").forEach((line) => { const m = line.match(KEY); if (m && m[2]) out[m[1].toLowerCase()] = m[2]; });
+  String(extra || "").split("\n").forEach((line) => { const m = line.match(KEY); const v = m && m[2].trim(); if (v) out[m[1].toLowerCase()] = v; });
   return out;
 }
 

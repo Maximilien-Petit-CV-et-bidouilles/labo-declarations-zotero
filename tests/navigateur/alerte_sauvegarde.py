@@ -24,9 +24,9 @@ with sync_playwright() as p:
             r.abort()
         pg.route('**/*',route); pg.goto('http://localhost:%d/%s'%(P,u)); pg.wait_for_timeout(1200); return pg
     def ax(pg): pg.add_script_tag(content=axe); return pg.evaluate('axe.run().then(r=>r.violations.map(v=>v.id))')
-    for st,vis in (('ok',False),('late',True),('incomplete',True),('none',True)):
+    for st,vis in (('ok',False),('late',True),('incomplete',True),('drop',True),('none',True)):
         for w in (1280,320):
-            pg=page('admin.html',{'state':st,'latest':'2026-12-26' if st!='none' else ''},w); v=pg.locator('#backupAlert').is_visible(); chk(f'admin {st} {w}',v==vis, pg.inner_text('body')[:300])
+            pg=page('admin.html',{'state':st,'latest':'2026-12-26' if st!='none' else '','count':10,'before':134},w); v=pg.locator('#backupAlert').is_visible(); chk(f'admin {st} {w}',v==vis, pg.inner_text('body')[:300])
             if vis: print('    ',pg.inner_text('#backupAlert')); a=ax(pg); chk('  axe',a==[],a); chk('  déborde pas',pg.evaluate('document.documentElement.scrollWidth<=innerWidth'))
             if st=='late' and w==1280: pg.screenshot(path=OUT+'l5_admin.png')
             chk('  JS',pg.errs==[],pg.errs)

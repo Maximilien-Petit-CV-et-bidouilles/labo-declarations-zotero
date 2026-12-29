@@ -12,12 +12,19 @@ require.cache[require.resolve("@netlify/blobs")] = { id: "x", filename: "x", loa
     async list(o) { return { blobs: [...new Set([...Object.keys(m), ...(name === "attente" && stale ? Object.keys(stale) : [])])].filter((k) => !o || !o.prefix || k.startsWith(o.prefix)).map((key) => ({ key })) }; } };
 } } };
 const A = require(F("lib/attente.js")), { buildItem } = require(F("lib/zotero-item.js"));
-let posts, answer; const tokens = new Set();
-const reset = () => { S.attente = {}; S.journal = {}; stale = null; posts = []; answer = null; tokens.clear(); };
+let posts, answer, lost = false;      // lost : Zotero enregistre, mais sa réponse se perd
+ const lib = new Map();      // lib : notices du Zotero simulé, par clé
+const reset = () => { S.attente = {}; S.journal = {}; stale = null; posts = []; answer = null; lib.clear(); };
 global.fetch = async (url, o) => {
-  const t = o.headers["Zotero-Write-Token"], res = (st, d) => ({ ok: st < 400, status: st, json: async () => d, text: async () => JSON.stringify(d) });
+  const res = (st, d) => ({ ok: st < 400, status: st, json: async () => d, text: async () => JSON.stringify(d) });
   if (answer) return answer(res);
-  if (tokens.has(t)) return res(412, {}); tokens.add(t); const [item] = JSON.parse(o.body); posts.push(item); return res(200, { successful: { 0: { key: "KEY" + String(posts.length).padStart(5, "0") } }, failed: {} });
+  if (!o.method) return res(200, new URL(url).searchParams.get("itemKey").split(",").filter((k) => lib.has(k)).map((key) => ({ key, data: { key, ...lib.get(key) } })));
+  // Zotero : une clé déjà prise avec « version 0 » est refusée, les autres notices du paquet sont créées
+  const out = { successful: {}, unchanged: {}, failed: {} };
+  const token = o.headers["Zotero-Write-Token"];      // formulaires : pas de clé, un jeton
+  if (token) { if (lib.has(token)) return res(412, {}); const [item] = JSON.parse(o.body); lib.set(token, item); posts.push(item); return res(200, { successful: { 0: { key: "KEYFORMU" } }, failed: {} }); }
+  JSON.parse(o.body).forEach(({ key, version, ...item }, i) => { assert.match(key, /^[23456789A-HIJ-NP-Z]{8}$/); assert.equal(version, 0); if (lib.has(key)) { out.failed[i] = { code: 412, message: "existe" }; return; } lib.set(key, item); posts.push(item); out.successful[i] = { key }; });
+  return lost ? (lost = false, res(503, {})) : res(200, out);
 };
 let ip = 0;
 const call = async (method, body, o = {}) => {
@@ -37,10 +44,10 @@ test("liste, compteur, acceptation : notice envoyée telle quelle à Zotero, une
   reset(); const [a, b] = await send(["Premier titre exemplaire", "Second titre exemplaire"]);
   assert.equal((await call("GET", null, { qs: { count: "1" } })).d.pending, 2); let l = (await call("GET")).d; assert.deepEqual(l.items.map((x) => [x.id, x.by, x.from, x.item.title]), [[a.id, "Marie Durand", "Import", "Premier titre exemplaire"], [b.id, "Marie Durand", "Import", "Second titre exemplaire"]]);
   const before = { ...S.attente }; let r = (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0];
-  assert.equal(r.ok, true); assert.match(r.url, /users\/1\/items\/KEY00001$/); assert.deepEqual(posts[0], a.item); assert.match(posts[0].extra, /hal_create: yes/);
+  assert.equal(r.ok, true); assert.match(r.url, /users\/1\/items\/[2-9A-Z]{8}$/); assert.deepEqual(posts[0], a.item); assert.match(posts[0].extra, /hal_create: yes/);
   // le stockage montre encore la notice supprimée : ni liste, ni second ajout
   stale = before; assert.deepEqual((await call("GET")).d.items.map((x) => x.id), [b.id]); r = (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0]; assert.equal(r.already, true); assert.equal(posts.length, 1);
-  // même si la trace d'acceptation s'est perdue, Zotero reconnaît le jeton
+  // même si la trace d'acceptation s'est perdue, Zotero reconnaît la clé
   Object.keys(S.attente).filter((k) => k.startsWith("a/")).forEach((k) => delete S.attente[k]); r = (await call("POST", { action: "accept", items: [{ id: a.id }] })).d.results[0]; assert.equal(r.ok, true); assert.equal(posts.length, 1);
   assert.equal(journal()[0].action, "attente"); assert.equal(journal()[0].label, "Premier titre exemplaire"); assert.match(journal()[0].detail, /acceptée, envoi de Marie Durand \(Import\)/);
 });
@@ -152,4 +159,48 @@ test("doublons : les notices en attente sont trouvées, sans nom de déclarant ;
     assert.equal((await check({ doi: "10.1000/abc", title: "Tout autre titre sans rapport" })).items.length, 1); assert.equal((await check({ doi: "", title: "Le potager" })).items.length, 0); assert.equal((await check({ doi: "", title: "Planifier le potager collectif en temps de crise", type: "conferencePaper" })).items.length, 0);
     assert.deepEqual((await many([{ title: "Planifier le potager collectif en temps de crise" }, { title: "Rien à voir" }])).d.waiting, [true, false]); assert.equal((await many([])).st, 400); assert.equal((await many(Array(501).fill({ title: "x" }))).st, 400);
   } finally { global.fetch = real; A.forget(); }
+});
+
+// ── Audit du 29/12/2026 ──
+const hex = (c) => c.repeat(32), titles = () => [...lib.values()].map((x) => x.title).sort();
+test("import : réponse perdue puis nouvel essai, aucune notice en double, même regroupée autrement", async () => {
+  reset(); const T = ["Notice un exemplaire", "Notice deux exemplaire", "Notice trois exemplaire"], uids = [hex("a"), hex("b"), hex("c")];
+  lost = true; let r = await importer({ uids, items: T.map(raw) }); assert.equal(r.st, 503); assert.match(r.d, /pas deux fois/); assert.equal(lib.size, 3);
+  r = await importer({ uids, items: T.map(raw) }); assert.deepEqual([r.st, r.d.created, r.d.failed], [200, 3, 0]); assert.ok(r.d.results.every((x) => x.existing && /zotero\.org/.test(x.url)));
+  r = await importer({ uids: [uids[2], hex("d")], items: [raw(T[2]), raw("Notice quatre exemplaire")] }); assert.equal(r.d.created, 2); assert.deepEqual(titles(), [...T, "Notice quatre exemplaire"].sort());
+  // page ouverte avant la mise à jour : même jeton, mêmes notices
+  await importer({ token: hex("e"), items: [raw("Ancienne page")] }); await importer({ token: hex("e"), items: [raw("Ancienne page")] }); assert.equal(lib.size, 5);
+});
+test("import : un vrai refus de Zotero n'est jamais présenté comme une réussite", async () => {
+  reset(); answer = (res) => res(200, { successful: {}, failed: { 0: { code: 400, message: "champ refusé" } } }); const real = global.fetch;
+  global.fetch = async (u, o) => (o.method ? real(u, o) : { ok: true, status: 200, json: async () => [] });
+  try { const r = await importer({ uids: [hex("a")], items: [raw("Notice refusée")] }); assert.equal(r.d.results[0].ok, false); assert.match(r.d.results[0].error, /champ refusé/); } finally { global.fetch = real; }
+});
+test("import en attente : une partie des notices renvoyée garde ses rangs, sans doublon ni perte", async () => {
+  reset(); await allume(true); const lot = Date.now() + "-0a1b2c3d", T = ["Titre un", "Titre deux", "Titre trois"];
+  await importer({ lot, start: 0, ranks: [0, 1, 2], items: T.map(raw) }); await importer({ lot, start: 1, ranks: [1, 2], items: T.slice(1).map(raw) });
+  assert.deepEqual((await call("GET")).d.items.map((x) => x.item.title), T);
+});
+test("acceptation : refusée par Zotero puis corrigée, elle est vraiment créée ; réponse perdue puis corrigée, l'administrateur est prévenu", async () => {
+  reset(); const [a, b] = await send(["Titre refusé d'abord", "Titre avec fote"]), go = async (id, edit) => (await call("POST", { action: "accept", items: [{ id, edit }] })).d.results[0], real = global.fetch;
+  answer = (res) => res(200, { successful: {}, failed: { 0: { code: 400, message: "champ" } } }); global.fetch = async (u, o) => (o.method ? real(u, o) : { ok: true, status: 200, json: async () => [] });
+  try { assert.equal((await go(a.id)).ok, false); } finally { global.fetch = real; } answer = null;
+  assert.equal((await go(a.id, { title: "Titre corrigé" })).ok, true); assert.deepEqual(titles(), ["Titre corrigé"]);
+  lost = true; assert.equal((await go(b.id)).ok, false); assert.equal(await A.count(null), 1);
+  const r = await go(b.id, { title: "Titre sans faute" }); assert.equal(r.ok, true); assert.match(r.note, /Titre avec fote.*sans votre dernière correction/); assert.equal(lib.size, 2); assert.equal(await A.count(null), 0);
+});
+test("liste : sous 6 Mo quoi qu'il arrive, et un envoi antidaté ne passe pas devant les autres", async () => {
+  reset(); const big = (i) => article("漢".repeat(480) + i, { abstract: "漢".repeat(9000), extra: "漢".repeat(3900), authors: Array.from({ length: 20 }, () => ({ firstName: "漢".repeat(90), lastName: "漢".repeat(90) })) });
+  await A.put(null, { from: "Import" }, [article("Vraie notice, envoyée la première")]); await new Promise((r) => setTimeout(r, 5));
+  for (let l = 0; l < 13; l++) await A.put(null, { from: "Import", lot: `${Date.now() - 80000000 - l}-0a1b2c3d`, start: 0 }, Array.from({ length: 20 }, (_, i) => big(i)));
+  let r = await require(F("admin-attente.js")).handler({ httpMethod: "GET", headers: { host: "x.fr", authorization: "Bearer t", "x-nf-client-connection-ip": "8.8.8.8" } }, { clientContext: { user: { email: "a@b.fr" } } }), d = JSON.parse(r.body);
+  assert.ok(Buffer.byteLength(r.body) < 4.5e6); assert.equal(d.total, 261); assert.equal(d.items[0].item.title, "Vraie notice, envoyée la première"); assert.equal(d.items[1].item.abstractNote, undefined); assert.ok(d.state);
+  const id = d.items[1].id; await call("POST", { action: "refuse", ids: [id] }); const back = (await call("POST", { action: "restore", ids: [id] })).d.items[0]; assert.equal(back.item.abstractNote.length, 9000);      // le résumé n'est perdu ni au refus ni à la remise en attente
+});
+test("plafond de l'heure : il arrête un robot, jamais un administrateur connecté", async () => {
+  reset(); const h = new Date().toISOString().slice(0, 13); S["write-budget"] = { ["import/" + h]: "600", ["create/" + h]: "100" };
+  try {
+    assert.equal((await importer({ items: [raw("Robot")] })).st, 429); assert.equal((await declarer(raw("Robot"))).st, 429);
+    assert.equal((await importer({ items: [raw("Administrateur, import")] }, { email: "a@b.fr" })).d.created, 1); assert.equal((await declarer(raw("Administrateur, formulaire"), { email: "a@b.fr" })).d.ok, true);
+  } finally { delete S["write-budget"]; }
 });

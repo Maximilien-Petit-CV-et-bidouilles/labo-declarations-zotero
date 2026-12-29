@@ -59,8 +59,8 @@ const zotero = () => {
   const apiKey = process.env.ZOTERO_API_KEY, type = process.env.ZOTERO_LIBRARY_TYPE, lib = process.env.ZOTERO_LIBRARY_ID;
   return apiKey && type && lib ? { url: `https://api.zotero.org/${type}/${lib}/items`, headers: { "Zotero-API-Key": apiKey, "Zotero-API-Version": "3" } } : null;
 };
-async function readItems(z, keys, trashed) {
-  const r = await fetch(`${z.url}?format=json&include=data&limit=50&itemKey=${keys.join(",")}${trashed ? "&includeTrashed=1" : ""}`, { headers: z.headers, signal: AbortSignal.timeout(12000) });
+async function readItems(z, keys, trashed, timeout) {
+  const r = await fetch(`${z.url}?format=json&include=data&limit=50&itemKey=${keys.join(",")}${trashed ? "&includeTrashed=1" : ""}`, { headers: z.headers, signal: AbortSignal.timeout(timeout || 12000) });
   if (!r.ok) throw Object.assign(new Error("lecture " + r.status), { status: r.status });
   return new Map((await r.json()).map((i) => [i.key, i.data]));
 }

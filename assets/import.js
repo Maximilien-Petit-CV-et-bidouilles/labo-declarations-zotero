@@ -446,7 +446,7 @@
   function saveDraft() {
     if (!byLine() || !rows.length) return;
     const left = rows.filter((x) => !x.imported); if (!left.some((x) => x.selected || x.status === 'read')) { dropDraft(); return; }
-    safe.set(DRAFT, JSON.stringify({ at: Date.now(), from: sourceLabel, skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested, flagged: x.flagged })) }));
+    safe.set(DRAFT, JSON.stringify({ at: Date.now(), from: sourceLabel, skipped, rows: left.map((x) => ({ item: { ...x.item, _cv: undefined, _check: undefined }, cv: x.cv, selected: x.selected, suggested: x.suggested, flagged: x.flagged, sent: x.sent })) }));
   }
   function readDraft() {
     try { const d = JSON.parse(safe.get(DRAFT) || 'null'); if (d && Array.isArray(d.rows) && d.rows.length && d.rows.every((x) => x.item && Array.isArray(x.item.authors) && x.cv && Array.isArray(x.cv.added)) && Date.now() - d.at < DRAFT_DAYS * 864e5) { d.rows.forEach((x) => { x.cv = { ...freshCv(), asked: ['HAL', 'Crossref'], ...x.cv }; }); return d; } }      // asked : brouillon d'une version précédente
@@ -457,7 +457,7 @@
     busy = true; $('analyse').disabled = true; $('cv-draft').hidden = true; sourceLabel = d.from === FROM_LIST ? FROM_LIST : 'CV'; listMode(sourceLabel === FROM_LIST); editing = -1; owner = null; $('cv-search').hidden = true;
     try {
       skipped = Array.isArray(d.skipped) ? d.skipped : [];
-      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested, flagged: !!x.flagged }; });
+      rows = d.rows.map((x, i) => { const item = P.finish(x.item); return { n: i + 1, ok: true, item, cv: x.cv, reason: '', label: item.title, src: item._src, status: '', detail: '', dupLink: '', selected: false, result: null, suggested: !!x.suggested, flagged: !!x.flagged, sent: x.sent && /^[0-9a-f]{32}$/.test(x.sent.uid) ? x.sent : undefined }; });
       say('load-status', 'Vérification des doublons dans Zotero…'); await dedupe();
       rows.forEach((x, i) => { x.selected = !!d.rows[i].selected && ['ok', 'warn', 'read'].includes(x.status); });      // entrée dans Zotero depuis : décochée
       say('load-status', `Relecture reprise : ${rows.length} publication(s).`, 'ok'); renderSkipped(); renderPreview();
@@ -503,11 +503,14 @@
 
   // ───────────── doublons ─────────────
   const norm = P.norm;
+  // après un envoi, Zotero est relu sans passer par la copie gardée une minute : les notices tout juste créées doivent être vues
+  const SENT = 'larequoi.import.envoi', markSent = () => { try { sessionStorage.setItem(SENT, Date.now()); } catch (_) { /* facultatif */ } };
+  const fresh = () => { try { return Date.now() - (+sessionStorage.getItem(SENT) || 0) < 15 * 60000 ? '?frais=' + Date.now() : ''; } catch (_) { return ''; } };
   async function dedupe() {
     let items = [];
     dupFailed = false;
     try {
-      const r = await fetch('/.netlify/functions/public-suivi');
+      const r = await fetch('/.netlify/functions/public-suivi' + fresh());
       if (!r.ok) throw new Error('suivi ' + r.status);
       items = (await r.json()).items;
       if (!Array.isArray(items)) throw new Error('réponse inattendue');
@@ -712,16 +715,16 @@
 
   // ───────────── import ─────────────
   // session : la connexion d'administrateur a expiré ou n'est pas acceptée ; c'est à la personne de choisir la suite
-  async function post(items, token, lot, start) {
+  async function post(items, sent) {
     for (let a = 0; a < 2; a++) {
       let auth; try { auth = await LabSession.headers(); } catch (e) { console.error(e); return { ok: false, session: true, message: 'Votre connexion a expiré.' }; }
       try {
-        const r = await fetch('/.netlify/functions/zotero-import-items', { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ items, token, lot, start, hp: '' }) });
+        const r = await fetch('/.netlify/functions/zotero-import-items', { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ items, uids: sent.map((x) => x.uid), lot: sent[0].lot, start: sent[0].rank, ranks: sent.map((x) => x.rank), hp: '' }) });
         const body = await r.text();
         if (r.ok) return { ok: true, data: JSON.parse(body) };
         if (auth.Authorization && (r.status === 401 || (r.status === 403 && body[0] === '{'))) { let m = ''; try { m = JSON.parse(body).message; } catch (_) { /* message par défaut */ } return { ok: false, session: true, message: r.status === 401 ? 'Votre connexion a expiré.' : m || 'Votre compte n’est pas autorisé.' }; }
-        return { ok: false, status: r.status, message: body.length < 400 ? body : 'Erreur ' + r.status };
-      } catch (_) { if (a === 0) await sleep(1500); } // coupure réseau : on renvoie le même jeton, Zotero ne recrée rien
+        return { ok: false, status: r.status, message: r.status >= 500 && !/^[A-ZÉ]/.test(body) ? 'Le serveur n’a pas répondu à temps.' : body.length < 400 ? body : 'Erreur ' + r.status };
+      } catch (_) { if (a === 0) await sleep(1500); } // coupure réseau : on renvoie les mêmes repères, Zotero ne recrée rien
     }
     return { ok: false, status: 0, message: 'Connexion impossible.' };
   }
@@ -734,21 +737,24 @@
     $('bar').hidden = false; $('bar').max = list.length; $('bar').value = 0;
     const payloads = list.map((x) => P.toPayload(x.item, settings));
     let done = 0; const lot = Date.now() + '-' + randomToken().slice(0, 8);
-    for (let i = 0; i < list.length; i += CHUNK) {
-      const part = list.slice(i, i + CHUNK);
-      say('go-status', `Import en cours… ${Math.min(i + CHUNK, list.length)}/${list.length}`);
-      const token = randomToken(); let res = await post(payloads.slice(i, i + CHUNK), token, lot, i), stop = false;
+    // repère de chaque notice, donné au premier envoi et gardé ensuite : le serveur reconnaît une notice déjà créée, même si sa réponse s'est perdue
+    list.forEach((x, k) => { if (!x.sent) x.sent = { uid: randomToken(), lot, rank: k }; }); saveDraft(); markSent();
+    for (let i = 0, n; i < list.length; i += n) {
+      n = 1; while (n < CHUNK && i + n < list.length && list[i + n].sent.lot === list[i].sent.lot) n++;      // un paquet ne mélange pas deux envois
+      const part = list.slice(i, i + n), sent = part.map((x) => x.sent);
+      say('go-status', `Import en cours… ${i + n}/${list.length}`);
+      let res = await post(payloads.slice(i, i + n), sent), stop = false;
       while (res.session && !stop) {
         say('go-status', '');
         const left = list.length - i, choice = await LabSession.problem({ box: $('session-ask'), message: `${res.message} ${i ? `${many(i, 'notice est déjà traitée', 'notices sont déjà traitées')}, ` : ''}${left > 1 ? `${left} notices attendent` : '1 notice attend'} votre choix. Rien n’est perdu.` });
         if (choice === 'stop') { stop = true; break; }
-        say('go-status', 'Import en cours…'); res = await post(payloads.slice(i, i + CHUNK), token, lot, i);
+        say('go-status', 'Import en cours…'); res = await post(payloads.slice(i, i + n), sent);
       }
       if (stop) { list.slice(i).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : envoi arrêté.', retry: true }; }); break; }
       if (res.ok) part.forEach((x, k) => { x.result = res.data.results[k] || { ok: false, error: 'Pas de réponse pour cette notice.' }; });
-      else part.forEach((x) => { x.result = { ok: false, error: res.status === 409 ? res.message : 'Paquet non envoyé : ' + res.message, retry: res.status !== 409 }; });
+      else part.forEach((x) => { x.result = { ok: false, error: 'Envoi non confirmé\u00a0: ' + res.message, retry: true }; });
       done += part.length; $('bar').value = done;
-      if (!res.ok && res.status === 429) { part.length && list.slice(i + CHUNK).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : trop de requêtes. Patientez puis « Réessayer les échecs ».', retry: true }; }); break; }
+      if (!res.ok && res.status === 429) { part.length && list.slice(i + n).forEach((x) => { x.result = { ok: false, error: 'Non envoyée : trop de requêtes. Patientez puis « Réessayer les échecs ».', retry: true }; }); break; }
       await sleep(300);
     }
     $('bar').hidden = true; busy = false; $('analyse').disabled = false; $('dup-retry').disabled = false;

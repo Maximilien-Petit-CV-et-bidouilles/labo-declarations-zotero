@@ -141,3 +141,29 @@ test("admin-items : liste stable et marquée complète", async () => {
   assert.equal(b.count, 210);
   assert.equal(b.complete, true);
 });
+
+// ── Audit du 29/12/2026 : conservation et baisse du nombre de notices ──
+const H = require(F("lib/backup-health.js"));
+const magasin = (infos) => { const m = new Map(infos.map((x, i) => [`zotero-2026-${String(1 + Math.floor(i / 28)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}.json.gz`, x])); return { names: [...m.keys()], async getMetadata(k) { return { metadata: m.get(k) }; } }; };
+const rep = (n, x) => Array.from({ length: n }, () => x), OK = { complete: true, count: 134 }, KO = { complete: false, count: 90 }, PEU = { complete: true, count: 10, drop: true, before: 134 };
+test("conservation : les dernières bonnes copies et la plus fournie survivent à 40 mauvaises nuits", async () => {
+  for (const bad of [KO, PEU, { complete: true, count: 0, drop: true }]) {
+    const st = magasin([...rep(8, OK), { complete: true, count: 140 }, ...rep(40, bad)]), del = await H.toDelete(st, st.names, 30), kept = st.names.filter((k) => !del.includes(k));
+    assert.equal(kept.length, 35); assert.ok(kept.includes(st.names[8])); assert.deepEqual(kept.slice(0, 5), st.names.slice(4, 9));
+  }
+  const st = magasin(rep(33, OK)); assert.equal((await H.toDelete(st, st.names, 30)).length, 3); assert.deepEqual(await H.toDelete(st, st.names.slice(0, 30), 30), []);
+});
+test("baisse : signalée au-delà de 10 %, puis admise après 7 nuits (jamais pour une bibliothèque vide)", async () => {
+  assert.deepEqual([[134, 134], [125, 134], [120, 134], [0, 134], [0, 3], [2, 4], [5, 0]].map(([n, b]) => H.dropped(n, b)), [false, false, true, true, true, false, false]);
+  const ref = (l) => { const st = magasin(l); return H.reference(st, st.names); };
+  assert.equal(await ref([]), 0); assert.equal(await ref([OK, KO]), 134); assert.equal(await ref([OK, ...rep(6, PEU)]), 134); assert.equal(await ref([OK, ...rep(7, PEU)]), 10); assert.equal(await ref([OK, ...rep(9, { ...PEU, count: 0 })]), 134);
+  const st = magasin([OK, PEU]), h = await H.backupHealth(st, st.names.slice().reverse(), Date.parse("2026-01-02T12:00:00Z")); assert.deepEqual([h.state, h.count, h.before], ["drop", 10, 134]);
+});
+test("sauvegarde automatique : une bibliothèque lue vide est signalée dans le journal, et n'efface rien d'utile", async () => {
+  const meta = {}, b = require("@netlify/blobs"), real = b.getStore; stores.backups = {}; stores.journal = {};
+  b.getStore = (o) => { const s = real(o); return o.name !== "backups" ? s : { ...s, async set(k, v, x) { await s.set(k, v); meta[k] = x && x.metadata; }, async getMetadata(k) { return { metadata: meta[k] }; } }; };
+  try {
+    stores.backups["zotero-2026-01-01.json.gz"] = Buffer.from("x"); meta["zotero-2026-01-01.json.gz"] = OK; library(0); assert.equal((await (await loadAuto()).default()).status, 200);
+    assert.ok(Object.values(stores.journal).some((v) => /BAISSE : 134 notices auparavant/.test(JSON.parse(v).detail))); assert.equal(Object.values(meta).pop().drop, true); assert.ok(stores.backups["zotero-2026-01-01.json.gz"]);
+  } finally { b.getStore = real; }
+});

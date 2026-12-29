@@ -10,7 +10,7 @@ const { s, impossibleDate } = require("./zotero-item");
 const { bearer, requireUser } = require("./auth");
 
 const ID = "\\d{13}-[0-9a-f]{8}-\\d{3}", ID_RE = new RegExp(`^${ID}$`), DONE_RE = new RegExp(`^[ra]/(\\d{13})-(${ID})$`);
-const DAYS = 30, MAX_READ = 200;
+const DAYS = 30, MAX_READ = 300, MAX_REFUSED = 200, MAX_BYTES = 3500000, MAX_REFUSED_BYTES = 500000;
 const open = (event) => openStore(event, "attente");
 const keysOf = async (st) => ((await st.list()).blobs || []).map((b) => b.key);
 const readAll = async (st, keys) => { const out = []; for (let i = 0; i < keys.length; i += 50) out.push(...await Promise.all(keys.slice(i, i + 50).map((k) => st.get(k, { type: "json" }).catch(() => null)))); return out; };
@@ -31,12 +31,14 @@ async function gate(event, context) {
 const declarant = (item) => ((String(item.extra || "").match(/^Declarant: (.+)$/m) || [])[1] || "").trim();
 
 // info.lot (« <heure>-<8 hexa> ») et info.start viennent de la page : un paquet renvoyé après une coupure réécrit les mêmes enregistrements, sans doublon
+// info.ranks : rang de chaque notice, quand le paquet n'est pas une suite (nouvel essai d'une partie des notices)
 // items : notices déjà construites par buildItem (lib/zotero-item.js) → enregistrements, avec leur identifiant
 async function put(event, info, items) {
   const st = open(event), at = new Date(), given = /^(\d{13})-([0-9a-f]{8})$/.exec(String(info.lot || "")), ok = given && Math.abs(+given[1] - at) < 864e5 && Number.isInteger(info.start) && info.start >= 0 && info.start + items.length <= 1000;
   const lot = ok ? given[0] : `${at.getTime()}-${crypto.randomBytes(4).toString("hex")}`, start = ok ? info.start : 0;
+  const ranks = ok && Array.isArray(info.ranks) && info.ranks.length === items.length && new Set(info.ranks).size === items.length && info.ranks.every((n) => Number.isInteger(n) && n >= 0 && n < 1000) ? info.ranks : items.map((_, i) => start + i);
   const rec = { at: at.toISOString(), from: s(info.from, 40), by: s(info.by || declarant(items[0] || {}), 120), ...(info.essai ? { essai: true } : {}) };
-  return Promise.all(items.map(async (item, i) => { const id = `${lot}-${String(start + i).padStart(3, "0")}`; await st.setJSON("p/" + id, { ...rec, item }); return { id, ...rec, item }; }));
+  return Promise.all(items.map(async (item, i) => { const id = `${lot}-${String(ranks[i]).padStart(3, "0")}`; await st.setJSON("p/" + id, { ...rec, item }); return { id, ...rec, item }; }));
 }
 
 // Une suppression peut mettre une minute à être visible : ce qui est déjà refusé ou accepté est écarté de la liste
@@ -48,11 +50,16 @@ function sort(keys) {
 }
 const count = async (event) => sort(await keysOf(open(event))).waiting.length;
 
-// → { items:[{ id, at, from, by, essai, item }], total, refused:[…] } ; les plus anciennes d'abord, 200 au plus
+// Une page ne peut pas dépasser environ 6 Mo : on s'arrête avant ; le reste apparaît une fois les premières traitées
+function within(l, max) { let n = 0; const out = []; for (const x of l) { n += Buffer.byteLength(JSON.stringify(x)); if (n > max) break; out.push(x); } return out; }
+// → { items:[{ id, at, from, by, essai, item }], total, refused:[…] } ; les plus anciennes d'abord, sans résumé ni mots-clés (la page ne les montre pas)
+// L'heure contenue dans l'identifiant vient de la page : on lit les deux bouts de la liste, puis on trie sur l'heure du serveur (at), pour qu'un envoi antidaté ne cache pas les autres
 async function list(event) {
-  const st = open(event), k = sort(await keysOf(st)), ids = k.waiting.slice(0, MAX_READ), no = [...k.refused].filter(([id]) => !k.accepted.has(id)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, MAX_READ);
+  const st = open(event), k = sort(await keysOf(st)), ids = k.waiting.length > 2 * MAX_READ ? k.waiting.slice(0, MAX_READ).concat(k.waiting.slice(-MAX_READ)) : k.waiting, no = [...k.refused].filter(([id]) => !k.accepted.has(id)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, MAX_REFUSED);
   const [w, r] = await Promise.all([readAll(st, ids.map((id) => "p/" + id)), readAll(st, no.map((x) => x[1]))]);
-  return { items: w.map((v, i) => v && v.item && { id: ids[i], ...v }).filter(Boolean), total: k.waiting.length, refused: r.map((v, i) => v && v.item && { id: no[i][0], ...v }).filter(Boolean) };
+  const items = w.map((v, i) => { if (!v || !v.item) return null; const { abstractNote, tags, ...item } = v.item; return { id: ids[i], ...v, item }; }).filter(Boolean).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
+  const refused = r.map((v, i) => v && v.item && { id: no[i][0], ...v, item: { title: v.item.title, itemType: v.item.itemType } }).filter(Boolean);
+  return { items: within(items, MAX_BYTES), total: k.waiting.length, refused: within(refused, MAX_REFUSED_BYTES) };
 }
 // notices encore en attente parmi ids → Map(id → enregistrement) ; accepted : déjà ajoutées à Zotero
 async function take(event, ids) {
@@ -113,7 +120,4 @@ function edit(item, change) {
   if (item.date && out.date !== item.date && item.extra) out.extra = item.extra.replace(`tex.x-conferencestartdate: ${item.date}`, /^\d{4}-\d{2}-\d{2}$/.test(out.date) ? `tex.x-conferencestartdate: ${out.date}` : `tex.x-conferencestartdate: ${item.date}`);
   return { item: out };
 }
-// même notice, même jeton : Zotero refuse de la créer deux fois
-const token = (id) => crypto.createHash("sha256").update("attente:" + id).digest("hex").slice(0, 32);
-
-module.exports = { ID_RE, DAYS, state, setState, gate, put, count, list, take, accepted, refuse, restore, purge, similar, forget: () => { seen = { at: 0, list: [] }; }, edit, token };
+module.exports = { ID_RE, DAYS, state, setState, gate, put, count, list, take, accepted, refuse, restore, purge, similar, forget: () => { seen = { at: 0, list: [] }; }, edit };

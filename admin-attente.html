@@ -297,6 +297,10 @@
       const where = t.z.waiting ? 'une autre notice en attente' : 'Zotero', link = /^https:\/\//.test(t.z.url || '') ? ` <a href="${escapeHtml(t.z.url)}" target="_blank" rel="noopener">Voir<span class="sr"> la notice de Zotero (nouvel onglet)</span></a>` : '';
       return `<p class="note"><span class="tag warn">${t.sure ? 'Doublon' : 'Ressemblance'}</span> ${t.sure ? (t.z.waiting ? 'Identique à ' + where : 'Déjà dans ' + where) : 'Proche d’une notice ' + (t.z.waiting ? 'en attente' : 'de Zotero')} : «\u00a0${escapeHtml(String(t.z.title).slice(0, 120))}\u00a0»${link}</p>`;
     }
+    // adresse d'un DOI, ou '' s'il est mal formé : une seule notice abîmée ne doit pas empêcher d'afficher les autres
+    const doiUrl = (v) => { try { return /^10\./.test(v || '') ? 'https://doi.org/' + encodeURI(v) : ''; } catch (e) { return ''; } };
+    // texte ajouté au champ Extra, en plus des lignes que le site écrit lui-même : à lire avant d'accepter
+    const notes = (d) => { const t = String(d.extra || '').replace(/\[DLAB\][\s\S]*?\[\/DLAB\]/g, '\n').split('\n').map(l => l.trim()).filter(l => l && !/^(Declarant|Import|HAL|tex\.x-[a-z]+)\s*:/i.test(l)).join(' / '); return t ? `<p class="mini">Notes\u00a0: ${escapeHtml(t.length > 300 ? t.slice(0, 300) + '…' : t)}</p>` : ''; };
     const extraNote = (d) => { const e = String(d.extra || ''), l = [/hal_create: yes/.test(e) && 'dépôt HAL demandé', /comms_publish: yes/.test(e) && 'communication demandée', (e.match(/^axes: (?!none)(.+)$/m) || [])[1]].filter(Boolean); return l.length ? `<p class="mini">${escapeHtml(l.join(' · '))}</p>` : ''; };
     function row(x){
       const d = itemOf(x), id = escapeHtml(x.id), title = escapeHtml(d.title), src = d.publicationTitle || d.bookTitle || d.conferenceName || '';
@@ -304,10 +308,12 @@
       const open = EDITING === x.id, form = !open ? '' : `<div class="form" role="group" aria-label="Corriger la notice">${FIELDS.filter(([f]) => f in x.item).map(([f, l]) => `<div class="field${['title','creators','publicationTitle','bookTitle','conferenceName'].includes(f) ? ' wide' : ''}"><label for="e-${f}">${l}</label><input id="e-${f}" data-f="${f}" value="${escapeHtml(f === 'creators' ? AttenteCore.people(d.creators) : d[f])}"></div>`).join('')}<div class="actions wide"><button type="button" class="primary" data-save="${id}">Garder ces corrections</button><button type="button" class="ghost" data-cancel="1">Annuler</button></div></div>`;
       return `<li><input type="checkbox" data-check="${id}" id="c-${id}" ${CHECKED.has(x.id) ? 'checked' : ''} aria-label="Sélectionner : ${title}">
         <div class="body"><label for="c-${id}"><span class="tag">${TYPE[d.itemType] || ''}</span> <span class="title">${title}</span></label>
-          <p class="mini">${escapeHtml(AttenteCore.people(d.creators))}</p><p class="mini">${escapeHtml(more)}${/^10\./.test(d.DOI || '') ? ` · <a href="https://doi.org/${encodeURI(d.DOI).replace(/"/g, '%22')}" target="_blank" rel="noopener">${escapeHtml(d.DOI)}</a>` : ''}</p>${extraNote(d)}
+          <p class="mini">${escapeHtml(AttenteCore.people(d.creators))}</p><p class="mini">${escapeHtml(more)}${doiUrl(d.DOI) ? ` · <a href="${escapeHtml(doiUrl(d.DOI))}" target="_blank" rel="noopener">${escapeHtml(d.DOI)}</a>` : ''}</p>${extraNote(d)}${notes(d)}
           ${EDITS.has(x.id) ? '<p class="note"><span class="tag ok">Corrigée</span></p>' : ''}${twinNote(x)}${ERR.has(x.id) ? `<p class="note err">${escapeHtml(ERR.get(x.id))}</p>` : ''}</div>
         ${open ? '' : `<button type="button" class="ghost rowbtn" data-edit="${id}" aria-label="Corriger : ${title}">Corriger</button>`}${form}</li>`;
     }
+    // une notice impossible à afficher reste sélectionnable, donc refusable
+    const safeRow = (x) => { try { return row(x); } catch (e) { console.error(e); const id = escapeHtml(x.id); return `<li><input type="checkbox" data-check="${id}" id="c-${id}" ${CHECKED.has(x.id) ? 'checked' : ''}><div class="body"><label for="c-${id}">Notice illisible\u00a0: ${escapeHtml(String((x.item && x.item.title) || x.id).slice(0, 200))}</label></div></li>`; } };
     const picked = (l) => l.items.filter(x => CHECKED.has(x.id));
     function footer(l){
       const n = picked(l), dup = n.filter(x => TWINS.has(x.id)).length;
@@ -327,8 +333,8 @@
       $('lots').innerHTML = L.length ? L.map(l => `<section class="lot" aria-labelledby="h-${l.lot}">
         <div class="lot-head"><h2 id="h-${l.lot}">${escapeHtml(l.by || 'Nom inconnu')}</h2><span class="muted">${escapeHtml([l.from, fmtDate(l.at), many(l.items.length, 'notice', 'notices')].filter(Boolean).join(' · '))}</span>${l.essai ? '<span class="tag warn">Essai : jamais ajouté à Zotero</span>' : ''}
           ${l.items.length > 1 ? `<button type="button" class="ghost rowbtn" data-all="${l.lot}">${picked(l).length === l.items.length ? 'Tout décocher' : 'Tout cocher'}<span class="sr"> : envoi de ${escapeHtml(l.by || 'nom inconnu')}</span></button>` : ''}</div>
-        <ul>${l.items.map(row).join('')}</ul><div class="lot-foot" id="f-${l.lot}">${footer(l)}</div></section>`).join('') : '<p class="panel empty">Aucun envoi en attente.</p>';
-      $('info').textContent = (ITEMS.length ? many(TOTAL, 'notice', 'notices') + ' en attente' : 'Rien à valider') + (TOTAL > ITEMS.length ? `, les ${ITEMS.length} plus anciennes sont affichées` : '') + (LIB ? '.' : '. Zotero n’a pas pu être lu : les doublons ne sont pas vérifiés.');
+        <ul>${l.items.map(safeRow).join('')}</ul><div class="lot-foot" id="f-${l.lot}">${footer(l)}</div></section>`).join('') : '<p class="panel empty">Aucun envoi en attente.</p>';
+      $('info').textContent = (ITEMS.length ? many(TOTAL, 'notice', 'notices') + ' en attente' : 'Rien à valider') + (TOTAL > ITEMS.length ? `, ${ITEMS.length} sont affichées, les autres suivront` : '') + (LIB ? '.' : '. Zotero n’a pas pu être lu : les doublons ne sont pas vérifiés.');
       $('refused').hidden = !REFUSED.length; $('refused-title').textContent = many(REFUSED.length, 'notice refusée', 'notices refusées') + ' depuis 30 jours';
       $('refused-list').innerHTML = REFUSED.map(x => `<li><div><span class="title">${escapeHtml(x.item.title)}</span><p class="mini">${escapeHtml([x.by, 'refusée le ' + fmtDate(x.refusedAt), x.reason].filter(Boolean).join(' · '))}</p></div><button type="button" class="ghost rowbtn" data-restore="${escapeHtml(x.id)}" aria-label="Remettre en attente : ${escapeHtml(x.item.title)}">Remettre en attente</button></li>`).join('');
     }
@@ -348,16 +354,16 @@
     // Zotero écrit une notice à la fois : par paquets de 10, le tableau se vide au fur et à mesure
     async function accept(lot){
       const list = picked(AttenteCore.lots(ITEMS).find(l => l.lot === lot)); if (BUSY || !list.length) return;
-      setBusy(true); let added = 0, trial = 0, bad = 0;
+      setBusy(true); let added = 0, trial = 0, bad = 0; const said = [];
       try {
         for (let i = 0; i < list.length; i += 10) {
           setMsg(`Ajout à Zotero… ${i} sur ${list.length}`);
           const d = await api(API, { action:'accept', items: list.slice(i, i + 10).map(x => ({ id: x.id, edit: EDITS.get(x.id) })) });
-          d.results.forEach(r => { if (r.ok) { if (r.essai) trial++; else added++; } else { bad++; ERR.set(r.id, r.error || 'Erreur'); } });
+          d.results.forEach(r => { if (r.ok) { if (r.essai) trial++; else added++; if (r.note) said.push(r.note); } else { bad++; ERR.set(r.id, r.error || 'Erreur'); } });
           drop(d.results.filter(r => r.ok).map(r => r.id));
         }
         const done = [added && many(added, 'notice ajoutée', 'notices ajoutées') + ' à Zotero', trial && many(trial, 'notice d’essai acceptée', 'notices d’essai acceptées') + ', sans rien écrire dans Zotero'].filter(Boolean).join(' ; ');
-        setMsg([done && done + '.', bad && many(bad, 'notice reste', 'notices restent') + ' en attente : le motif est indiqué sous chacune.'].filter(Boolean).join(' '), bad ? 'error' : 'ok');
+        setMsg([done && done + '.', bad && many(bad, 'notice reste', 'notices restent') + ' en attente : le motif est indiqué sous chacune.', ...said].filter(Boolean).join(' '), bad || said.length ? 'error' : 'ok');
       } catch (e) { problem(e); }
       finally { setBusy(false); render(); }
     }

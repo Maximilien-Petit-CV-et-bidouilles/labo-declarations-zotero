@@ -58,4 +58,8 @@ function upsertDLAB(extra, edits) {
   return parts.join("\n\n").trim() + "\n";
 }
 
-module.exports = { parseFlags, upsertDLAB };
+// Lignes du bloc montrées au public ; toute autre ligne, ajoutée à la main ou par un envoi trafiqué, reste dans Zotero
+const PUBLIC = new Set(["hal_create", "hal_done", "hal_done_date", "hal_id", "comms_publish", "comms_done", "comms_done_date", "comms_link", "axes", "axes_auto", "ddrs", "carbon_mode", "carbon_km", "carbon_persons", "carbon_kg", "carbon_kg_max", "carbon_approx"]);
+const publicFlags = (extra) => Object.fromEntries(Object.entries(parseFlags(extra)).filter(([k]) => PUBLIC.has(k)));
+
+module.exports = { parseFlags, publicFlags, upsertDLAB };

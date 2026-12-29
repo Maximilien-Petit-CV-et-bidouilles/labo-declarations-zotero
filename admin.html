@@ -153,7 +153,7 @@
       <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
       <button type="button" class="ghost" id="backupBtn" hidden>Télécharger une sauvegarde (JSON)</button>
       <span id="autoBackupBox" hidden>
-        <label for="autoBackups" class="visually-hidden">Sauvegardes automatiques (une par nuit, 30 conservées)</label>
+        <label for="autoBackups" class="visually-hidden">Sauvegardes automatiques (une par nuit, au moins 30 conservées)</label>
         <select id="autoBackups" title="Sauvegardes automatiques : une par nuit, les 30 dernières sont conservées"></select>
         <button type="button" class="ghost" id="autoBackupDl">Télécharger</button>
       </span>
@@ -637,13 +637,14 @@
       } finally { LOADING = false; }
     }
 
-    // sauvegardes automatiques (une par nuit, 30 conservées) : liste puis téléchargement
+    // sauvegardes automatiques (une par nuit, au moins 30 conservées) : liste puis téléchargement
     function showBackupHealth(h){
       const box = $('backupAlert'), day = frDate(h && h.latest);
       const txt = !h ? '' : {
         none: 'Aucune sauvegarde automatique n’est enregistrée.',
         late: `La sauvegarde de la nuit n’a pas été faite. La dernière date du ${day}.`,
         incomplete: `La dernière sauvegarde (${day}) est incomplète : il manque des notices.`,
+        drop: `La dernière sauvegarde (${day}) contient ${h.count} éléments, contre ${h.before} auparavant. Si ce n’est pas un ménage voulu, vérifiez la bibliothèque Zotero.`,
       }[h.state] || '';
       box.hidden = !txt;
       if (txt) box.innerHTML = `<strong>Attention, sauvegarde :</strong> ${escapeHtml(txt)} Téléchargez une sauvegarde maintenant, puis consultez la cause dans le <a href="/admin-journal.html">journal des actions</a>.`;

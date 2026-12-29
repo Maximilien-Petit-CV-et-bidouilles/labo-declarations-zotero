@@ -20,7 +20,7 @@ const attente = require("./lib/attente");
 
 const MAX_BODY = 60 * 1024;
 const tooMany = limiter(10 * 60 * 1000, 30); // tout un labo derrière la même IP universitaire doit pouvoir déclarer
-const MAX_PER_HOUR = 100; // disjoncteur global : au plus 100 notices créées par heure, toutes adresses confondues
+const MAX_PER_HOUR = 100; // disjoncteur global : au plus 100 notices créées sans connexion par heure, toutes adresses confondues
 
 exports.handler = async (event, context) => {
   try {
@@ -53,7 +53,7 @@ exports.handler = async (event, context) => {
     if (!built.ok) return text(400, built.error);
     const item = built.item;
 
-    if (!(await spend(event, "create", 1, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel de déclarations en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
+    if (!way.auth && !(await spend(event, "create", 1, MAX_PER_HOUR))) return text(429, "Le site a reçu un nombre inhabituel de déclarations en peu de temps. Réessayez dans une heure ou contactez l'administrateur.");
 
     if (way.wait) {
       try { await attente.put(event, { from: p.pubType === "conferencePaper" ? "Conférence" : "Publication", lot: p.lot, start: p.start }, [item]); }

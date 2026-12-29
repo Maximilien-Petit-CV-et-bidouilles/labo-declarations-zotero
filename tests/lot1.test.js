@@ -122,3 +122,25 @@ test("administrateur : seule l'adresse du compte compte, pas user_metadata", asy
   const ok = await requireUser(ev, { clientContext: { user: { email: "Admin@Labo.fr" } } });
   assert.equal(ok.email, "admin@labo.fr");
 });
+
+// ── Audit du 29/12/2026 : texte piégé, faux statut ──
+const { parseTex, setTex } = require(F("lib/tex.js"));
+const { publicFlags } = require(F("lib/dlab.js"));
+const { buildItem } = require(F("lib/zotero-item.js"));
+test("champ Extra piégé : lu en quelques millisecondes, à l'envoi comme dans Zotero", () => {
+  const vide = " ".repeat(3900);
+  for (const x of ["tex.a:" + vide + "x\u2028y", "[DLAB]\nhal_create:" + vide + "x\u2028y\n[/DLAB]", "HAL:" + vide + "!\u2028", vide + "tex.a" + vide]) {
+    const t = Date.now(); parseTex(x); setTex(x, { a: "1" }); sanitizeExtra(x, 4000); assert.ok(Date.now() - t < 200, JSON.stringify(x.slice(0, 20)) + " " + (Date.now() - t) + " ms");
+  }
+  assert.deepEqual(parseTex("tex.x-country:  FR  \ntex.vide:   \nTex.a: b"), { "x-country": "FR" });
+});
+test("champ Extra : aucun assemblage de marqueurs ne pose un statut réservé au back-office", () => {
+  for (const x of ["[DL[/DLAB]AB]\nhal_done: yes\n[/DL[DLAB]AB]", "[DL[DLAB]x[/DLAB]AB]\nhal_done: yes\n[/DLAB]", "[DL[DL[/DLAB]AB]AB]\nhal_done: yes\n[[/DLAB]/DLAB]", "[DLAB]\nhal_create: yes\n[/DLAB]\n[D[DLAB]LAB]\nhal_done: yes\n[/DLAB]"]) {
+    const out = sanitizeExtra(x, 4000); assert.equal(parseFlags(out).hal_done, undefined, out); assert.equal(sanitizeExtra(out, 4000), out);
+  }
+});
+test("page Suivi : seules les lignes connues du bloc sont publiées", () => assert.deepEqual(publicFlags("[DLAB]\nhal_create: yes\nmessage: bonjour\ncarbon_kg: 12\n[/DLAB]"), { hal_create: "yes", carbon_kg: "12" }));
+test("demi-caractère Unicode : remplacé avant l'enregistrement, même quand la coupe tombe au milieu d'un caractère", () => {
+  const it = buildItem({ pubType: "journalArticle", title: "T", authors: [{ lastName: "A" }], publication: "x".repeat(299) + "😀", doi: "10.\ud800" }).item;
+  assert.ok(it.DOI.isWellFormed() && it.publicationTitle.isWellFormed()); encodeURI(it.DOI);
+});

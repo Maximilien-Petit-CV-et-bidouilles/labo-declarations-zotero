@@ -5,7 +5,8 @@
 const TYPES = ["book", "bookSection", "journalArticle", "conferencePaper"];
 
 // chaîne nettoyée et plafonnée
-const s = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max);
+// (un demi-caractère Unicode isolé est remplacé : il ferait échouer les liens et les envois)
+const s = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max).toWellFormed();
 
 // ── Champ Extra : le serveur reconstruit lui-même le bloc [DLAB] ──
 // Le navigateur n'est pas une source fiable : à la création, seules les trois réponses du formulaire (HAL, communication, axes)
@@ -13,11 +14,11 @@ const s = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u
 // ne peuvent être posés que par le back-office. Pour une saisie légitime, le résultat est identique à ce qui a été envoyé.
 const AXES_ORDER = ["PICMAP", "MOPTIS", "OCSO"];
 function sanitizeExtra(extra, maxLen) {
-  const src = String(extra || "").replace(/\r\n?/g, "\n");
+  const src = String(extra || "").replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n");
   const re = /\[DLAB\]([\s\S]*?)\[\/DLAB\]/g;
   const first = re.exec(src);
   const flags = {};
-  if (first) first[1].split("\n").forEach((l) => { const m = l.match(/^\s*([A-Za-z_]+)\s*:\s*(.*?)\s*$/); if (m) flags[m[1]] = m[2]; });
+  if (first) first[1].split("\n").forEach((l) => { const i = l.indexOf(":"), k = l.slice(0, i).trim(); if (i > 0 && /^[A-Za-z_]+$/.test(k)) flags[k] = l.slice(i + 1).trim(); });      // pas de regex sur la valeur : temps linéaire
   const block = [];
   ["hal_create", "comms_publish"].forEach((k) => { const v = String(flags[k] || "").toLowerCase(); if (v === "yes" || v === "no") block.push(`${k}: ${v}`); });
   if (flags.axes !== undefined) {
@@ -39,7 +40,8 @@ function sanitizeExtra(extra, maxLen) {
   }
   // texte hors bloc : tous les blocs et marqueurs isolés sont retirés ; le premier bloc est remplacé à sa place
   let placed = false;
-  let out = src.replace(re, () => { if (placed) return ""; placed = true; return "\u0001"; }).replace(/\[\/?DLAB\]/g, "");
+  let out = src.replace(re, () => { if (placed) return ""; placed = true; return "\u0001"; });
+  while (/\[\/?DLAB\]/.test(out)) out = out.replace(/\[\/?DLAB\]/g, "");      // jusqu'au bout : en retirer un peut en reformer un autre
   const lines = out.split("\n");
   let seenDecl = false;
   const kept = [];
@@ -51,7 +53,7 @@ function sanitizeExtra(extra, maxLen) {
   }
   out = kept.join("\n");
   const blockText = block.length ? `[DLAB]\n${block.join("\n")}\n[/DLAB]` : "";
-  out = placed ? out.replace("\u0001", blockText) : out;
+  out = placed ? out.replace("\u0001", blockText || "\n") : out;
   out = out.replace(/\u0001/g, "").replace(/\n{3,}/g, "\n\n").trim();
   return maxLen ? capExtra(out, maxLen) : out;
 }

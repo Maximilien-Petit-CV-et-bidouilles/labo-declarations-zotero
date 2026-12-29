@@ -7,8 +7,8 @@ STUB="""window.netlifyIdentity=(function(){const h={};const mk=()=>({email:'admi
 CSV='type;titre;auteurs;annee;revue\n'+'\n'.join(f'article;Notice {i} consacrée au sujet numéro {i*7};Durand, Marie;2020;Revue A' for i in range(25))
 res=[]
 def chk(n,c,i=''): res.append(bool(c)); print('OK  ' if c else 'FAIL',n,'' if c else i)
-def page(b,on=False,admin=False,w=1280,init='',refuse=None,widget=True,queued=False):
-    c=b.new_context(viewport={'width':w,'height':900}); pg=c.new_page(); pg.errs=[]; pg.sent=[]; pg.ext=[]; pg.refuse=refuse; pg.on('pageerror',lambda e:pg.errs.append(str(e)))
+def page(b,on=False,admin=False,w=1280,init='',refuse=None,widget=True,queued=False,lost=0):
+    c=b.new_context(viewport={'width':w,'height':900}); pg=c.new_page(); pg.errs=[]; pg.sent=[]; pg.ext=[]; pg.suivi=[]; pg.refuse=refuse; pg.on('pageerror',lambda e:pg.errs.append(str(e)))
     if admin: pg.add_init_script("localStorage.setItem('gotrue.user','{}')")
     if init: pg.add_init_script(init)
     def route(r):
@@ -17,10 +17,11 @@ def page(b,on=False,admin=False,w=1280,init='',refuse=None,widget=True,queued=Fa
         if f'localhost:{P}' not in u: pg.ext.append(u); return r.abort()
         if 'attente-etat' in u: return r.fulfill(json={'on':on})
         if 'check-doublon' in u: d=json.loads(r.request.post_data)['items']; pg.asked=d; return r.fulfill(json={'waiting':[x['title'].startswith('Notice 3 ') for x in d]} if queued else {'waiting':[False]*len(d)})
-        if 'public-suivi' in u: return r.fulfill(json={'items':[]})
+        if 'public-suivi' in u: pg.suivi.append(u); return r.fulfill(json={'items':[]})
         if 'zotero-import-items' in u:
             d=json.loads(r.request.post_data); a=r.request.headers.get('authorization',''); pg.sent.append((a,d))
             if a and pg.refuse: return r.fulfill(status=pg.refuse,json={'error':'x','message':'Votre compte n’est pas autorisé à utiliser le back-office.'})
+            if lost and len(pg.sent)==lost: return r.fulfill(status=502,body='{"errorMessage":"Task timed out after 10.00 seconds"}')
             wait=on and not a; return r.fulfill(json={'results':[{'ok':True,'waiting':True} if wait else {'ok':True,'key':'K','url':'https://www.zotero.org/users/1/items/K'} for _ in d['items']]})
         if 'functions/' in u: return r.fulfill(json={})
         r.continue_()
@@ -47,6 +48,10 @@ try:
     # 5. connexion oubliée ou module bloqué : la page marche, et le dit
     pg=page(b,on=True,admin=True,init='window.__nouser=true'); chk('session perdue','n’a pas pu être vérifiée' in T(pg,'#session-bar') and pg.text_content('#go')=='Envoyer 25 notices',T(pg,'#session-bar')); pg.click('#session-bar button'); pg.wait_for_timeout(300); chk('reconnexion depuis le bandeau','Connecté' in T(pg,'#session-bar') and pg.text_content('#go')=='Importer 25 notices')
     pg=page(b,on=True,admin=True,widget=False); chk('module bloqué','n’a pas pu être vérifiée' in T(pg,'#session-bar')); go(pg); chk('module bloqué : en attente','Envoyées pour validation 25' in T(pg,'#rep-chips'))
+    # réponse perdue (502 de l'hébergeur) sur le second paquet, puis « Réessayer les échecs » : mêmes repères, donc aucune notice en double
+    pg=page(b,lost=2); go(pg); chk('réponse perdue : dit clairement','Échecs 5' in T(pg,'#rep-chips') and 'pas répondu à temps' in T(pg,'#rep-rows') and 'errorMessage' not in T(pg,'#rep-rows'),T(pg,'#rep-chips')); one=pg.sent[1][1]; pg.click('#rep-retry'); pg.wait_for_timeout(900); two=pg.sent[-1][1]
+    chk('nouvel essai : mêmes repères',len(pg.sent)==3 and one['uids']==two['uids'] and one['ranks']==two['ranks']==[20,21,22,23,24] and one['lot']==two['lot'] and len({u for _,d in pg.sent for u in d['uids']})==25,two); chk('nouvel essai : réussi','Créées 5' in T(pg,'#rep-chips') and 'Échecs 0' in T(pg,'#rep-chips'),T(pg,'#rep-chips'))
+    pg.set_input_files('#file',{'name':'t.csv','mimeType':'text/csv','buffer':CSV.encode()}); pg.wait_for_timeout(500); chk('fichier rechargé : Zotero relu sans la copie d’une minute','frais=' in pg.suivi[-1] and 'frais=' not in pg.suivi[0],pg.suivi); chk('JS 3',pg.errs==[],pg.errs)
     # 6. déjà en salle d'attente
     pg=page(b,on=True,queued=True); r=pg.locator('#rows tr',has_text='Notice 3 '); chk('déjà en attente : non cochée','en attente de validation' in r.inner_text() and not r.locator('input').is_checked() and pg.text_content('#go')=='Envoyer 24 notices' and len(pg.asked)==25,r.inner_text())
     for w in (375,320):
