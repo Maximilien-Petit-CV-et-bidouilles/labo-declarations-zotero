@@ -22,24 +22,30 @@
     .contact h2 { font-size: 1.05rem; }
     .contact p { margin-top: 2px; overflow-wrap: anywhere; }
     .contact a { display: inline-block; padding: 4px 0; }
-    .actu { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: -12px 0 28px; padding: 8px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+    .actu { margin: -8px 0 28px; }
     .actu[hidden], .actu [hidden] { display: none; }
-    .actu h2 { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
-    .actu-t { font-family: 'Playfair Display', Georgia, serif; font-size: 1.08rem; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+    .actu h2 { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+    .actu ul { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; border-top: 1px solid var(--rule); }
+    @media (max-width: 740px) { .actu ul { grid-template-columns: minmax(0, 1fr); } }
+    .actu li { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+    .actu-t { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.05rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+    .actu-b { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; width: 100%; margin-top: auto; }
     .actu-d { color: var(--muted); font-size: .85rem; }
-    .actu-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-left: auto; font-size: .9rem; }
-    body.tool .actu button { background: none; border: 0; border-bottom: 1px solid var(--accent); border-radius: 0; color: var(--accent); padding: 4px 0; min-height: 28px; font-weight: 600; cursor: pointer; }
-    .actu-acts a { display: inline-block; padding: 4px 0; }
+    body.tool .actu li button { font: inherit; font-size: .9rem; background: none; border: 0; border-bottom: 1px solid var(--accent); border-radius: 0; color: var(--accent); padding: 4px 0; min-height: 28px; font-weight: 600; cursor: pointer; }
+    .actu-pages { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 10px; font-size: .85rem; color: var(--muted); }
+    .actu-pages button { min-height: 32px; padding: 4px 12px; }
+    .actu a, #post a { color: var(--accent); }
     #post { margin: auto; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 20px; background: var(--page); color: var(--text); border: 1px solid var(--rule); border-top: 3px solid var(--accent); box-shadow: 0 12px 40px rgba(26,24,20,.28); }
     #post::backdrop { background: rgba(26,24,20,.55); }
     #post h2 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.3rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
     #post p { margin-top: 8px; }
+    #post .post-aide[hidden] { display: none; }
+    .post-aide { color: var(--muted); font-size: .9rem; }
     #post iframe { display: block; width: 100%; height: min(640px, 65vh); border: 1px solid var(--rule); margin-top: 14px; }
     .post-acts { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 16px; }
     .post-acts [hidden] { display: none; }
     body.tool #post-load { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 14px; cursor: pointer; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 2px; }
     body.tool #post-load[hidden] { display: none; }
-    #post a, .actu a { color: var(--accent); }
     #post-close { margin-left: auto; }
     .search label { display: block; font-weight: 600; margin-bottom: 6px; }
     body.tool .search input { width: 100%; max-width: 640px; font-size: 1.05rem; padding: 12px 14px; background: var(--page); }
@@ -117,13 +123,13 @@
     </section>
 
     <section class="actu" id="actu" aria-labelledby="h-actu" hidden>
-      <h2 id="h-actu">Actualité</h2>
-      <p class="actu-t" id="actu-t"></p>
-      <p class="actu-d" id="actu-d"></p>
-      <div class="actu-acts">
-        <button type="button" id="actu-voir" aria-haspopup="dialog">Voir le post</button>
-        <a href="/actualites.html" id="actu-tout" hidden>Toutes les actualités</a>
-      </div>
+      <h2 id="h-actu">Actualités</h2>
+      <ul id="actu-list"></ul>
+      <nav class="actu-pages" id="actu-pages" aria-label="Pages des actualités" hidden>
+        <button type="button" class="ghost" id="actu-prec" aria-label="Actualités plus récentes">←</button>
+        <span id="actu-page" role="status"></span>
+        <button type="button" class="ghost" id="actu-suiv" aria-label="Actualités plus anciennes">→</button>
+      </nav>
     </section>
 
     <form class="search" role="search" id="form">
@@ -152,6 +158,7 @@
     <h2 id="post-t"></h2>
     <p id="post-note">Le post se charge depuis LinkedIn, qui peut alors déposer des cookies.</p>
     <div id="post-zone"></div>
+    <p class="post-aide" id="post-aide" hidden>Rien ne s’affiche&nbsp;? Votre navigateur bloque peut-être LinkedIn. <a target="_blank" rel="noopener noreferrer">Voir le post sur LinkedIn</a>.</p>
     <div class="post-acts">
       <button type="button" id="post-load">Afficher le post</button>
       <a id="post-lien" target="_blank" rel="noopener noreferrer">Voir sur LinkedIn</a>
@@ -200,25 +207,39 @@
     $('form').addEventListener('submit', e => { e.preventDefault(); show(); });
     IDEAS.forEach(b => b.addEventListener('click', () => { $('q').value = b.getAttribute('aria-pressed') === 'true' ? '' : b.textContent; show(); }));
     FILTERS.forEach(b => b.addEventListener('click', () => { format = format === b.dataset.f ? '' : b.dataset.f; show(); }));
-    // Dernier post LinkedIn choisi dans l'Admin. Sans post, ou en cas de panne, la page reste comme avant.
-    const L = LinkedinCore;
+    // Posts LinkedIn choisis dans l'Admin, trois par page. Sans post, ou en cas de panne, la page reste comme avant.
+    const L = LinkedinCore, PAR_PAGE = 3;
+    let POSTS = [], page = 0, ouvert = null;
+    const pages = () => Math.ceil(POSTS.length / PAR_PAGE);
+    function actu(){
+      $('actu-list').innerHTML = POSTS.slice(page * PAR_PAGE, (page + 1) * PAR_PAGE).map((p, i) => `<li><h3 class="actu-t">${esc(p.titre)}</h3><div class="actu-b"><span class="actu-d">${esc(L.jour(p.date))}</span><button type="button" data-i="${page * PAR_PAGE + i}" aria-haspopup="dialog" aria-label="Voir le post : ${esc(p.titre)}">Voir le post</button></div></li>`).join('');
+      $('actu-pages').hidden = pages() < 2;
+      $('actu-page').textContent = (page + 1) + ' sur ' + pages();
+      $('actu-prec').disabled = page === 0; $('actu-suiv').disabled = page === pages() - 1;
+    }
+    // Un bouton désactivé perd le focus : on le donne à l'autre.
+    function tourne(pas, ici, autre){ page += pas; actu(); if ($(ici).disabled) $(autre).focus(); }
+    $('actu-prec').addEventListener('click', () => tourne(-1, 'actu-prec', 'actu-suiv'));
+    $('actu-suiv').addEventListener('click', () => tourne(1, 'actu-suiv', 'actu-prec'));
+    $('actu-list').addEventListener('click', e => {
+      const b = e.target.closest('button[data-i]'); if (!b) return;
+      ouvert = POSTS[+b.dataset.i];
+      $('post-t').textContent = ouvert.titre;
+      $('post-lien').href = $('post-aide').querySelector('a').href = L.page(ouvert.urn);
+      $('post').showModal(); $('post-load').focus();
+    });
+    $('post-load').addEventListener('click', () => {
+      const f = document.createElement('iframe'); f.title = 'Post LinkedIn : ' + ouvert.titre; f.src = L.embed(ouvert.urn); f.tabIndex = 0;
+      $('post-zone').appendChild(f); $('post-load').hidden = $('post-note').hidden = $('post-lien').hidden = true; $('post-aide').hidden = false; f.focus();
+    });
     fetch('/.netlify/functions/linkedin').then(r => r.ok ? r.json() : null).then(d => {
-      const p = d && d.posts[0], u = p && L.parse(p.urn);
-      if (!u) return;
-      $('actu-t').textContent = $('post-t').textContent = p.titre;
-      $('actu-d').textContent = L.jour(p.date);
-      $('actu-tout').hidden = d.posts.length < 2;
-      $('post-lien').href = L.page(u.urn);
-      $('actu').hidden = false;
-      $('actu-voir').addEventListener('click', () => { $('post').showModal(); $('post-load').focus(); });
-      $('post-load').addEventListener('click', () => {
-        const f = document.createElement('iframe'); f.title = 'Post LinkedIn : ' + p.titre; f.src = L.embed(u.urn); f.tabIndex = 0;
-        $('post-zone').appendChild(f); $('post-load').hidden = $('post-note').hidden = true; f.focus();
-      });
+      POSTS = (d && d.posts || []).filter(p => L.parse(p.urn));
+      if (!POSTS.length) return;
+      actu(); $('actu').hidden = false;
     }).catch(e => console.error(e));
     $('post-close').addEventListener('click', () => $('post').close());
     $('post').addEventListener('click', e => { if (e.target === $('post')) { const r = $('post').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('post').close(); } });
-    $('post').addEventListener('close', () => { $('post-zone').textContent = ''; $('post-load').hidden = $('post-note').hidden = false; });
+    $('post').addEventListener('close', () => { $('post-zone').textContent = ''; $('post-load').hidden = $('post-note').hidden = $('post-lien').hidden = false; $('post-aide').hidden = true; });
     $('count').textContent = 'Chargement…';
     fetch('/.netlify/functions/presse').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
       const over = d.fiches;

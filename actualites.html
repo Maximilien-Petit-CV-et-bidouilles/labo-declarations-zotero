@@ -19,6 +19,7 @@
     main.prose #posts h2 { font-size: 1.25rem; margin: 0; }
     main.prose #posts p { margin: 0; }
     .date { color: var(--muted); }
+    main.prose #posts .aide { color: var(--muted); font-size: .9rem; margin-top: 10px; }
     .acts { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 12px; }
     .acts button { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 14px; cursor: pointer; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 2px; }
     iframe { display: block; width: 100%; max-width: 504px; height: 640px; border: 1px solid var(--rule); margin-top: 14px; }
@@ -96,7 +97,10 @@
         a.href = L.page(u.urn); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', 'Voir sur LinkedIn : ' + p.titre + ' (nouvel onglet)');
         btn.addEventListener('click', function () {
           var f = el('iframe'); f.title = 'Post LinkedIn : ' + p.titre; f.src = L.embed(u.urn); f.tabIndex = 0;
-          li.appendChild(f); btn.remove(); f.focus();
+          var aide = el('p', 'Rien ne s’affiche\u00a0? Votre navigateur bloque peut-être LinkedIn. ', 'aide'), lien = el('a', 'Voir le post sur LinkedIn');
+          lien.href = a.href; lien.target = '_blank'; lien.rel = 'noopener noreferrer';
+          aide.appendChild(lien); aide.appendChild(document.createTextNode('.'));
+          li.appendChild(f); li.appendChild(aide); btn.remove(); a.remove(); f.focus();
         });
         acts.appendChild(btn); acts.appendChild(a); li.appendChild(acts); list.appendChild(li);
       }
