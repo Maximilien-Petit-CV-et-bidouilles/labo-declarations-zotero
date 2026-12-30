@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAREQUOI — Actualités</title>
+  <meta name="description" content="Les posts LinkedIn du laboratoire LAREQUOI">
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/assets/page.css">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+  <style>
+    [hidden] { display: none !important; }
+    a:focus-visible, button:focus-visible, iframe:focus-visible { outline: 3px solid #1d3c76; outline-offset: 2px; }
+    #posts { list-style: none; }
+    main.prose #posts { padding-left: 0; }
+    main.prose #posts > li { background: var(--page); border: 1px solid var(--rule); padding: 18px 20px; margin-bottom: 14px; overflow-wrap: anywhere; }
+    main.prose #posts h2 { font-size: 1.25rem; margin: 0; }
+    main.prose #posts p { margin: 0; }
+    .date { color: var(--muted); }
+    .acts { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 12px; }
+    .acts button { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 14px; cursor: pointer; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 2px; }
+    iframe { display: block; width: 100%; max-width: 504px; height: 640px; border: 1px solid var(--rule); margin-top: 14px; }
+  </style>
+</head>
+<body class="layout-narrow">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi-iae.webp" type="image/webp"><img src="/assets/logo-larequoi-iae.png" width="1000" height="174" alt="LAREQUOI — Research Center of ISM-IAE, Graduate School of Management, UVSQ"></picture></a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-principal"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#menu"/></svg>Menu</button>
+  </header>
+  <nav class="topnav" id="menu-principal" aria-label="Navigation principale">
+    <a href="/index.html" class="nav-home"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#accueil"/></svg><span>Accueil</span></a>
+    <div class="nav-group nav-declarer" role="group" aria-labelledby="nav-declarer">
+      <span class="nav-title" id="nav-declarer">Déclarer</span>
+      <div class="nav-links">
+        <a href="/publication.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#publication"/></svg><span>Publication</span></a>
+        <a href="/conference.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#conference"/></svg><span>Conférence</span></a>
+        <a href="/import.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#import"/></svg><span>Import</span></a>
+      </div>
+    </div>
+    <div class="nav-group nav-consulter" role="group" aria-labelledby="nav-consulter">
+      <span class="nav-title" id="nav-consulter">Consulter</span>
+      <div class="nav-links">
+        <a href="/cv.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#cv"/></svg><span>CV</span></a>
+        <a href="/suivi.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#suivi"/></svg><span>Suivi</span></a>
+        <a href="/collaborations.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#collaborations"/></svg><span>Collaborations</span></a>
+        <a href="/theses.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#theses"/></svg><span>Thèses</span></a>
+        <a href="/presse.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#presse"/></svg><span>Presse</span></a>
+      </div>
+    </div>
+    <div class="nav-group nav-gerer" role="group" aria-labelledby="nav-gerer">
+      <span class="nav-title" id="nav-gerer">Gérer</span>
+      <div class="nav-links">
+        <a href="/controle.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#controle"/></svg><span>Contrôle</span></a>
+        <a href="/admin.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#admin"/></svg><span>Admin</span></a>
+      </div>
+    </div>
+  </nav>
+  <main class="prose" id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Actualités</span></p>
+      <h1>Sur <em>LinkedIn</em></h1>
+      <p class="sh-desc">Les derniers posts du laboratoire.</p>
+      <div class="sh-rule"></div>
+    </div>
+    <p>Un post ne se charge depuis LinkedIn qu’après un clic sur « Afficher le post ». LinkedIn peut alors déposer des cookies.</p>
+    <p id="msg" role="status">Chargement…</p>
+    <ul id="posts"></ul>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/aide.html">Aide</a>
+        <a href="/plan.html">Plan du site</a>
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/linkedin-core.js"></script>
+  <script>
+    (function () {
+      var L = LinkedinCore, list = document.getElementById('posts'), msg = document.getElementById('msg');
+      function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+      function card(p) {
+        var u = L.parse(p.urn); if (!u) return;
+        var li = el('li'), acts = el('div', '', 'acts'), btn = el('button', 'Afficher le post'), a = el('a', 'Voir sur LinkedIn');
+        li.appendChild(el('h2', p.titre));
+        if (p.date) li.appendChild(el('p', L.jour(p.date), 'date'));
+        btn.type = 'button'; btn.setAttribute('aria-label', 'Afficher le post : ' + p.titre);
+        a.href = L.page(u.urn); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', 'Voir sur LinkedIn : ' + p.titre + ' (nouvel onglet)');
+        btn.addEventListener('click', function () {
+          var f = el('iframe'); f.title = 'Post LinkedIn : ' + p.titre; f.src = L.embed(u.urn); f.tabIndex = 0;
+          li.appendChild(f); btn.remove(); f.focus();
+        });
+        acts.appendChild(btn); acts.appendChild(a); li.appendChild(acts); list.appendChild(li);
+      }
+      fetch('/.netlify/functions/linkedin').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+        d.posts.forEach(card);
+        msg.textContent = d.posts.length ? '' : 'Aucun post pour le moment.';
+      }).catch(function () { msg.textContent = 'La liste des posts est indisponible pour le moment : réessayez dans un instant.'; });
+    })();
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

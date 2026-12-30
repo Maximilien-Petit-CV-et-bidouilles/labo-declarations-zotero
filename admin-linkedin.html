@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>LAREQUOI — Posts LinkedIn (administration)</title>
+  <link rel="preload" href="/assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <style>
+    :root {
+      --bg: #f7f5f1; --page: #ffffff; --rule: #d9d2c8; --rule-dark: #b8ae9e;
+      --text: #1a1814; --muted: #6b6457; --accent: #8b1a2a; --accent-light: #f5e8eb; --accent-mid: #c94057;
+      --ink: #2c2620; --field-bg: #faf9f7; --focus: #1d3c76;
+      --ok: #1a6b3c; --ok-bg: rgba(26,107,60,.08); --ok-border: rgba(26,107,60,.3);
+      --warn: #7a4f00; --warn-bg: rgba(122,79,0,.08); --warn-border: rgba(122,79,0,.3);
+      --bad: #8b1a2a; --bad-bg: rgba(139,26,42,.08); --bad-border: rgba(139,26,42,.3);
+      --chip-bg: #eef2fb; --chip-border: #c5d1f0; --chip-text: #1d3c76;
+      --shadow: 0 2px 12px rgba(26,24,20,.07);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Source Sans 3', Georgia, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .topnav { background: var(--page); border-bottom: 1px solid var(--rule); display: flex; align-items: stretch; padding: 0 40px; box-shadow: var(--shadow); }
+    .topnav a { display: flex; align-items: center; gap: 7px; padding: 0 16px; height: 46px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .topnav a:hover { color: var(--ink); border-bottom-color: var(--rule-dark); }
+    .topnav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .topnav a .icon { font-size: .9rem; opacity: .8; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .account { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .who { color: var(--muted); }
+    input, select, button { font: inherit; font-size: .9rem; padding: 9px 12px; border: 1px solid var(--rule-dark); border-radius: 2px; background: var(--field-bg); color: var(--text); }
+    input:focus, select:focus { background: #fff; border-color: var(--accent-mid); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #6d1421; }
+    button.ghost { background: var(--page); color: var(--ink); }
+    button.ghost:hover { background: var(--accent-light); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    #msg { min-height: 1.6em; margin-bottom: 8px; padding: 0; }
+    #msg.error { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+    #msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); padding: 9px 14px; }
+    #msg.info { color: var(--muted); font-style: italic; }
+    .panel { background: var(--page); border: 1px solid var(--rule); padding: 18px; }
+
+    a.btnlink { display: inline-block; padding: 5px 10px; font-size: .8rem; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 2px; text-decoration: none; }
+    a.btnlink:hover { background: #6d1421; color: #fff; }
+    @media (max-width: 740px) { .topnav { padding: 0 12px; overflow-x: auto; } }
+    #form p { margin-bottom: 10px; }
+    #form label { display: block; font-weight: 600; margin-bottom: 4px; }
+    #form input { width: min(100%, 560px); }
+    h2 { margin: 26px 0 8px; font-size: 1.15rem; }
+    h3 { font-size: 1.02rem; }
+    .find { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 16px 0; }
+    .find label { display: block; font-size: .85rem; color: var(--muted); }
+    .find input { width: min(100%, 380px); }
+    .find > div { flex: 1 1 260px; }
+    #list { list-style: none; }
+    #list > li { background: var(--page); border: 1px solid var(--rule); border-top-width: 0; padding: 14px 18px; }
+    #list > li:first-child { border-top-width: 1px; }
+    .line { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+    .line > div { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+    .line h2 { font-size: 1.02rem; }
+    .mini { color: var(--muted); font-size: .88rem; }
+    .mini .no { color: var(--bad); font-weight: 600; }
+    .mini .yes { color: var(--ok); font-weight: 600; }
+    .ed { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 14px; }
+    .ed label.t, .ed legend { display: block; font-weight: 600; margin-bottom: 4px; }
+    .ed textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #7d7364; background: var(--field-bg); color: var(--text); }
+    .ed fieldset { border: 0; margin-top: 16px; }
+    .hint { color: var(--muted); font-size: .85rem; }
+    .check { display: flex; gap: 10px; align-items: center; min-height: 36px; }
+    .check input { width: 20px; height: 20px; flex: none; }
+    .fmts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 0 16px; }
+    .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .err { margin-top: 12px; background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad); padding: 9px 14px; }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body class="layout-wide tool">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="institution-bar">
+    <a class="brand" href="/index.html"><picture><source srcset="/assets/logo-larequoi-iae.webp" type="image/webp"><img src="/assets/logo-larequoi-iae.png" width="1000" height="174" alt="LAREQUOI — Research Center of ISM-IAE, Graduate School of Management, UVSQ"></picture></a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-principal"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#menu"/></svg>Menu</button>
+  </header>
+
+  <nav class="topnav" id="menu-principal" aria-label="Navigation principale">
+    <a href="/index.html" class="nav-home"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#accueil"/></svg><span>Accueil</span></a>
+    <div class="nav-group nav-declarer" role="group" aria-labelledby="nav-declarer">
+      <span class="nav-title" id="nav-declarer">Déclarer</span>
+      <div class="nav-links">
+        <a href="/publication.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#publication"/></svg><span>Publication</span></a>
+        <a href="/conference.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#conference"/></svg><span>Conférence</span></a>
+        <a href="/import.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#import"/></svg><span>Import</span></a>
+      </div>
+    </div>
+    <div class="nav-group nav-consulter" role="group" aria-labelledby="nav-consulter">
+      <span class="nav-title" id="nav-consulter">Consulter</span>
+      <div class="nav-links">
+        <a href="/cv.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#cv"/></svg><span>CV</span></a>
+        <a href="/suivi.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#suivi"/></svg><span>Suivi</span></a>
+        <a href="/collaborations.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#collaborations"/></svg><span>Collaborations</span></a>
+        <a href="/theses.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#theses"/></svg><span>Thèses</span></a>
+        <a href="/presse.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#presse"/></svg><span>Presse</span></a>
+      </div>
+    </div>
+    <div class="nav-group nav-gerer" role="group" aria-labelledby="nav-gerer">
+      <span class="nav-title" id="nav-gerer">Gérer</span>
+      <div class="nav-links">
+        <a href="/controle.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#controle"/></svg><span>Contrôle</span></a>
+        <a href="/admin.html" class="active" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/menu-icons.svg#admin"/></svg><span>Admin</span></a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="contenu" tabindex="-1">
+    <div class="sh-head">
+      <p class="sh-eyebrow">LAREQUOI · <span>Back-office</span></p>
+      <h1>Posts <em>LinkedIn</em></h1>
+      <p class="sh-desc">Choisissez les posts montrés sur la page Actualités. Sur LinkedIn, ouvrez le menu « … » du post, puis « Copier le lien », et collez-le ci-dessous.</p>
+      <div class="sh-rule"></div>
+    </div>
+
+    <div class="account">
+      <span class="who" id="who">Non connecté</span>
+      <button type="button" class="ghost" id="loginBtn">Se connecter</button>
+      <button type="button" class="ghost" id="logoutBtn" hidden>Se déconnecter</button>
+      <a class="btnlink" href="/admin.html">← Retour au back-office</a>
+      <a class="btnlink" href="/actualites.html" target="_blank" rel="noopener">Voir la page Actualités</a>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite" class="info"></div>
+    <div id="gate" class="panel">🔒 Connectez-vous pour choisir les posts.</div>
+
+    <div id="app" hidden>
+      <form class="panel" id="form" novalidate>
+        <p><label for="lien">Lien du post</label><input id="lien" type="url" autocomplete="off" required></p>
+        <p><label for="titre">Titre affiché sur le site</label><input id="titre" type="text" maxlength="150" autocomplete="off" required aria-describedby="h-titre"></p>
+        <p class="hint" id="h-titre">Par exemple : Soutenance de thèse de Prénom Nom.</p>
+        <div class="btnrow"><button type="submit" class="primary">Ajouter le post</button></div>
+      </form>
+      <h2 id="h-liste" tabindex="-1">Posts affichés</h2>
+      <p class="mini" id="info"></p>
+      <ul id="list"></ul>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="row">
+      <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
+      <nav aria-label="Informations légales">
+        <a href="/aide.html">Aide</a>
+        <a href="/plan.html">Plan du site</a>
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/confidentialite.html">Confidentialité</a>
+        <a href="/accessibilite.html">Accessibilité</a>
+        <a href="mailto:maximilien.petit@uvsq.fr">Contact</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="/assets/connexion.js"></script>
+  <script src="/assets/linkedin-core.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const API = '/.netlify/functions/admin-linkedin', L = LinkedinCore;
+    let POSTS = [], BUSY = false;
+
+    let msgTimer = 0;
+    function setMsg(text, kind){
+      clearTimeout(msgTimer);
+      const el = $('msg'); el.className = kind || 'info'; el.textContent = text || '';
+      if (text && kind === 'ok') { const mine = text; msgTimer = setTimeout(() => { if (el.textContent === mine) setMsg(''); }, 6000); }
+    }
+    function showAuthUI(user){
+      const logged = !!user;
+      $('who').textContent = logged ? ('Connecté : ' + (user.email || (user.user_metadata && user.user_metadata.email) || 'compte inconnu')) : 'Non connecté';
+      $('loginBtn').hidden = logged; $('logoutBtn').hidden = !logged;
+      $('gate').hidden = logged; $('app').hidden = !logged;
+    }
+    const openLogin = () => window.netlifyIdentity && window.netlifyIdentity.open();
+    function failure(status, data){
+      const e = new Error((data && data.message) || ({
+        401:'Votre session a expiré : reconnectez-vous.',
+        403:"Votre compte n’est pas autorisé à utiliser le back-office.",
+        429:'Trop de requêtes : patientez quelques secondes.'
+      }[status]) || 'Le serveur a renvoyé une erreur : réessayez dans quelques instants.');
+      e.status = status; e.data = data; return e;
+    }
+    async function api(body){
+      const user = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (!user) throw failure(401);
+      const token = await user.jwt();
+      const opts = { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' };
+      if (body) { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      let r; try { r = await fetch(API, opts); } catch (e) { throw Object.assign(new Error('Connexion au serveur impossible : vérifiez votre réseau, puis réessayez.'), { status: 0 }); }
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw failure(r.status, data);
+      return data;
+    }
+    function problem(e){
+      console.error(e); setMsg(e.message, 'error');
+      if (e.status === 401) openLogin();
+      if (e.status === 403) { $('app').hidden = true; $('gate').hidden = false; $('gate').textContent = '🔒 ' + e.message; }
+    }
+
+
+    function render(){
+      $('list').innerHTML = POSTS.map(p => `<li><div class="line"><div><h3>${escapeHtml(p.titre)}</h3><p class="mini">${escapeHtml(L.jour(p.date))} · <a href="${escapeHtml(L.page(p.urn))}" target="_blank" rel="noopener noreferrer">Voir sur LinkedIn</a></p></div>
+        <button type="button" class="ghost" data-del="${escapeHtml(p.urn)}" aria-label="Retirer ${escapeHtml(p.titre)}">Retirer</button></div></li>`).join('');
+      $('info').textContent = POSTS.length ? '' : 'Aucun post pour le moment.';
+    }
+    // La liste est mise à jour sur place : le stockage peut mettre une minute à relire ce qui vient d'être écrit.
+    async function run(body, done){
+      if (BUSY) return; BUSY = true; setMsg('Enregistrement…');
+      try { const d = await api(body); done(d); render(); } catch (e) { problem(e); }
+      BUSY = false;
+    }
+    $('form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (!L.parse($('lien').value)) { setMsg('Lien non reconnu : collez le lien d’un post LinkedIn.', 'error'); $('lien').focus(); return; }
+      if (!$('titre').value.trim()) { setMsg('Donnez un titre à ce post.', 'error'); $('titre').focus(); return; }
+      run({ lien: $('lien').value, titre: $('titre').value }, (d) => {
+        POSTS = [d.post].concat(POSTS.filter(p => p.id !== d.post.id)).sort((a, b) => b.id.padStart(20, '0').localeCompare(a.id.padStart(20, '0')));
+        $('form').reset(); setMsg('Post ajouté. Il sera sur la page Actualités d’ici une à deux minutes.', 'ok'); $('lien').focus();
+      });
+    });
+    $('list').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-del]'); if (!b) return;
+      const urn = b.dataset.del;
+      if (!confirm('Retirer ce post du site\u00a0? Il reste sur LinkedIn.')) return;
+      run({ retirer: urn }, () => { POSTS = POSTS.filter(p => p.urn !== urn); setMsg('Post retiré du site.', 'ok'); $('h-liste').focus(); });
+    });
+    async function reload(){
+      setMsg('Chargement…');
+      try { POSTS = (await api()).posts; render(); setMsg(''); } catch (e) { $('app').hidden = true; problem(e); }
+    }
+    $('loginBtn').addEventListener('click', openLogin);
+    $('logoutBtn').addEventListener('click', () => window.netlifyIdentity && window.netlifyIdentity.logout());
+    
+    if (window.netlifyIdentity){
+      window.netlifyIdentity.on('init', user => { showAuthUI(user); if (user) reload(); else setMsg('Cliquez sur « Se connecter ».', 'info'); });
+      window.netlifyIdentity.on('login', user => { showAuthUI(user); window.netlifyIdentity.close(); reload(); });
+      window.netlifyIdentity.on('logout', () => { POSTS = []; $('list').innerHTML = ''; showAuthUI(null); setMsg('Vous êtes déconnecté.', 'info'); });
+      window.netlifyIdentity.init();
+    } else {
+      setMsg('Le module de connexion Netlify Identity ne s’est pas chargé (bloqueur de publicités ou protection du navigateur ?). Désactivez-le pour cette page puis rechargez.', 'error');
+    }
+  </script>
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>
