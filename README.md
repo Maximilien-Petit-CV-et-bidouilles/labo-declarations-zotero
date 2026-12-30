@@ -42,7 +42,7 @@ Le formulaire de déclaration reste **volontairement libre d'accès** (pas de co
 | `theses.html` | Thèses dirigées par les membres du laboratoire ou rattachées au LAREQUOI (theses.fr), filtres, chiffres, export CSV | libre (données publiques) |
 | `presse.html` | Chercheurs par sujet, pour les journalistes : thèmes recopiés des fiches officielles (`assets/presse-core.js`, relevé du 28/12/2026), six formats acceptés par défaut (politique du laboratoire). Les changements faits dans `admin-presse.html` s'y ajoutent, contact presse unique. Non référencée par les moteurs de recherche | libre |
 | `aide.html` | Aide pour les chercheurs : quatre pas à pas et questions fréquentes. Pas d’onglet dans le menu : liens sur l’accueil, dans les formulaires (vers le pas à pas voulu) et au bas de chaque page. À relire quand un formulaire change | libre |
-| `actualites.html` | Posts LinkedIn du laboratoire choisis dans l’Admin ; chacun n’est chargé depuis LinkedIn qu’après un clic. Lien sur l’accueil et dans le plan du site | libre |
+| `actualites.html` | Posts LinkedIn du laboratoire choisis dans l’Admin ; chacun n’est chargé depuis LinkedIn qu’après un clic. Le plus récent apparaît en une ligne sur la page Presse. Lien sur l’accueil et dans le plan du site | libre |
 | `plan.html` | Plan du site : la liste de toutes les pages, lien au bas de chaque page (second moyen de naviguer demandé par le RGAA). À compléter quand une page est ajoutée | libre |
 | `controle.html` | Contrôle qualité des notices avant dépôt HAL | libre |
 | `admin.html` | Marquer les demandes « traitées », sauvegardes | connexion |

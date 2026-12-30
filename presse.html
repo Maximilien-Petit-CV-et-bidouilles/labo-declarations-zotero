@@ -22,6 +22,25 @@
     .contact h2 { font-size: 1.05rem; }
     .contact p { margin-top: 2px; overflow-wrap: anywhere; }
     .contact a { display: inline-block; padding: 4px 0; }
+    .actu { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: -12px 0 28px; padding: 8px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+    .actu[hidden], .actu [hidden] { display: none; }
+    .actu h2 { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+    .actu-t { font-family: 'Playfair Display', Georgia, serif; font-size: 1.08rem; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+    .actu-d { color: var(--muted); font-size: .85rem; }
+    .actu-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-left: auto; font-size: .9rem; }
+    body.tool .actu button { background: none; border: 0; border-bottom: 1px solid var(--accent); border-radius: 0; color: var(--accent); padding: 4px 0; min-height: 28px; font-weight: 600; cursor: pointer; }
+    .actu-acts a { display: inline-block; padding: 4px 0; }
+    #post { margin: auto; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 20px; background: var(--page); color: var(--text); border: 1px solid var(--rule); border-top: 3px solid var(--accent); box-shadow: 0 12px 40px rgba(26,24,20,.28); }
+    #post::backdrop { background: rgba(26,24,20,.55); }
+    #post h2 { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; font-size: 1.3rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+    #post p { margin-top: 8px; }
+    #post iframe { display: block; width: 100%; height: min(640px, 65vh); border: 1px solid var(--rule); margin-top: 14px; }
+    .post-acts { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 16px; }
+    .post-acts [hidden] { display: none; }
+    body.tool #post-load { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 14px; cursor: pointer; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 2px; }
+    body.tool #post-load[hidden] { display: none; }
+    #post a, .actu a { color: var(--accent); }
+    #post-close { margin-left: auto; }
     .search label { display: block; font-weight: 600; margin-bottom: 6px; }
     body.tool .search input { width: 100%; max-width: 640px; font-size: 1.05rem; padding: 12px 14px; background: var(--page); }
     .choix-titre { font-weight: 600; margin-top: 20px; }
@@ -43,7 +62,7 @@
     .themes li { padding-left: 2px; margin-bottom: 3px; }
     .more { margin-top: auto; padding-top: 14px; font-size: .9rem; }
     .src { color: var(--muted); font-size: .9rem; margin-top: 28px; max-width: 70ch; }
-    @media print { .topnav, .search, #count { display: none; } #list > li { break-inside: avoid; } }
+    @media print { .topnav, .search, .actu, #count { display: none; } #list > li { break-inside: avoid; } }
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/site.css">
@@ -97,6 +116,16 @@
       <p><a href="tel:+33139255052">01 39 25 50 52</a></p>
     </section>
 
+    <section class="actu" id="actu" aria-labelledby="h-actu" hidden>
+      <h2 id="h-actu">Actualité</h2>
+      <p class="actu-t" id="actu-t"></p>
+      <p class="actu-d" id="actu-d"></p>
+      <div class="actu-acts">
+        <button type="button" id="actu-voir" aria-haspopup="dialog">Voir le post</button>
+        <a href="/actualites.html" id="actu-tout" hidden>Toutes les actualités</a>
+      </div>
+    </section>
+
     <form class="search" role="search" id="form">
       <label for="q">Quel est votre sujet ?</label>
       <input type="search" id="q" autocomplete="off">
@@ -119,6 +148,16 @@
     <noscript><p>La liste des chercheurs est aussi sur <a href="https://www.larequoi.uvsq.fr/chercheurs">le site du LAREQUOI</a>.</p></noscript>
     <p class="src">Source : <a href="https://www.larequoi.uvsq.fr/chercheurs" target="_blank" rel="noopener noreferrer">fiches des chercheurs sur le site du LAREQUOI</a>, relevées le 28 décembre 2026<span id="maj" hidden>, puis modifiées avec les chercheurs</span>. Vous êtes chercheur au LAREQUOI et souhaitez modifier votre fiche ? Écrivez à <a href="mailto:maximilien.petit@uvsq.fr?subject=Page%20presse%20%3A%20modifier%20ma%20fiche">maximilien.petit@uvsq.fr</a>.</p>
   </main>
+  <dialog id="post" aria-labelledby="post-t">
+    <h2 id="post-t"></h2>
+    <p id="post-note">Le post se charge depuis LinkedIn, qui peut alors déposer des cookies.</p>
+    <div id="post-zone"></div>
+    <div class="post-acts">
+      <button type="button" id="post-load">Afficher le post</button>
+      <a id="post-lien" target="_blank" rel="noopener noreferrer">Voir sur LinkedIn</a>
+      <button type="button" class="ghost" id="post-close">Fermer</button>
+    </div>
+  </dialog>
   <footer class="site-footer">
     <div class="row">
       <span><a href="https://www.larequoi.uvsq.fr/presentation-du-laboratoire-1" target="_blank" rel="noopener noreferrer">LAREQUOI · Research Center of ISM, Graduate School of Management · UVSQ</a></span>
@@ -134,6 +173,7 @@
   </footer>
 
   <script src="/assets/presse-core.js"></script>
+  <script src="/assets/linkedin-core.js"></script>
   <script>
     const $ = id => document.getElementById(id);
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -160,6 +200,25 @@
     $('form').addEventListener('submit', e => { e.preventDefault(); show(); });
     IDEAS.forEach(b => b.addEventListener('click', () => { $('q').value = b.getAttribute('aria-pressed') === 'true' ? '' : b.textContent; show(); }));
     FILTERS.forEach(b => b.addEventListener('click', () => { format = format === b.dataset.f ? '' : b.dataset.f; show(); }));
+    // Dernier post LinkedIn choisi dans l'Admin. Sans post, ou en cas de panne, la page reste comme avant.
+    const L = LinkedinCore;
+    fetch('/.netlify/functions/linkedin').then(r => r.ok ? r.json() : null).then(d => {
+      const p = d && d.posts[0], u = p && L.parse(p.urn);
+      if (!u) return;
+      $('actu-t').textContent = $('post-t').textContent = p.titre;
+      $('actu-d').textContent = L.jour(p.date);
+      $('actu-tout').hidden = d.posts.length < 2;
+      $('post-lien').href = L.page(u.urn);
+      $('actu').hidden = false;
+      $('actu-voir').addEventListener('click', () => { $('post').showModal(); $('post-load').focus(); });
+      $('post-load').addEventListener('click', () => {
+        const f = document.createElement('iframe'); f.title = 'Post LinkedIn : ' + p.titre; f.src = L.embed(u.urn); f.tabIndex = 0;
+        $('post-zone').appendChild(f); $('post-load').hidden = $('post-note').hidden = true; f.focus();
+      });
+    }).catch(e => console.error(e));
+    $('post-close').addEventListener('click', () => $('post').close());
+    $('post').addEventListener('click', e => { if (e.target === $('post')) { const r = $('post').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('post').close(); } });
+    $('post').addEventListener('close', () => { $('post-zone').textContent = ''; $('post-load').hidden = $('post-note').hidden = false; });
     $('count').textContent = 'Chargement…';
     fetch('/.netlify/functions/presse').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
       const over = d.fiches;
