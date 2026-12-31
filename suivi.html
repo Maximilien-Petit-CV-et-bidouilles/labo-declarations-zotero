@@ -345,6 +345,21 @@
       line-height: 1.3;
     }
 
+    /* ══ CARTE DES COMMUNICATIONS ══ */
+    .carte-body { padding: 0 24px 18px; font-size: .9rem; }
+    .carte-bar { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 10px; }
+    .carte-choix { display: flex; flex-wrap: wrap; gap: 4px; }
+    .carte-body button.ghost[aria-pressed="true"], .carte-body button.ghost[aria-pressed="true"]:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+    #carteSvg { display: block; width: 100%; height: auto; max-height: 70vh; margin: 10px 0; background: var(--bg); border: 1px solid var(--rule); }
+    #carteSvg .terres { fill: var(--rule-dark); stroke: var(--page); stroke-width: .6; vector-effect: non-scaling-stroke; }
+    #carteSvg circle { fill: var(--accent); fill-opacity: .85; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: pointer; }
+    #carteSvg circle.on { fill: var(--ink); }
+    #carteSvg text { fill: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .carte-pays { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0 0 12px; }
+    #carteListe ul { padding-left: 18px; }
+    #carteListe li { margin-bottom: 8px; overflow-wrap: anywhere; }
+    .carte-source { font-size: .8rem; }
+
     /* ══ GRAPHIQUES ══ */
     .charts {
       display: grid;
@@ -764,7 +779,7 @@
         <p class="breadcrumb">LAREQUOI · Zotero · <span>Suivi public</span></p>
         <h1>Suivi — <em>Tableau de bord</em></h1>
         <p class="sub">Cette page présente un tableau de bord des notices de la «&nbsp;moulinette&nbsp;» du LAREQUOI. Vous pouvez utiliser des options de tri, exporter les résultats et afficher certaines visualisations de données.</p>
-        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques</a> · <a href="#foldRevues" data-open="foldRevues">revues et éditeurs</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
+        <p class="jumps">Plus bas : <a href="#foldCharts" data-open="foldCharts">graphiques</a> · <a href="#foldCarte" data-open="foldCarte">carte des communications</a> · <a href="#foldRevues" data-open="foldRevues">revues et éditeurs</a> · <a href="#foldWords" data-open="foldWords">mots-clés des titres</a> · <a href="#foldIds" data-open="foldIds">identifiants des chercheurs</a></p>
         <div class="page-rule"></div>
       </div>
       <div id="lastUpdate">Chargement…</div>
@@ -948,6 +963,26 @@
       </div>
     </details>
 
+    <details class="fold" id="foldCarte"><summary>Carte des communications</summary>
+      <div class="carte-body">
+        <div class="carte-bar">
+          <div class="carte-choix" role="group" aria-label="Années montrées sur la carte">
+            <button type="button" class="ghost" data-periode="all" aria-pressed="true">Toutes les années</button>
+            <button type="button" class="ghost" data-periode="eval" aria-pressed="false">Depuis 2024</button>
+          </div>
+          <div class="carte-choix" role="group" aria-label="Zone montrée">
+            <button type="button" class="ghost" data-zone="monde" aria-pressed="true">Monde</button>
+            <button type="button" class="ghost" data-zone="europe" aria-pressed="false">Europe</button>
+          </div>
+        </div>
+        <p class="muted" id="carteIntro" aria-live="polite">Chargement de la carte…</p>
+        <svg id="carteSvg" role="img" aria-label="Carte des communications par pays. Les valeurs figurent dans la liste qui suit." hidden><path class="terres"></path><g></g></svg>
+        <ul id="cartePays" class="carte-pays"></ul>
+        <div id="carteListe"></div>
+        <p class="muted carte-source">Suit les filtres ci-dessus. Le pays est lu dans le lieu saisi dans Zotero. Fond de carte : Natural Earth (domaine public).</p>
+      </div>
+    </details>
+
     <details class="fold" id="foldRevues"><summary>Revues et éditeurs</summary>
       <div class="rev-body">
         <p class="muted" id="revIntro"></p>
@@ -1015,6 +1050,8 @@
   <script src="/assets/chart-alt.js"></script>
   <script src="/assets/collab-core.js"></script>
   <script src="/assets/periode-core.js"></script>
+  <script src="/assets/pays.js"></script>
+  <script src="/assets/carte-core.js"></script>
   <script src="/hal-status.js"></script>
   <script src="/hal-bibtex.js"></script>
   <script src="/assets/fnege-core.js"></script>
@@ -1501,6 +1538,7 @@
         o[3].textContent = `Thème DDRS suggéré, à confirmer (${nd - nc})`; o[4].textContent = `Sans thème DDRS (${forDd.length - nd})`; }
 
       drawChartsIfOpen();
+      drawCarteIfOpen();
       drawRevuesIfOpen();
       drawWordsIfOpen();
 
@@ -1787,6 +1825,78 @@
       ensureChart().then(() => { if (chartsFold.open) renderCharts(VIEW); }, () => {});
     }
     chartsFold.addEventListener('toggle', drawChartsIfOpen);
+    // ── carte des communications : le fond (assets/monde.json) n'est chargé qu'à la première ouverture ──
+    const carteFold = $('foldCarte'), carteSvg = $('carteSvg');
+    const CARTE = { periode: 'all', zone: 'monde', pays: '' };
+    let MONDE = null, mondeLoad = null;
+    function drawCarteIfOpen(){
+      if (!carteFold.open) return;
+      if (MONDE) { renderCarte(); return; }
+      if (!mondeLoad) mondeLoad = fetch('/assets/monde.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(m => { MONDE = m; carteSvg.querySelector('.terres').setAttribute('d', m.d); renderCarte(); })
+        .catch(e => { console.error(e); mondeLoad = null; $('carteIntro').textContent = 'La carte n’a pas pu être chargée\u00a0: fermez ce bloc puis rouvrez-le.'; });
+    }
+    function renderCarte(){
+      if (!ALL.length) return;
+      const items = CARTE.periode === 'eval' ? VIEW.filter(it => Periode.match(it, 'eval')) : VIEW;
+      const r = CarteCore.summarize(items), placed = r.total - r.unplaced, s = k => k > 1 ? 's' : '';
+      $('carteIntro').textContent = !r.total ? 'Aucune communication dans la sélection.'
+        : `${placed} communication${s(placed)} dans ${r.countries.length} pays.`
+          + (r.unplaced ? ` ${r.unplaced} sans pays reconnu, absente${s(r.unplaced)} de la carte.` : '');
+      if (!r.countries.some(c => c.code === CARTE.pays)) CARTE.pays = '';
+      carteSvg.toggleAttribute('hidden', !placed);
+      const box = CARTE.zone === 'europe' ? MONDE.europe : [0, 0, MONDE.w, MONDE.h];
+      carteSvg.setAttribute('viewBox', box.join(' '));
+      // tailles des ronds en pixels d'écran, converties dans les unités du dessin
+      const width = carteSvg.getBoundingClientRect().width || 700, unit = box[2] / width;
+      const small = Math.max(.65, Math.min(1, width / 700)), max = r.countries.length ? r.countries[0].items.length : 1;
+      const NS = 'http://www.w3.org/2000/svg';
+      const dots = [];
+      r.countries.forEach(c => {                                  // les plus gros d'abord : les petits restent visibles par-dessus
+        const p = MONDE.points[c.code]; if (!p) return;
+        const px = (5 + 15 * Math.sqrt(c.items.length / max)) * small;
+        const dot = document.createElementNS(NS, 'circle');
+        dot.setAttribute('cx', p[0]); dot.setAttribute('cy', p[1]); dot.setAttribute('r', (px * unit).toFixed(2));
+        dot.dataset.pays = c.code; dot.classList.toggle('on', c.code === CARTE.pays);
+        const t = document.createElementNS(NS, 'title'); t.textContent = `${c.name}\u00a0: ${c.items.length}`; dot.append(t);
+        dots.push(dot);
+        if (px >= 10) {
+          const n = document.createElementNS(NS, 'text');
+          n.setAttribute('x', p[0]); n.setAttribute('y', p[1]); n.setAttribute('font-size', (11 * unit).toFixed(2)); n.textContent = c.items.length;
+          dots.push(n);
+        }
+      });
+      carteSvg.querySelector('g').replaceChildren(...dots);
+      $('cartePays').replaceChildren(...r.countries.map(c => {
+        const li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button'; b.className = 'ghost'; b.dataset.pays = c.code; b.textContent = `${c.name} (${c.items.length})`;
+        b.setAttribute('aria-pressed', String(c.code === CARTE.pays)); li.append(b); return li;
+      }));
+      const cur = r.countries.find(c => c.code === CARTE.pays);
+      $('carteListe').innerHTML = cur ? `<h3 tabindex="-1">${escapeHtml(cur.name)}\u00a0: ${cur.items.length} communication${s(cur.items.length)}</h3><ul>`
+        + cur.items.slice().sort((a, b) => (b.year || '').localeCompare(a.year || '')).map(it =>
+          `<li>${escapeHtml(it.title)}<div class="mini">${escapeHtml([it.year, it.creatorsText, it.conferenceName, it.place].filter(Boolean).join(' · '))}</div></li>`).join('') + '</ul>' : '';
+    }
+    function choosePays(code, move){
+      CARTE.pays = CARTE.pays === code ? '' : code;
+      const focused = document.activeElement && document.activeElement.dataset.pays;
+      renderCarte();
+      if (focused) { const b = $('cartePays').querySelector(`[data-pays="${focused}"]`); if (b) b.focus(); }
+      const h = $('carteListe').querySelector('h3');
+      if (move && h) h.scrollIntoView({ block: 'nearest' });
+    }
+    carteSvg.addEventListener('click', e => { if (e.target.dataset.pays) choosePays(e.target.dataset.pays, true); });
+    $('cartePays').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choosePays(b.dataset.pays); });
+    carteFold.querySelector('.carte-bar').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const key = b.dataset.periode ? 'periode' : 'zone';
+      CARTE[key] = b.dataset[key];
+      b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      if (MONDE) renderCarte();
+    });
+    carteFold.addEventListener('toggle', drawCarteIfOpen);
+    addEventListener('resize', () => { if (carteFold.open && MONDE) renderCarte(); });
+
     // Export CSV de toute la sélection (pas seulement la page affichée). Séparateur « ; » + BOM : s'ouvre directement dans Excel en français.
     function csvCell(v){
       let t = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ');
